@@ -11,7 +11,7 @@ export default class ErrorBoundary extends React.Component {
   }
 
   componentDidCatch(error, errorInfo) {
-    console.error('[NextArcher] Uncaught component error:', error, errorInfo);
+    console.error('[KaalQuant] Uncaught component error:', error, errorInfo);
   }
 
   render() {
@@ -31,7 +31,7 @@ export default class ErrorBoundary extends React.Component {
             fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
           }}
         >
-          <h2 style={{ fontSize: '20px', fontWeight: 600, marginBottom: '12px' }}>Next Archer</h2>
+          <h2 style={{ fontSize: '20px', fontWeight: 600, marginBottom: '12px' }}>Kaal Quant</h2>
           <p
             style={{
               color: '#888888',

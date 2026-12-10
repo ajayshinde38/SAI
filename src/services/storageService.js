@@ -6,9 +6,9 @@ export const ACTIVE_SESSION_KEY = '@active_auth_session';
 const BACKEND_URL = getBackendUrl();
 
 const DEFAULT_GUEST = {
-  firstName: 'Archer',
+  firstName: 'Kaal',
   lastName: '',
-  fullName: 'Archer',
+  fullName: 'Kaal',
   isGuest: true,
 };
 
@@ -157,7 +157,7 @@ export const getUserData = async (emailOverride = null) => {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           email: cleanEmail,
-          firstName: cachedUser?.firstName || 'Archer',
+          firstName: cachedUser?.firstName || 'Kaal',
           lastName: cachedUser?.lastName || '',
         }),
       });
@@ -167,9 +167,9 @@ export const getUserData = async (emailOverride = null) => {
           const row = data[0];
           const synced = {
             id: row.id || cachedUser?.id || generateUUID(),
-            firstName: row.first_name || cachedUser?.firstName || 'Archer',
+            firstName: row.first_name || cachedUser?.firstName || 'Kaal',
             lastName: row.last_name || cachedUser?.lastName || '',
-            fullName: `${row.first_name || cachedUser?.firstName || 'Archer'} ${
+            fullName: `${row.first_name || cachedUser?.firstName || 'Kaal'} ${
               row.last_name || cachedUser?.lastName || ''
             }`.trim(),
             email: row.email || cleanEmail,
@@ -195,9 +195,9 @@ export const getUserData = async (emailOverride = null) => {
     }
     return {
       id: cachedUser?.id || generateUUID(),
-      firstName: cachedUser?.firstName || 'Archer',
+      firstName: cachedUser?.firstName || 'Kaal',
       lastName: cachedUser?.lastName || '',
-      fullName: cachedUser?.fullName || 'Archer',
+      fullName: cachedUser?.fullName || 'Kaal',
       email: cleanEmail,
       isGuest: false,
     };
@@ -209,7 +209,7 @@ export const getUserData = async (emailOverride = null) => {
   if (
     cachedUser &&
     cachedUser.firstName &&
-    cachedUser.firstName !== 'Archer' &&
+    cachedUser.firstName !== 'Kaal' &&
     cachedUser.isGuest !== true
   ) {
     return { ...cachedUser, isGuest: false };
@@ -229,7 +229,7 @@ export const getOrCreateUserId = async (user) => {
       body: JSON.stringify({
         id: generateUUID(),
         email,
-        firstName: user?.firstName || 'Archer',
+        firstName: user?.firstName || 'Kaal',
         lastName: user?.lastName || '',
       }),
     });

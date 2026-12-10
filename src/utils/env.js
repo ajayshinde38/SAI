@@ -34,7 +34,7 @@ export const getChatAppUrl = (path = '', user = null) => {
     if (email) {
       const sep = url.includes('?') ? '&' : '?';
       const encEmail = encodeURIComponent(email);
-      const encName = encodeURIComponent(firstName || 'Archer');
+      const encName = encodeURIComponent(firstName || 'Kaal');
       if (!url.includes('email=')) {
         url += `${sep}email=${encEmail}&firstName=${encName}`;
       }
@@ -66,7 +66,7 @@ export const getBackendUrl = (path = '') => {
     if (isLocal) {
       return `http://localhost:4000${normalizedPath}`;
     }
-    if (protocol === 'https:' || hostname.endsWith('.vercel.app') || hostname.endsWith('.nextarcher.com')) {
+    if (protocol === 'https:' || hostname.endsWith('.vercel.app') || hostname.endsWith('.nextarcher.com') || hostname.endsWith('.kaalquant.com')) {
       return `${window.location.origin}${normalizedPath}`;
     }
   }

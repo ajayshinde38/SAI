@@ -27,7 +27,7 @@ export async function signTwinJwt(user = {}, secretOverride = null) {
   if (!sub && user?.firstName) sub = user.firstName;
   if (!sub && user?.fullName) sub = user.fullName.replace(/\s+/g, '_').toLowerCase();
   if (!sub && user?.id && !UUID_RE.test(user.id)) sub = user.id;
-  if (!sub) sub = 'user_guest_archer';
+  if (!sub) sub = 'user_guest_kaal';
 
   const name =
     user?.firstName || user?.name || (user?.fullName ? user.fullName.split(' ')[0] : 'Alex');

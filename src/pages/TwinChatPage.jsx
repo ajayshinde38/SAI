@@ -416,7 +416,7 @@ export default function TwinChatPage() {
   });
 
   const [recentSessions, setRecentSessions] = useState(() => getLocalChatSessions('twin'));
-  const [userName, setUserName] = useState('Archer');
+  const [userName, setUserName] = useState('Kaal');
   const [twinAvatar, setTwinAvatar] = useState(null);
   const [isGuest, setIsGuest] = useState(true);
   const [inputText, setInputText] = useState('');
@@ -585,16 +585,16 @@ export default function TwinChatPage() {
         if (!active) return;
         const first =
           (user && (user.firstName || (user.fullName ? user.fullName.split(' ')[0] : 'User'))) ||
-          'Archer';
+          'Kaal';
         setUserName(first);
         setIsGuest(!user || !user.email);
         const token = await signTwinJwt(user || { firstName: first });
         if (active) setJwtToken(token);
       } catch {
         if (active) {
-          setUserName('Archer');
+          setUserName('Kaal');
           setIsGuest(true);
-          const token = await signTwinJwt({ firstName: 'Archer' });
+          const token = await signTwinJwt({ firstName: 'Kaal' });
           setJwtToken(token);
         }
       }
@@ -1453,10 +1453,10 @@ export default function TwinChatPage() {
         <div className="sidebar-header">
           <div className="sidebar-brand">
             <div className="sidebar-logo">
-              <img src="/logo_in_white.svg" alt="Next Archer Logo" />
+              <img src="/logo_in_white.svg" alt="Kaal Quant Logo" />
             </div>
             <div>
-              <div className="sidebar-title">Next Archer</div>
+              <div className="sidebar-title">Kaal Quant</div>
               <div className="sidebar-subtitle">DESKTOP WORKSPACE</div>
             </div>
           </div>
@@ -1799,8 +1799,8 @@ export default function TwinChatPage() {
           <div className="twin-drawer-content">
             <div className="twin-drawer-header">
               <div className="twin-drawer-brand">
-                <img src="/logo_in_white.svg" alt="Logo" className="twin-drawer-logo" />
-                <span className="twin-drawer-title">Next Archer</span>
+                <img src="/logo_in_white.svg" alt="Kaal Quant Logo" className="twin-drawer-logo" />
+                <span className="twin-drawer-title">Kaal Quant</span>
               </div>
               <button className="twin-drawer-close" onClick={() => setDrawerOpen(false)}>
                 <X size={22} />

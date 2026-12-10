@@ -111,7 +111,7 @@ export default function ScanPage() {
     if (isSignedIn && user) {
       const email = user.primaryEmailAddress?.emailAddress || user.email || '';
       const firstName =
-        user.firstName || (user.fullName ? user.fullName.split(' ')[0] : 'Archer');
+        user.firstName || (user.fullName ? user.fullName.split(' ')[0] : 'Kaal');
       const lastName = user.lastName || '';
       const fullName = user.fullName || `${firstName} ${lastName}`.trim();
       const sessionData = {
@@ -285,8 +285,8 @@ export default function ScanPage() {
                 // ignore
               }
               const email =
-                existing.email || user?.primaryEmailAddress?.emailAddress || 'archer@nextarcher.com';
-              const firstName = existing.firstName || user?.firstName || 'Archer';
+                existing.email || user?.primaryEmailAddress?.emailAddress || 'kaal@kaalquant.com';
+              const firstName = existing.firstName || user?.firstName || 'Kaal';
               const lastName = existing.lastName || user?.lastName || '';
               const hydrated = {
                 id: existing.id || `usr_${Date.now()}`,
@@ -378,10 +378,10 @@ export default function ScanPage() {
     }
 
     if (!email) {
-      email = user?.primaryEmailAddress?.emailAddress || user?.email || 'archer@nextarcher.com';
+      email = user?.primaryEmailAddress?.emailAddress || user?.email || 'kaal@kaalquant.com';
     }
     if (!firstName) {
-      firstName = user?.firstName || 'Archer';
+      firstName = user?.firstName || 'Kaal';
     }
     const params = new URLSearchParams();
     params.set('email', email);
@@ -590,7 +590,7 @@ export default function ScanPage() {
               Camera Access Required
             </h2>
             <p style={{ fontSize: 13, color: '#a1a1aa', marginBottom: 24, lineHeight: 1.5 }}>
-              To calibrate biometric facial sentiment, Next Archer requests front camera access.
+              To calibrate biometric facial sentiment, Kaal Quant requests front camera access.
             </p>
             <button
               style={{

@@ -178,8 +178,8 @@ export default function RegisterPage() {
       <ToastBanner message={toastMsg} />
       <div className="register-container">
         <div className="register-header">
-          <img src="/logo.png" alt="Logo" className="register-logo-img" />
-          <h1 className="register-header-title">NEXT ARCHER</h1>
+          <img src="/logo.png" alt="Kaal Quant Logo" className="register-logo-img" />
+          <h1 className="register-header-title">KAAL QUANT</h1>
           <span className="register-header-divider">— ✦ —</span>
           <p className="register-header-subtitle">Begin Within</p>
         </div>

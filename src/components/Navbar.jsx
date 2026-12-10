@@ -66,9 +66,9 @@ export default function Navbar() {
       if (typeof window !== 'undefined' && window.localStorage) {
         window.localStorage.clear();
         const guest = {
-          firstName: 'Archer',
+          firstName: 'Kaal',
           lastName: '',
-          fullName: 'Archer',
+          fullName: 'Kaal',
           isGuest: true,
         };
         window.localStorage.setItem('@active_auth_session', JSON.stringify(guest));
@@ -121,7 +121,7 @@ export default function Navbar() {
         >
           <img
             src="/logo_in_white.svg"
-            alt="Next Archer Logo"
+            alt="Kaal Quant Logo"
             style={{
               width: '56px',
               height: '56px',
@@ -148,7 +148,7 @@ export default function Navbar() {
                 lineHeight: '1.2',
               }}
             >
-              Next Archer
+              Kaal Quant
             </span>
             {user && (
               <span

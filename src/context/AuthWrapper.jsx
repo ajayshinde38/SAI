@@ -55,7 +55,7 @@ function readStoredUser() {
         const firstName =
           parsed.firstName ||
           parsed.first_name ||
-          (parsed.fullName ? parsed.fullName.split(' ')[0] : 'Archer');
+          (parsed.fullName ? parsed.fullName.split(' ')[0] : 'Kaal');
         const lastName = parsed.lastName || parsed.last_name || '';
         return {
           id: parsed.id || 'local_user',
@@ -144,7 +144,7 @@ function LocalAuthProvider({ children }) {
       return;
     }
     const cleanFirst =
-      firstName.trim() || cleanEmail.split('@')[0].replace(/[^a-zA-Z0-9]/g, '') || 'Archer';
+      firstName.trim() || cleanEmail.split('@')[0].replace(/[^a-zA-Z0-9]/g, '') || 'Kaal';
     const cleanLast = lastName.trim();
     const capFirst = cleanFirst.charAt(0).toUpperCase() + cleanFirst.slice(1);
     persistSession({
@@ -160,11 +160,11 @@ function LocalAuthProvider({ children }) {
   const handleDemoLogin = () => {
     persistSession({
       id: `usr_${Date.now()}`,
-      firstName: 'Archer',
-      lastName: 'AI',
-      fullName: 'Archer AI',
-      primaryEmailAddress: { emailAddress: 'archer@nextarcher.com' },
-      email: 'archer@nextarcher.com',
+      firstName: 'Kaal',
+      lastName: 'Quant',
+      fullName: 'Kaal Quant',
+      primaryEmailAddress: { emailAddress: 'kaal@kaalquant.com' },
+      email: 'kaal@kaalquant.com',
     });
   };
 
@@ -205,10 +205,10 @@ function LocalAuthProvider({ children }) {
               }}
             >
               <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                <img src="/logo.png" alt="Next Archer" style={{ width: 28, height: 28 }} />
+                <img src="/logo.png" alt="Kaal Quant" style={{ width: 28, height: 28, objectFit: 'contain' }} />
                 <div>
                   <h3 style={{ fontSize: 17, fontWeight: 700, color: '#fff', margin: 0 }}>
-                    {modalMode === 'signup' ? 'Create Next Archer Account' : 'Sign In to Next Archer'}
+                    {modalMode === 'signup' ? 'Create Kaal Quant Account' : 'Sign In to Kaal Quant'}
                   </h3>
                   <p style={{ fontSize: 11, color: '#9ca3af', margin: 0 }}>
                     Identity verification for Aura Scanner &amp; Twin Sync
@@ -244,7 +244,7 @@ function LocalAuthProvider({ children }) {
                     <input
                       type="text"
                       className="input-field-control"
-                      placeholder="Archer"
+                      placeholder="Kaal"
                       value={firstName}
                       onChange={(e) => setFirstName(e.target.value)}
                     />
@@ -267,7 +267,7 @@ function LocalAuthProvider({ children }) {
                 <input
                   type="email"
                   className="input-field-control"
-                  placeholder="you@nextarcher.com"
+                  placeholder="you@kaalquant.com"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   required
@@ -300,7 +300,7 @@ function LocalAuthProvider({ children }) {
               className="register-secondary-btn"
               onClick={handleDemoLogin}
             >
-              Quick Continue as Demo User (archer@nextarcher.com)
+              Quick Continue as Demo User (kaal@kaalquant.com)
             </button>
 
             <div
@@ -324,7 +324,7 @@ function LocalAuthProvider({ children }) {
                 </span>
               ) : (
                 <span>
-                  New to Next Archer?{' '}
+                  New to Kaal Quant?{' '}
                   <button
                     type="button"
                     onClick={() => setModalMode('signup')}

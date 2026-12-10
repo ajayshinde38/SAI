@@ -32,7 +32,7 @@ const WORLD_SLIDERS = [
 
 const INITIAL_MATRIX_DATA = {
   user_id: 'new_user',
-  user_name: 'Archer',
+  user_name: 'Kaal',
   karma_rating: 74,
   collective_intelligence: 78,
   global_consciousness: 75,

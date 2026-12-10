@@ -246,17 +246,17 @@ function TwinSetupStep({
         <div className="inline-flex items-center space-x-1.5 px-3 py-1 rounded-full border border-white/20 bg-white/5 backdrop-blur-md">
           <span className="w-1.5 h-1.5 rounded-full bg-white animate-ping" />
           <span className="text-[10px] tracking-widest uppercase font-semibold text-white/90">
-            NEXT ARCHER PROTOCOL
+            KAAL QUANT PROTOCOL
           </span>
         </div>
         <div className="flex justify-center my-2 cursor-pointer" onClick={playHaptic}>
           <img
             src="/logo_in_white.svg"
-            alt="Next Archer Logo"
+            alt="Kaal Quant Logo"
             className="h-11 w-auto max-w-[160px] object-contain px-3.5 py-1.5 transition-transform hover:scale-105"
             onError={(e) => {
               e.target.src = '/logo.png';
-              e.target.className = 'h-8 w-auto object-contain filter invert contrast-200';
+              e.target.className = 'h-8 w-auto object-contain';
             }}
           />
         </div>
@@ -268,7 +268,7 @@ function TwinSetupStep({
         </h2>
         <p className="text-xs sm:text-sm text-spiritual-200 font-normal max-w-sm mx-auto leading-relaxed mt-1.5">
           Upload a gallery photo to synthesize your monochrome soul card for{' '}
-          <span className="font-bold text-white">{twinName || 'Archer_2.0'}</span>.
+          <span className="font-bold text-white">{twinName || 'Kaal_2.0'}</span>.
         </p>
       </div>
 
@@ -278,7 +278,7 @@ function TwinSetupStep({
             Synthesized Digital Twin Name
           </span>
           <span className="text-lg font-extrabold text-white tracking-wide font-sans">
-            {twinName || 'Archer_2.0'}
+            {twinName || 'Kaal_2.0'}
           </span>
         </div>
       </div>
@@ -566,9 +566,9 @@ function SoulMatrixCardStep({
           <div className="absolute inset-0 bg-gradient-to-tr from-transparent via-white/5 to-transparent pointer-events-none animate-shimmer" />
           <div className="flex items-center justify-between border-b border-white/10 pb-3 mb-4">
             <div className="flex items-center space-x-2">
-              <img src="/logo.png" alt="Next Archer" className="w-6 h-auto filter invert" />
+              <img src="/logo.png" alt="Kaal Quant" className="w-6 h-auto" />
               <span className="text-xs font-bold tracking-widest text-white uppercase">
-                NEXT ARCHER
+                KAAL QUANT
               </span>
             </div>
             <span className="text-[10px] font-medium px-2 py-0.5 rounded border border-white/20 text-spiritual-300">
@@ -603,7 +603,7 @@ function SoulMatrixCardStep({
               </div>
               <div className="text-[11px] text-spiritual-300 flex items-center space-x-1 mt-1">
                 <ShieldCheck className="w-3.5 h-3.5 text-white" />
-                <span>Next Archer Sync Active</span>
+                <span>Kaal Quant Sync Active</span>
               </div>
             </div>
           </div>
@@ -707,7 +707,7 @@ function SoulMatrixCardStep({
 
 export default function DigitalTwinPage() {
   const [step, setStep] = useState(1);
-  const [twinName, setTwinName] = useState('Archer_2.0');
+  const [twinName, setTwinName] = useState('Kaal_2.0');
   const [avatarImage, setAvatarImage] = useState(null);
   const [filterMode, setFilterMode] = useState('dramatic');
   const [overlayPattern, setOverlayPattern] = useState('halo');

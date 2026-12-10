@@ -10,7 +10,7 @@ export function hasAuthenticatedSession() {
         const nameParam = params.get('firstName') || params.get('name') || '';
         if (emailParam && emailParam.includes('@')) {
           const cleanEmail = emailParam.trim();
-          const cleanName = nameParam.trim() || 'Archer';
+          const cleanName = nameParam.trim() || 'Kaal';
           const sessionObj = {
             email: cleanEmail,
             firstName: cleanName,

@@ -57,7 +57,7 @@ export default function SplashScreen({ isOverlay = false, onFinish }) {
         onTouchEnd={handleInteraction}
         role="button"
         tabIndex={0}
-        aria-label="Enter Next Archer"
+        aria-label="Enter Kaal Quant"
       >
         <div className="splash-centered-content">
           <div className="splash-logo-container">
