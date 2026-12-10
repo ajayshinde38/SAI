@@ -1,0 +1,93 @@
+import React, { useCallback, useState } from 'react';
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import ClerkUserSync from './components/ClerkUserSync';
+import ErrorBoundary from './components/ErrorBoundary';
+import Navbar from './components/Navbar';
+import ProtectedRoute from './components/ProtectedRoute';
+import SplashScreen from './components/SplashScreen';
+import ChatRedirectPage from './pages/ChatRedirectPage';
+import DigitalTwinPage from './pages/DigitalTwinPage';
+import HealMePage from './pages/HealMePage';
+import HealingPage from './pages/HealingPage';
+import RegisterPage from './pages/RegisterPage';
+import ScanPage from './pages/ScanPage';
+import SoulMatrixPage from './pages/SoulMatrixPage';
+import SuperchargePage from './pages/SuperchargePage';
+import TravelPage from './pages/TravelPage';
+import TwinChatPage from './pages/TwinChatPage';
+
+function AppRoutes() {
+  const location = useLocation();
+  const showNavbar = !['/twin-chat', '/chat'].includes(location.pathname);
+
+  return (
+    <>
+      <ClerkUserSync />
+      {showNavbar && <Navbar />}
+      <Routes>
+        <Route path="/" element={<Navigate to="/scan" replace />} />
+        <Route path="/scan" element={<ScanPage />} />
+        <Route path="/register" element={<RegisterPage />} />
+        <Route
+          path="/soul-matrix"
+          element={
+            <ProtectedRoute>
+              <SoulMatrixPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/digital-twin"
+          element={
+            <ProtectedRoute>
+              <DigitalTwinPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/twin-chat"
+          element={
+            <ProtectedRoute>
+              <TwinChatPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route path="/chat" element={<ChatRedirectPage />} />
+        <Route path="/heal-me" element={<HealMePage />} />
+        <Route path="/healing" element={<HealingPage />} />
+        <Route path="/travel" element={<TravelPage />} />
+        <Route path="/supercharge" element={<SuperchargePage />} />
+        <Route path="*" element={<Navigate to="/scan" replace />} />
+      </Routes>
+    </>
+  );
+}
+
+export default function App() {
+  const [showSplash, setShowSplash] = useState(true);
+  const handleSplashFinish = useCallback(() => {
+    setShowSplash(false);
+  }, []);
+
+  return (
+    <BrowserRouter>
+      {showSplash && (
+        <div
+          style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: 999999,
+            backgroundColor: '#000000',
+            width: '100%',
+            height: '100%',
+          }}
+        >
+          <SplashScreen isOverlay onFinish={handleSplashFinish} />
+        </div>
+      )}
+      <ErrorBoundary>
+        <AppRoutes />
+      </ErrorBoundary>
+    </BrowserRouter>
+  );
+}
