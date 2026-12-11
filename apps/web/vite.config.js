@@ -5,4 +5,14 @@ import tailwindcss from '@tailwindcss/vite';
 export default defineConfig({
   envDir: '../..',
   plugins: [react(), tailwindcss()],
+  server: {
+    headers: {
+      'Permissions-Policy': 'camera=(), microphone=(self)',
+    },
+  },
+  preview: {
+    headers: {
+      'Permissions-Policy': 'camera=(), microphone=(self)',
+    },
+  },
 });

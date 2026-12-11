@@ -13,7 +13,7 @@ export default function TravelPage() {
   const [frequency, setFrequency] = useState(528);
   const [channels, setChannels] = useState({
     spatialAudio: true,
-    auraVisuals: true,
+    lightSpectrum: true,
     groundingPulse: true,
   });
 
@@ -100,15 +100,15 @@ export default function TravelPage() {
                 </div>
 
                 <div
-                  onClick={() => toggleChannel('auraVisuals')}
+                  onClick={() => toggleChannel('lightSpectrum')}
                   className="flex items-center justify-between p-4 rounded-2xl bg-white/5 border border-white/10 hover:border-purple-400/40 cursor-pointer transition-all"
                 >
                   <div className="flex items-center gap-3">
                     <span className="text-purple-400 text-lg font-bold">
-                      {channels.auraVisuals ? '☑' : '☐'}
+                      {channels.lightSpectrum ? '☑' : '☐'}
                     </span>
                     <span className="text-sm font-semibold text-white font-['Poppins']">
-                      Cosmic Aura Light Spectrum
+                      Cosmic Light Spectrum
                     </span>
                   </div>
                   <span className="text-xs text-cyan-300 font-mono font-bold">Active</span>

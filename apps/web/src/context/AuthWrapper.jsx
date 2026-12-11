@@ -370,7 +370,7 @@ export function AuthProvider({ children }) {
                     {modalMode === 'signup' ? 'Create Kaal Quant Account' : 'Sign In to Kaal Quant'}
                   </h3>
                   <p style={{ fontSize: 11, color: '#9ca3af', margin: 0 }}>
-                    Secure Supabase Auth for SAI, Aura &amp; Digital Twin
+                    Secure Supabase Auth for SAI &amp; Digital Twin
                   </p>
                 </div>
               </div>

@@ -14,7 +14,7 @@ export default function SplashScreen({ isOverlay = false, onFinish }) {
     if (triggeredRef.current) return;
     triggeredRef.current = true;
     setFadingOut(true);
-    const targetRoute = '/scan';
+    const targetRoute = '/soul-matrix';
     setTimeout(() => {
       if (onFinishRef.current) {
         onFinishRef.current(targetRoute);

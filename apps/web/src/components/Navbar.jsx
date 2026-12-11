@@ -7,7 +7,6 @@ import { getChatAppUrl } from '../utils/env';
 const NAV_ITEMS = [
   { path: '/chat', label: '💬 Chat-SAI' },
   { path: '/twin-chat', label: '🤖 Chat-TWIN', requiresUser: true },
-  { path: '/scan', label: '✨ Act-Scan' },
   { path: '/healing', label: '🔮 Act-Heal Me' },
   { path: '/digital-twin', label: '👤 Edit-Digital Twin', requiresUser: true },
   { path: '/soul-matrix', label: '🌌 View-Life on DashBoard' },
@@ -50,7 +49,7 @@ export default function Navbar() {
     } catch (err) {
       console.warn('SignOut notice:', err);
     }
-    navigate('/scan');
+    navigate('/register');
   };
 
   return (
@@ -76,7 +75,7 @@ export default function Navbar() {
         <div
           onClick={() => {
             setDrawerOpen(false);
-            navigate(user ? '/soul-matrix' : '/scan');
+            navigate(user ? '/soul-matrix' : '/register');
           }}
           style={{
             display: 'flex',

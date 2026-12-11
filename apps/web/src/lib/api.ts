@@ -2,8 +2,6 @@ import type {
   ActionStatus,
   ChakraId,
   ConsentKind,
-  EmotionKey,
-  EnergyBand,
   Language,
   MemoryKind,
   SessionKind,
@@ -233,17 +231,6 @@ export interface HealingStatsDto {
   minutesByChakra: Record<string, number>;
 }
 
-export interface AuraScanDto {
-  id: string;
-  emotions: Record<EmotionKey, number>;
-  dominantEmotion: EmotionKey;
-  energyBand: EnergyBand;
-  archetype: string;
-  chakra: ChakraId;
-  frequencyHz: number;
-  createdAt: string;
-}
-
 export type TwinFilter = 'none' | 'dramatic' | 'ethereal' | 'mystic';
 
 export interface SoulCardDto {
@@ -371,33 +358,6 @@ export const apiClient = {
       }
     ),
   getHealingStats: () => apiFetch<HealingStatsDto>('/healing/stats'),
-  createAuraScan: (input: {
-    emotions: Record<EmotionKey, number>;
-    dominantEmotion: EmotionKey;
-    energyBand: EnergyBand;
-    archetype: string;
-    chakra: ChakraId;
-    frequencyHz: number;
-  }) =>
-    apiFetch<{ scan: AuraScanDto }>('/aura/scans', {
-      method: 'POST',
-      body: JSON.stringify(input),
-    }),
-  listAuraScans: () => apiFetch<{ scans: AuraScanDto[] }>('/aura/scans'),
-  saveFaceDescriptor: (embedding: number[]) =>
-    apiFetch<{ descriptor: { id: string; createdAt: string } }>('/aura/face-descriptor', {
-      method: 'POST',
-      body: JSON.stringify({ embedding }),
-    }),
-  verifyFaceDescriptor: (embedding: number[]) =>
-    apiFetch<{ enrolled: boolean; verified: boolean; distance: number | null }>(
-      '/aura/face-verify',
-      {
-        method: 'POST',
-        body: JSON.stringify({ embedding }),
-      }
-    ),
-  deleteFaceData: () => apiFetch<void>('/aura/face-data', { method: 'DELETE' }),
   getTwin: () => apiFetch<TwinStateResponse>('/twin'),
   upsertTwin: (input: { twinName: string; filter: TwinFilter; auraIntensity: number }) =>
     apiFetch<TwinStateResponse>('/twin', {

@@ -11,7 +11,6 @@ import { CrisisPage, PrivacyPage, TermsPage } from './pages/LegalPages';
 import MethodologyPage from './pages/MethodologyPage';
 import RegisterPage from './pages/RegisterPage';
 import SaiChatPage from './pages/SaiChatPage';
-import ScanPage from './pages/ScanPage';
 import SettingsPage from './pages/SettingsPage';
 import SoulMatrixPage from './pages/SoulMatrixPage';
 import SuperchargePage from './pages/SuperchargePage';
@@ -26,8 +25,9 @@ function AppRoutes() {
     <>
       {showNavbar && <Navbar />}
       <Routes>
-        <Route path="/" element={<Navigate to="/scan" replace />} />
-        <Route path="/scan" element={<ScanPage />} />
+        <Route path="/" element={<Navigate to="/soul-matrix" replace />} />
+        <Route path="/scan" element={<Navigate to="/soul-matrix" replace />} />
+        <Route path="/aura" element={<Navigate to="/soul-matrix" replace />} />
         <Route path="/register" element={<RegisterPage />} />
         <Route
           path="/settings"
@@ -85,7 +85,7 @@ function AppRoutes() {
         <Route path="/terms" element={<TermsPage />} />
         <Route path="/privacy" element={<PrivacyPage />} />
         <Route path="/crisis" element={<CrisisPage />} />
-        <Route path="*" element={<Navigate to="/scan" replace />} />
+        <Route path="*" element={<Navigate to="/soul-matrix" replace />} />
       </Routes>
     </>
   );
