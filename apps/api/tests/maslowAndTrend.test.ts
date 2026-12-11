@@ -53,6 +53,17 @@ describe('Eight-level Maslow scoring', () => {
     expect(merged.maslow8.safety.score).toBe(50);
     expect(merged.maslowFactors?.safety?.shelter).toEqual({ score: 50, confidence: 0 });
   });
+
+  it('normalizes model evidence lists before strict validation while preserving factor scores', async () => {
+    const raw = await fixture();
+    const validated = validateAndCapTelemetry({ ...raw, analysis_version: '1.1',
+      evidence_summary: { strongest_evidence: Array.from({ length: 8 }, (_, index) => `Evidence ${index}`), limitations: [] },
+      maslow_factors: { physiological: { rest: { score: 25, confidence: 55 } } },
+    }, 6);
+    expect(validated.evidence_summary.strongest_evidence).toHaveLength(3);
+    expect(validated.maslow_factors?.physiological?.rest).toEqual({ score: 25, confidence: 55 });
+    expect(validated.analysis_version).toBe('1.1');
+  });
 });
 
 describe('Dashboard analysis history', () => {

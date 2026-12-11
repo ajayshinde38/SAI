@@ -59,6 +59,18 @@ describe('Clerk session renewal', () => {
     expect(fetchMock.mock.calls[1][1].headers.get('Authorization')).toBe('Bearer fresh');
   });
 
+  it('delivers Twin progress, streamed text, and completion to the generic event callback', async () => {
+    registerAuthTokenGetter(() => 'current');
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(
+      'event: progress\ndata: {"label":"Creating files"}\n\nevent: token\ndata: {"t":"Hello"}\n\nevent: done\ndata: {"messageId":"saved"}\n\n'
+    )));
+    const onEvent = vi.fn();
+    await streamSsePost('/chat/stream', {}, { onEvent });
+    expect(onEvent.mock.calls).toEqual([
+      ['progress', { label: 'Creating files' }], ['token', { t: 'Hello' }], ['done', { messageId: 'saved' }],
+    ]);
+  });
+
   it('does not fall back to a mock identity when Clerk has no active session', async () => {
     vi.stubEnv('VITE_USE_MOCK_DATA', 'true');
     registerMockTokenGetter(() => 'dev-mock:another-user');

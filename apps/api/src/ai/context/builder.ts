@@ -1,4 +1,4 @@
-import type { Language } from '@sai/shared';
+import { parseTwinTask, type Language } from '@sai/shared';
 import type { ChatMessageInput } from '../deepseek.js';
 import { SAI_SYSTEM_PROMPT } from '../prompts/sai.js';
 import { buildDirective, type SaiStage } from '../stage/stateMachine.js';
@@ -79,8 +79,9 @@ export function buildChatContext(input: BuildContextInput): ChatMessageInput[] {
     contextLines.push(...input.extraContextLines);
   }
 
-  contextLines.push(
-    buildDirective(input.stage, {
+  contextLines.push(input.systemPromptOverride
+    ? 'TWIN CONVERSATION: Use the actual request to choose between a direct answer, useful work, and personalized reflection. SAI exploration stages are background context, not a mandatory interview for the Twin. Respect corrections and user autonomy.'
+    : buildDirective(input.stage, {
       safetyMode: input.safetyMode,
       safetyLevel: input.safetyLevel,
     })
@@ -98,7 +99,9 @@ export function buildChatContext(input: BuildContextInput): ChatMessageInput[] {
   const selectedHistory: ChatMessageInput[] = [];
 
   for (let i = input.history.length - 1; i >= 0; i--) {
-    const msg = input.history[i]!;
+    const original = input.history[i]!;
+    const task = original.role === 'assistant' ? parseTwinTask(original.content) : null;
+    const msg = task ? { ...original, content: `${task.message}\nCreated files: ${task.files.map((file) => file.name).join(', ')}` } : original;
     const cost = estimateTokens(msg.content);
     if (cost > remaining) break;
     selectedHistory.unshift(msg);

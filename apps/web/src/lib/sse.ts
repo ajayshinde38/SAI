@@ -1,6 +1,7 @@
 import { API_BASE_URL, authenticatedFetch } from './api.js';
 
 export interface SseCallbacks {
+  onEvent?: (event: string, data: Record<string, unknown>) => void;
   onSession?: (data: { sessionId: string }) => void;
   onSafety?: (data: { level: 'concern' | 'crisis' }) => void;
   onToken?: (data: { t: string }) => void;
@@ -113,6 +114,9 @@ export async function streamSsePost(
       for (const part of parts) {
         const parsed = parseSseBlock(part);
         if (!parsed) continue;
+        if (typeof parsed.data === 'object' && parsed.data !== null) {
+          callbacks.onEvent?.(parsed.event, parsed.data as Record<string, unknown>);
+        }
         if (parsed.event === 'session') {
           callbacks.onSession?.(parsed.data as { sessionId: string });
         } else if (parsed.event === 'safety') {

@@ -20,9 +20,22 @@ import ToastBanner from '../components/ToastBanner';
 import { useAppAuth } from '../context/AuthWrapper';
 import { ApiClientError, apiClient } from '../lib/api';
 import { streamSsePost } from '../lib/sse';
-import { renderMarkdown } from '../utils/markdown';
+import { parseTwinTask } from '@sai/shared';
+import TwinTaskResult from '../components/TwinTaskResult';
 
 const MAX_MESSAGE_CHARS = 4000;
+
+const TWIN_GREETING =
+  "Hello! I'm your Digital Twin. Ask me anything — I can create files, write code, analyze data, and more.";
+
+const TASK_INTENT_RE =
+  /\b(create|generate|write|build|make|export|download|analyze|analyse)\b.*\b(file|files|csv|json|code|script|html|presentation|slides|deck|markdown|report|data|python|javascript|typescript|sql)\b/i;
+
+function shouldUseTaskMode(text, hasAttachment, currentMode) {
+  if (currentMode === 'task' || hasAttachment) return 'task';
+  if (TASK_INTENT_RE.test(text)) return 'task';
+  return currentMode;
+}
 
 function makeUuid() {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
@@ -64,6 +77,9 @@ export default function TwinChatPage() {
   const [crisisActive, setCrisisActive] = useState(false);
   const [errorBanner, setErrorBanner] = useState(null);
   const [toastMsg, setToastMsg] = useState(null);
+  const [mode, setMode] = useState('reflect');
+  const [attachment, setAttachment] = useState(null);
+  const [taskProgress, setTaskProgress] = useState('');
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [listening, setListening] = useState(false);
   const [windowWidth, setWindowWidth] = useState(
@@ -77,7 +93,7 @@ export default function TwinChatPage() {
   const twinName = twinState?.profile?.twinName || `${userName.split(' ')[0]} 2.0`;
   const twinAvatar = twinState?.profile?.avatarUrl || null;
 
-  const greetingText = `Hello ${userName} — I am ${twinName}, your reflective mirror built from your insights and choices. What decision or reflection would you like to look at clearly together?`;
+  const greetingText = TWIN_GREETING;
 
   const showToast = useCallback((msg) => {
     setToastMsg(msg);
@@ -105,13 +121,11 @@ export default function TwinChatPage() {
       .getTwin()
       .then((state) => {
         setTwinState(state);
-        const resolvedTwinName =
-          state.profile?.twinName || `${userName.split(' ')[0]} 2.0`;
         setMessages([
           {
             id: 'twin-greeting',
             role: 'assistant',
-            content: `Hello ${userName} — I am ${resolvedTwinName}, your reflective mirror built from your insights and choices. What decision or reflection would you like to look at clearly together?`,
+            content: TWIN_GREETING,
           },
         ]);
         void loadTwinSessions();
@@ -189,9 +203,15 @@ export default function TwinChatPage() {
       return;
     }
 
+    const effectiveMode = shouldUseTaskMode(text, Boolean(attachment), mode);
+    if (effectiveMode !== mode) setMode(effectiveMode);
+    const activeAttachment = effectiveMode === 'task' ? attachment : null;
+
     setInputText('');
+    if (activeAttachment) setAttachment(null);
     setErrorBanner(null);
     setIsStreaming(true);
+    setTaskProgress(effectiveMode === 'task' ? 'Preparing your task' : '');
 
     const userMsgId = makeUuid();
     const assistantTempId = `pending-${makeUuid()}`;
@@ -212,11 +232,15 @@ export default function TwinChatPage() {
           kind: 'twin',
           message: text,
           clientMsgId: userMsgId,
+          mode: effectiveMode,
+          ...(activeAttachment ? { attachment: activeAttachment } : {}),
         },
         {
-          signal: controller.signal,
+          onError: ({ message }) => setErrorBanner(message),
           onEvent: (event, data) => {
-            if (event === 'session' && data?.sessionId) {
+            if (event === 'progress') {
+              setTaskProgress(data?.label || 'Working');
+            } else if (event === 'session' && data?.sessionId) {
               setSessionId(data.sessionId);
             } else if (event === 'safety' && data?.level === 'crisis') {
               setCrisisActive(true);
@@ -239,7 +263,8 @@ export default function TwinChatPage() {
               setErrorBanner(data?.message || 'Digital Twin could not reply right now.');
             }
           },
-        }
+        },
+        controller.signal
       );
     } catch (err) {
       if (err?.name !== 'AbortError') {
@@ -274,7 +299,7 @@ export default function TwinChatPage() {
         '/api/v1/chat/regenerate',
         { sessionId },
         {
-          signal: controller.signal,
+          onError: ({ message }) => setErrorBanner(message),
           onEvent: (event, data) => {
             if (event === 'token' && typeof data?.t === 'string') {
               setMessages((prev) =>
@@ -294,7 +319,8 @@ export default function TwinChatPage() {
               setErrorBanner(data?.message || 'Could not regenerate response.');
             }
           },
-        }
+        },
+        controller.signal
       );
     } catch (err) {
       if (err?.name !== 'AbortError') {
@@ -353,110 +379,27 @@ export default function TwinChatPage() {
         ))}
       </div>
 
-      <aside className="twin-sidebar">
-        <div className="sidebar-header">
-          <div className="sidebar-brand">
-            <div className="sidebar-logo">
-              <img src="/logo_in_white.svg" alt="Kaal Quant Logo" />
-            </div>
-            <div>
-              <div className="sidebar-title">Kaal Quant</div>
-              <div className="sidebar-subtitle">REFLECTIVE TWIN</div>
-            </div>
-          </div>
-
-          <button type="button" className="new-chat-btn" onClick={handleNewChat}>
-            <CirclePlus size={18} />
-            <span>New Twin Chat</span>
-          </button>
-
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: 6,
-              background: 'rgba(255,255,255,0.06)',
-              borderRadius: 10,
-              padding: '6px 10px',
-              marginTop: 10,
-            }}
-          >
-            <Search size={14} style={{ opacity: 0.6 }} />
-            <input
-              type="text"
-              value={searchText}
-              onChange={(e) => setSearchText(e.target.value)}
-              placeholder="Search Twin chats..."
-              style={{
-                background: 'transparent',
-                border: 'none',
-                color: '#fff',
-                fontSize: 12,
-                outline: 'none',
-                width: '100%',
-              }}
-            />
-          </div>
-
-          <div className="recents-section">
-            <div className="recents-title">RECENT TWIN CHATS</div>
-            <div className="recents-list">
-              {sessions.length > 0 ? (
-                sessions.map((s) => (
-                  <div
-                    key={s.id}
-                    className={`recent-chat-item ${s.id === sessionId ? 'active' : ''}`}
-                    onClick={() => void handleSelectSession(s.id)}
-                  >
-                    <MessageSquare size={14} />
-                    <div className="recent-chat-info">
-                      <div className="recent-chat-name">{s.title || 'Twin Reflection'}</div>
-                    </div>
-                    <button
-                      type="button"
-                      title="Delete session"
-                      onClick={(e) => void handleDeleteSession(s.id, e)}
-                      style={{ background: 'none', border: 'none', color: '#9ca3af', cursor: 'pointer' }}
-                    >
-                      <Trash2 size={13} />
-                    </button>
-                  </div>
-                ))
-              ) : (
-                <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.4)' }}>
-                  No Twin sessions yet.
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
-
-        <div className="sidebar-footer">
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 6, width: '100%' }}>
-            <button type="button" className="twin-drawer-btn" onClick={() => navigate('/digital-twin')}>
-              <Cpu size={15} />
-              <span>Soul Card</span>
-            </button>
-            <button type="button" className="twin-drawer-btn" onClick={() => navigate('/chat')}>
-              <Heart size={15} />
-              <span>SAI Chat</span>
-            </button>
-            <button type="button" className="twin-drawer-btn" onClick={() => navigate('/settings')}>
-              <Settings size={15} />
-              <span>Settings</span>
-            </button>
-          </div>
-        </div>
-      </aside>
-
       <div className="twin-chat-main">
         <header className="twin-chat-header">
           <div className="header-left">
-            {isMobile && (
-              <button type="button" className="back-btn" onClick={() => setDrawerOpen(true)}>
-                <Menu size={20} />
-              </button>
-            )}
+            <button
+              type="button"
+              className="back-btn"
+              aria-label="Open Twin chat history"
+              title="Recent Twin chats"
+              onClick={() => setDrawerOpen(true)}
+            >
+              <MessageSquare size={18} />
+            </button>
+            <button
+              type="button"
+              className="back-btn"
+              aria-label="New Twin chat"
+              title="New Twin chat"
+              onClick={handleNewChat}
+            >
+              <CirclePlus size={18} />
+            </button>
             <div>
               <h1 className="header-greeting">
                 Hey <span>{userName}</span>
@@ -597,13 +540,8 @@ export default function TwinChatPage() {
                     )}
 
                     <div className={`message-bubble ${isTwin ? 'bubble-twin' : 'bubble-user'}`}>
-                      <div
-                        className="markdown-body"
-                        dangerouslySetInnerHTML={{
-                          __html: renderMarkdown(msg.content || (isStreaming ? '…' : '')),
-                        }}
-                      />
-                      {isLastAssistant && sessionId && !isStreaming && msg.id !== 'twin-greeting' && (
+                      {isTwin ? <TwinTaskResult content={msg.content} pending={isLastAssistant && isStreaming} progress={taskProgress} /> : <p style={{ whiteSpace: 'pre-wrap' }}>{msg.content}</p>}
+                      {isLastAssistant && sessionId && !isStreaming && msg.id !== 'twin-greeting' && !parseTwinTask(msg.content) && (
                         <button
                           type="button"
                           onClick={() => void handleRegenerate()}
@@ -634,11 +572,25 @@ export default function TwinChatPage() {
         </main>
 
         <footer className="input-footer">
+          <div style={{ maxWidth: 850, margin: '0 auto 10px', display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+            {[['reflect', 'Reflect together'], ['task', 'Create & analyze']].map(([value, label]) => <button type="button" key={value} disabled={isStreaming} aria-pressed={mode === value} onClick={() => setMode(value)} style={{ padding: '7px 12px', borderRadius: 16, border: `1px solid ${mode === value ? '#22d3ee' : '#ffffff30'}`, background: mode === value ? '#22d3ee18' : '#00000040', color: mode === value ? '#67e8f9' : '#cbd5e1', cursor: 'pointer', fontSize: 12 }}>{label}</button>)}
+            <label style={{ fontSize: 12, color: '#cbd5e1', cursor: 'pointer' }}>＋ Attach text / CSV
+              <input type="file" accept=".txt,.md,.csv,.json,.js,.ts,.py,.html,.css,.sql" disabled={isStreaming} style={{ display: 'none' }} onChange={async (event) => {
+                const file = event.target.files?.[0]; event.target.value = '';
+                if (!file) return;
+                if (file.size > 24_000 || file.name.length > 100) { setErrorBanner('Use a text file up to 24 KB with a filename under 100 characters.'); return; }
+                try { const content = await file.text(); if (!content.trim()) throw new Error('The file is empty.'); setAttachment({ name: file.name, content }); setMode('task'); }
+                catch (err) { setErrorBanner(err.message || 'Could not read file.'); }
+              }} />
+            </label>
+            {attachment && <button type="button" disabled={isStreaming} onClick={() => setAttachment(null)} style={{ fontSize: 11, color: '#67e8f9', background: 'none', border: 'none', cursor: 'pointer' }}>{attachment.name} ×</button>}
+          </div>
+          {mode === 'task' && <p style={{ maxWidth: 850, margin: '0 auto 8px', color: '#94a3b8', fontSize: 11 }}>Creates downloadable text files, code, and HTML presentations. CSV statistics run on the server. Code is generated without execution; live web research is unavailable.</p>}
           <form className="input-capsule" onSubmit={(e) => void handleSend(e)}>
             <input
               type="text"
               className="input-field"
-              placeholder={`Ask ${twinName}...`}
+              placeholder={mode === 'task' ? 'Describe the file, code, presentation, or analysis you need…' : `Ask ${twinName}...`}
               value={inputText}
               disabled={twinUnavailable || (twinState && !twinState.consented)}
               onChange={(e) => setInputText(e.target.value)}
@@ -685,51 +637,84 @@ export default function TwinChatPage() {
           <div className="twin-drawer-content">
             <div className="twin-drawer-header">
               <div className="twin-drawer-brand">
-                <img src="/logo_in_white.svg" alt="Kaal Quant" className="twin-drawer-logo" />
-                <span className="twin-drawer-title">Kaal Quant</span>
+                <MessageSquare size={18} color="#a855f7" />
+                <span className="twin-drawer-title">Twin Chat History</span>
               </div>
-              <button type="button" className="twin-drawer-close" onClick={() => setDrawerOpen(false)}>
+              <button type="button" className="twin-drawer-close" onClick={() => setDrawerOpen(false)} aria-label="Close Twin chat history">
                 <X size={22} />
               </button>
             </div>
-            <div className="twin-drawer-actions">
-              <button type="button" className="twin-drawer-btn" onClick={handleNewChat}>
-                <CirclePlus size={18} color="#00d4ff" />
-                <span>New Twin Chat</span>
-              </button>
-              <button
-                type="button"
-                className="twin-drawer-btn"
-                onClick={() => {
-                  setDrawerOpen(false);
-                  navigate('/digital-twin');
+            <button
+              type="button"
+              className="new-chat-btn"
+              onClick={() => {
+                setDrawerOpen(false);
+                handleNewChat();
+              }}
+            >
+              <CirclePlus size={18} />
+              <span>New Twin Chat</span>
+            </button>
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: 6,
+                background: 'rgba(255,255,255,0.06)',
+                borderRadius: 10,
+                padding: '6px 10px',
+                marginTop: 10,
+              }}
+            >
+              <Search size={14} style={{ opacity: 0.6 }} />
+              <input
+                type="text"
+                value={searchText}
+                onChange={(e) => setSearchText(e.target.value)}
+                placeholder="Search Twin chats..."
+                style={{
+                  background: 'transparent',
+                  border: 'none',
+                  color: '#fff',
+                  fontSize: 12,
+                  outline: 'none',
+                  width: '100%',
                 }}
-              >
-                <Cpu size={18} color="#a855f7" />
-                <span>Soul Card</span>
-              </button>
-              <button
-                type="button"
-                className="twin-drawer-btn"
-                onClick={() => {
-                  setDrawerOpen(false);
-                  navigate('/soul-matrix');
-                }}
-              >
-                <User size={18} color="#ffffff" />
-                <span>Life Dashboard</span>
-              </button>
-              <button
-                type="button"
-                className="twin-drawer-btn"
-                onClick={() => {
-                  setDrawerOpen(false);
-                  navigate('/chat');
-                }}
-              >
-                <Heart size={18} color="#00ffcc" />
-                <span>SAI Chat</span>
-              </button>
+              />
+            </div>
+            <div className="recents-section" style={{ marginTop: 14 }}>
+              <div className="recents-title">RECENT TWIN CHATS</div>
+              <div className="recents-list">
+                {sessions.length > 0 ? (
+                  sessions.map((s) => (
+                    <div
+                      key={s.id}
+                      className={`recent-chat-item ${s.id === sessionId ? 'active' : ''}`}
+                      onClick={() => {
+                        setDrawerOpen(false);
+                        void handleSelectSession(s.id);
+                      }}
+                    >
+                      <MessageSquare size={14} />
+                      <div className="recent-chat-info">
+                        <div className="recent-chat-name">{s.title || 'Twin Reflection'}</div>
+                      </div>
+                      <button
+                        type="button"
+                        title="Delete session"
+                        onClick={(e) => void handleDeleteSession(s.id, e)}
+                        style={{ background: 'none', border: 'none', color: '#9ca3af', cursor: 'pointer' }}
+                      >
+                        <Trash2 size={13} />
+                      </button>
+                    </div>
+                  ))
+                ) : (
+                  <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.4)' }}>
+                    No Twin sessions yet.
+                  </div>
+                )}
+              </div>
             </div>
           </div>
           <div className="twin-drawer-backdrop" onClick={() => setDrawerOpen(false)} />

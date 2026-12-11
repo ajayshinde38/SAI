@@ -1,4 +1,4 @@
-import type { ZodSchema } from 'zod';
+import type { ZodSchema, ZodTypeDef } from 'zod';
 import type { AppEnv } from '../config/env.js';
 import { LLM_TIMEOUTS_MS } from '../config/limits.js';
 import { AppError } from '../middleware/error.js';
@@ -22,7 +22,7 @@ export type StreamChunk =
 
 export interface JsonOptions<T> {
   messages: ChatMessageInput[];
-  schema: ZodSchema<T>;
+  schema: ZodSchema<T, ZodTypeDef, unknown>;
   temperature?: number;
   maxTokens: number;
   retries?: number;

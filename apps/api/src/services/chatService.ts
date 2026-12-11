@@ -22,6 +22,7 @@ import { enqueueJob } from '../jobs/queue.js';
 import { AppError } from '../middleware/error.js';
 import { hasConsent } from './consentService.js';
 import { triggerInstantAnalysis } from './telemetryService.js';
+import { runTwinTask } from './twinTaskService.js';
 import { listActions, listInsights } from './insightService.js';
 import { getMe } from './meService.js';
 import { listMemory } from './memoryService.js';
@@ -458,6 +459,8 @@ export async function handleChatStream(
     kind: SessionKind;
     message: string;
     clientMsgId: string;
+    mode?: 'reflect' | 'task';
+    attachment?: { name: string; content: string };
   }
 ): Promise<void> {
   const userId = req.auth!.userId;
@@ -479,6 +482,12 @@ export async function handleChatStream(
   });
 
   try {
+    if ((input.mode === 'task' || input.attachment) && input.kind !== 'twin') {
+      throw new AppError('VALIDATION', 400, 'Task mode and attachments are available only in Digital Twin.');
+    }
+    if (input.attachment && input.mode !== 'task') {
+      throw new AppError('VALIDATION', 400, 'Use task mode to analyze an attached file.');
+    }
     if (input.kind === 'twin') {
       if (!env.FEATURE_TWIN) {
         throw new AppError('NOT_FOUND', 404, 'Digital Twin feature is disabled');
@@ -632,10 +641,19 @@ export async function handleChatStream(
     let usage = { in: 0, out: 0 };
 
     try {
-      for await (const chunk of deepseek.stream({
+      if (input.kind === 'twin' && input.mode === 'task') {
+        const result = await runTwinTask({ messages, client: deepseek, attachment: input.attachment,
+          signal: upstreamController.signal,
+          progress: (label) => writeSseEvent(res, 'progress', { label }),
+        });
+        if (aborted) return;
+        fullText = result.content;
+        usage = result.usage;
+        writeSseEvent(res, 'token', { t: fullText });
+      } else for await (const chunk of deepseek.stream({
         messages,
         temperature: 0.7,
-        maxTokens,
+        maxTokens: session.kind === 'twin' ? 1400 : maxTokens,
         signal: upstreamController.signal,
       })) {
         if (aborted) break;

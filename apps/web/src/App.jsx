@@ -1,9 +1,10 @@
 import React, { useCallback, useState } from 'react';
-import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import ErrorBoundary from './components/ErrorBoundary';
 import Navbar from './components/Navbar';
 import ProtectedRoute from './components/ProtectedRoute';
 import SplashScreen from './components/SplashScreen';
+import { AmbientProvider } from './context/AmbientContext';
 import DigitalTwinPage from './pages/DigitalTwinPage';
 import HealMePage from './pages/HealMePage';
 import HealingPage from './pages/HealingPage';
@@ -18,12 +19,9 @@ import TravelPage from './pages/TravelPage';
 import TwinChatPage from './pages/TwinChatPage';
 
 function AppRoutes() {
-  const location = useLocation();
-  const showNavbar = !location.pathname.startsWith('/chat') && location.pathname !== '/twin-chat';
-
   return (
     <>
-      {showNavbar && <Navbar />}
+      <Navbar />
       <Routes>
         <Route path="/" element={<Navigate to="/soul-matrix" replace />} />
         <Route path="/scan" element={<Navigate to="/soul-matrix" replace />} />
@@ -57,7 +55,7 @@ function AppRoutes() {
           path="/twin-chat"
           element={
             <ProtectedRoute>
-              <TwinChatPage />
+              <SaiChatPage initialMode="twin" />
             </ProtectedRoute>
           }
         />
@@ -114,7 +112,9 @@ export default function App() {
         </div>
       )}
       <ErrorBoundary>
-        <AppRoutes />
+        <AmbientProvider>
+          <AppRoutes />
+        </AmbientProvider>
       </ErrorBoundary>
     </BrowserRouter>
   );

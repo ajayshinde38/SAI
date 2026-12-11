@@ -14,22 +14,38 @@ import {
   Search,
   Send,
   Settings,
-  Sparkles,
   Square,
   Trash2,
   User,
   X,
 } from 'lucide-react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { parseTwinTask } from '@sai/shared';
+import { useLocation, useNavigate, useParams } from 'react-router-dom';
+import AmbientSkyBackground from '../components/AmbientSkyBackground';
 import ToastBanner from '../components/ToastBanner';
+import TwinCosmosBackground from '../components/TwinCosmosBackground';
+import TwinTaskResult from '../components/TwinTaskResult';
+import { useAmbient } from '../context/AmbientContext';
 import { useAppAuth } from '../context/AuthWrapper';
 import { apiClient } from '../lib/api';
 import { streamSsePost } from '../lib/sse';
 import { renderMarkdown } from '../utils/markdown';
-import { getSkyState } from '../utils/sky';
+import { analyzeMoodForWeather } from '../utils/sky';
 
 const LOCAL_SAI_GREETING =
   'Namaste 🙏 I\'m SAI — here to enrich your personal "i" — Insights as you move from Point A to Point B.';
+
+const TWIN_GREETING =
+  "Hello! I'm your Digital Twin. Ask me anything — I can create files, write code, analyze data, and more.";
+
+const TASK_INTENT_RE =
+  /\b(create|generate|write|build|make|export|download|analyze|analyse)\b.*\b(file|files|csv|json|code|script|html|presentation|slides|deck|markdown|report|data|python|javascript|typescript|sql)\b/i;
+
+function shouldUseTwinTaskMode(text, hasAttachment, currentTwinSubMode) {
+  if (currentTwinSubMode === 'task' || hasAttachment) return 'task';
+  if (TASK_INTENT_RE.test(text)) return 'task';
+  return currentTwinSubMode;
+}
 
 const MAX_MESSAGE_CHARS = 4000;
 
@@ -50,15 +66,59 @@ function makeUuid() {
   });
 }
 
-export default function SaiChatPage() {
+export default function SaiChatPage({ initialMode }) {
   const navigate = useNavigate();
+  const location = useLocation();
   const { sessionId: routeSessionId } = useParams();
-  const { user, profile } = useAppAuth();
+  const { profile } = useAppAuth();
+  const { solarState, weatherState, setWeatherState, chatMode, setChatMode, toggleChatMode } = useAmbient();
 
-  const [sessionId, setSessionId] = useState(null);
-  const [messages, setMessages] = useState([
-    { id: 'local-greeting', role: 'assistant', content: LOCAL_SAI_GREETING, status: 'complete' },
-  ]);
+  const isTwinMode = chatMode === 'twin';
+
+  const [threads, setThreads] = useState({
+    sai: {
+      sessionId: null,
+      messages: [{ id: 'local-greeting', role: 'assistant', content: LOCAL_SAI_GREETING, status: 'complete' }],
+    },
+    twin: {
+      sessionId: null,
+      messages: [{ id: 'twin-greeting', role: 'assistant', content: TWIN_GREETING, status: 'complete' }],
+    },
+  });
+
+  const activeThread = threads[isTwinMode ? 'twin' : 'sai'];
+  const sessionId = activeThread.sessionId;
+  const messages = activeThread.messages;
+
+  const setThreadSessionId = useCallback((modeKey, sid) => {
+    setThreads((prev) => ({
+      ...prev,
+      [modeKey]: { ...prev[modeKey], sessionId: sid },
+    }));
+  }, []);
+
+  const setThreadMessages = useCallback((modeKey, updater) => {
+    setThreads((prev) => {
+      const current = prev[modeKey].messages;
+      const next = typeof updater === 'function' ? updater(current) : updater;
+      return {
+        ...prev,
+        [modeKey]: { ...prev[modeKey], messages: next },
+      };
+    });
+  }, []);
+
+  const setMessages = useCallback(
+    (updater) => setThreadMessages(isTwinMode ? 'twin' : 'sai', updater),
+    [isTwinMode, setThreadMessages]
+  );
+
+  const [twinState, setTwinState] = useState(null);
+  const [twinUnavailable, setTwinUnavailable] = useState(false);
+  const [twinSubMode, setTwinSubMode] = useState('reflect');
+  const [attachment, setAttachment] = useState(null);
+  const [taskProgress, setTaskProgress] = useState('');
+
   const [welcomeActions, setWelcomeActions] = useState([]);
   const [crisisActive, setCrisisActive] = useState(false);
   const [sessions, setSessions] = useState([]);
@@ -87,7 +147,7 @@ export default function SaiChatPage() {
   const [tabVisible, setTabVisible] = useState(
     typeof document !== 'undefined' ? !document.hidden : true
   );
-  const [skyState, setSkyState] = useState(() => getSkyState(new Date()));
+  const [neutralStreak, setNeutralStreak] = useState(0);
 
   const abortRef = useRef(null);
   const recognitionRef = useRef(null);
@@ -121,14 +181,12 @@ export default function SaiChatPage() {
     window.addEventListener('online', onOnline);
     window.addEventListener('offline', onOffline);
     document.addEventListener('visibilitychange', onVisibility);
-    const skyTimer = setInterval(() => setSkyState(getSkyState(new Date())), 60_000);
 
     return () => {
       window.removeEventListener('resize', onResize);
       window.removeEventListener('online', onOnline);
       window.removeEventListener('offline', onOffline);
       document.removeEventListener('visibilitychange', onVisibility);
-      clearInterval(skyTimer);
     };
   }, []);
 
@@ -137,12 +195,35 @@ export default function SaiChatPage() {
     return () => clearTimeout(t);
   }, [searchText]);
 
+  useEffect(() => {
+    if (initialMode === 'twin' || location.state?.mode === 'twin') {
+      setChatMode('twin');
+    } else if (initialMode === 'sai' || location.state?.mode === 'sai') {
+      setChatMode('sai');
+    }
+  }, [initialMode, location.state?.mode, setChatMode]);
+
+  useEffect(() => {
+    let active = true;
+    apiClient
+      .getTwin()
+      .then((state) => {
+        if (active) setTwinState(state);
+      })
+      .catch((err) => {
+        if (active && err?.status === 404) setTwinUnavailable(true);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
   const fetchSessions = useCallback(
     async (cursor = null, append = false) => {
       setSessionsLoading(true);
       try {
         const res = await apiClient.listSessions({
-          kind: 'sai',
+          kind: isTwinMode ? 'twin' : 'sai',
           q: debouncedSearch || undefined,
           cursor: cursor || undefined,
           limit: 20,
@@ -155,7 +236,7 @@ export default function SaiChatPage() {
         setSessionsLoading(false);
       }
     },
-    [debouncedSearch]
+    [debouncedSearch, isTwinMode]
   );
 
   useEffect(() => {
@@ -166,22 +247,32 @@ export default function SaiChatPage() {
     async (id) => {
       try {
         const res = await apiClient.getSession(id);
-        setSessionId(id);
+        const targetMode = res.session?.kind === 'twin' ? 'twin' : 'sai';
+        const greeting = targetMode === 'twin' ? TWIN_GREETING : LOCAL_SAI_GREETING;
+        const greetingId = targetMode === 'twin' ? 'twin-greeting' : 'local-greeting';
+        setChatMode(targetMode);
+        setThreadSessionId(targetMode, id);
         setChatError(null);
         const loaded =
           res.messages.length > 0
             ? res.messages
-            : [{ id: 'local-greeting', role: 'assistant', content: LOCAL_SAI_GREETING, status: 'complete' }];
-        setMessages(loaded);
+            : [{ id: greetingId, role: 'assistant', content: greeting, status: 'complete' }];
+        setThreadMessages(targetMode, loaded);
         if (routeSessionId !== id) {
           navigate(`/chat/${id}`, { replace: true });
         }
       } catch (err) {
         if (err?.status === 404) {
-          setSessionId(null);
+          const modeKey = isTwinMode ? 'twin' : 'sai';
+          setThreadSessionId(modeKey, null);
           setSessions((prev) => prev.filter((session) => session.id !== id));
-          setMessages([
-            { id: 'local-greeting', role: 'assistant', content: LOCAL_SAI_GREETING, status: 'complete' },
+          setThreadMessages(modeKey, [
+            {
+              id: isTwinMode ? 'twin-greeting' : 'local-greeting',
+              role: 'assistant',
+              content: isTwinMode ? TWIN_GREETING : LOCAL_SAI_GREETING,
+              status: 'complete',
+            },
           ]);
           setChatError('This conversation is no longer available. Send a message to start a new chat.');
           navigate('/chat', { replace: true });
@@ -190,7 +281,7 @@ export default function SaiChatPage() {
         setChatError(err?.message || 'Could not load conversation.');
       }
     },
-    [navigate, routeSessionId]
+    [navigate, routeSessionId, setChatMode, setThreadMessages, setThreadSessionId, isTwinMode]
   );
 
   useEffect(() => {
@@ -200,7 +291,7 @@ export default function SaiChatPage() {
   }, [routeSessionId, sessionId, loadSession]);
 
   useEffect(() => {
-    if (routeSessionId || sessionId) return;
+    if (routeSessionId || threads.sai.sessionId) return;
     let active = true;
     apiClient
       .getWelcome()
@@ -208,31 +299,51 @@ export default function SaiChatPage() {
         if (!active) return;
         if (res.openActions?.length) setWelcomeActions(res.openActions);
         if (res.line) {
-          setMessages([
+          setThreadMessages('sai', [
             { id: 'welcome-back', role: 'assistant', content: res.line, status: 'complete' },
           ]);
         }
       })
-      .catch(() => {});
+      .catch(() => { });
     return () => {
       active = false;
     };
-  }, [routeSessionId, sessionId]);
+  }, [routeSessionId, threads.sai.sessionId, setThreadMessages]);
 
-  const stars = useMemo(
-    () =>
-      Array.from({ length: 90 }, (_, idx) => ({
-        id: idx,
-        left: `${((idx * 37) % 100).toFixed(1)}%`,
-        top: `${((idx * 61) % 100).toFixed(1)}%`,
-        size: idx % 4 === 0 ? '2px' : '1.2px',
-        duration: `${3 + (idx % 4)}s`,
-        delay: `${idx % 5}s`,
-        isBright: idx % 4 === 0,
-        isCyan: idx % 7 === 0,
-      })),
-    []
-  );
+  useEffect(() => {
+    if (location.state?.newChat) {
+      if (isStreaming) abortRef.current?.abort();
+      const targetMode = location.state?.mode || (isTwinMode ? 'twin' : 'sai');
+      setChatMode(targetMode);
+      setThreadSessionId(targetMode, null);
+      setChatError(null);
+      if (targetMode === 'sai') {
+        setWeatherState('clear');
+        setNeutralStreak(0);
+      } else {
+        setAttachment(null);
+      }
+      setThreadMessages(targetMode, [
+        {
+          id: targetMode === 'twin' ? 'twin-greeting' : 'local-greeting',
+          role: 'assistant',
+          content: targetMode === 'twin' ? TWIN_GREETING : LOCAL_SAI_GREETING,
+          status: 'complete',
+        },
+      ]);
+      navigate('/chat', { replace: true, state: null });
+    }
+  }, [
+    location.state?.newChat,
+    location.state?.mode,
+    isStreaming,
+    isTwinMode,
+    navigate,
+    setChatMode,
+    setThreadMessages,
+    setThreadSessionId,
+    setWeatherState,
+  ]);
 
   const handleScroll = () => {
     if (!scrollAreaRef.current) return;
@@ -256,16 +367,28 @@ export default function SaiChatPage() {
 
   const handleNewChat = () => {
     if (isStreaming) abortRef.current?.abort();
-    setSessionId(null);
+    const modeKey = isTwinMode ? 'twin' : 'sai';
+    setThreadSessionId(modeKey, null);
     setChatError(null);
     setDrawerOpen(false);
-    setMessages([
-      { id: 'local-greeting', role: 'assistant', content: LOCAL_SAI_GREETING, status: 'complete' },
+    if (modeKey === 'sai') {
+      setWeatherState('clear');
+      setNeutralStreak(0);
+    } else {
+      setAttachment(null);
+    }
+    setThreadMessages(modeKey, [
+      {
+        id: modeKey === 'twin' ? 'twin-greeting' : 'local-greeting',
+        role: 'assistant',
+        content: modeKey === 'twin' ? TWIN_GREETING : LOCAL_SAI_GREETING,
+        status: 'complete',
+      },
     ]);
     navigate('/chat', { replace: true });
   };
 
-  const runStream = async (endpoint, payload, restoreTextOnFail) => {
+  const runStream = async (endpoint, payload, restoreTextOnFail, targetMode = isTwinMode ? 'twin' : 'sai') => {
     const controller = new AbortController();
     abortRef.current = controller;
     setIsStreaming(true);
@@ -274,21 +397,26 @@ export default function SaiChatPage() {
     autoScrollRef.current = true;
 
     const streamingMsgId = `stream_${Date.now()}`;
-    setMessages((prev) => [
+    setThreadMessages(targetMode, (prev) => [
       ...prev,
       { id: streamingMsgId, role: 'assistant', content: '', status: 'complete' },
     ]);
 
-    let activeSid = sessionId;
+    let activeSid = threads[targetMode].sessionId;
 
     try {
       await streamSsePost(
         endpoint,
         payload,
         {
+          onEvent: (event, data) => {
+            if (event === 'progress') {
+              setTaskProgress(data?.label || 'Working');
+            }
+          },
           onSession: ({ sessionId: sid }) => {
             activeSid = sid;
-            setSessionId(sid);
+            setThreadSessionId(targetMode, sid);
             if (routeSessionId !== sid) {
               navigate(`/chat/${sid}`, { replace: true });
             }
@@ -300,7 +428,7 @@ export default function SaiChatPage() {
           },
           onToken: ({ t }) => {
             setAwaitingFirstToken(false);
-            setMessages((prev) =>
+            setThreadMessages(targetMode, (prev) =>
               prev.map((m) =>
                 m.id === streamingMsgId ? { ...m, content: `${m.content}${t}` } : m
               )
@@ -308,8 +436,9 @@ export default function SaiChatPage() {
           },
           onDone: ({ messageId }) => {
             setAwaitingFirstToken(false);
+            setTaskProgress('');
             if (messageId) {
-              setMessages((prev) =>
+              setThreadMessages(targetMode, (prev) =>
                 prev.map((m) => (m.id === streamingMsgId ? { ...m, id: messageId } : m))
               );
             }
@@ -317,8 +446,11 @@ export default function SaiChatPage() {
           },
           onError: ({ message }) => {
             setAwaitingFirstToken(false);
+            setTaskProgress('');
             setChatError(message);
-            setMessages((prev) => prev.filter((m) => m.id !== streamingMsgId || m.content.length > 0));
+            setThreadMessages(targetMode, (prev) =>
+              prev.filter((m) => m.id !== streamingMsgId || m.content.length > 0)
+            );
             if (restoreTextOnFail) setInputText(restoreTextOnFail);
           },
         },
@@ -327,12 +459,15 @@ export default function SaiChatPage() {
     } catch (err) {
       if (!controller.signal.aborted) {
         setChatError(err?.message || 'Failed to send message.');
-        setMessages((prev) => prev.filter((m) => m.id !== streamingMsgId || m.content.length > 0));
+        setThreadMessages(targetMode, (prev) =>
+          prev.filter((m) => m.id !== streamingMsgId || m.content.length > 0)
+        );
         if (restoreTextOnFail) setInputText(restoreTextOnFail);
       }
     } finally {
       setIsStreaming(false);
       setAwaitingFirstToken(false);
+      setTaskProgress('');
       abortRef.current = null;
       if (activeSid) {
         void fetchSessions(null, false);
@@ -349,22 +484,46 @@ export default function SaiChatPage() {
       return;
     }
 
+    if (isTwinMode && twinState && !twinState.consented) {
+      navigate('/digital-twin');
+      return;
+    }
+
+    const modeKey = isTwinMode ? 'twin' : 'sai';
+    const effectiveTwinSubMode = isTwinMode
+      ? shouldUseTwinTaskMode(trimmed, Boolean(attachment), twinSubMode)
+      : 'reflect';
+
+    if (isTwinMode) {
+      if (effectiveTwinSubMode !== twinSubMode) setTwinSubMode(effectiveTwinSubMode);
+      setTaskProgress(effectiveTwinSubMode === 'task' ? 'Preparing your task' : '');
+    } else {
+      const moodUpdate = analyzeMoodForWeather(trimmed, weatherState, neutralStreak);
+      setWeatherState(moodUpdate.weatherState);
+      setNeutralStreak(moodUpdate.neutralStreak);
+    }
+
+    const activeAttachment = isTwinMode && effectiveTwinSubMode === 'task' ? attachment : null;
     const clientMsgId = makeUuid();
-    setMessages((prev) => [
+    setThreadMessages(modeKey, (prev) => [
       ...prev,
       { id: clientMsgId, role: 'user', content: trimmed, status: 'complete' },
     ]);
     setInputText('');
+    if (activeAttachment) setAttachment(null);
 
     await runStream(
       '/chat/stream',
       {
         sessionId: sessionId || null,
-        kind: 'sai',
+        kind: modeKey,
         message: trimmed,
         clientMsgId,
+        ...(isTwinMode ? { mode: effectiveTwinSubMode } : {}),
+        ...(activeAttachment ? { attachment: activeAttachment } : {}),
       },
-      trimmed
+      trimmed,
+      modeKey
     );
   };
 
@@ -386,23 +545,6 @@ export default function SaiChatPage() {
       return prev;
     });
     await runStream('/chat/regenerate', { sessionId }, null);
-  };
-
-  const handleEndSession = async () => {
-    if (!sessionId) {
-      showToast('Start a conversation first before analyzing.');
-      return;
-    }
-    try {
-      const res = await apiClient.endSession(sessionId);
-      if (res.status === 'insufficient_data') {
-        showToast('Share at least 3 messages so SAI has enough context to analyze.');
-      } else {
-        showToast('Your dashboard will update in a moment.');
-      }
-    } catch (err) {
-      showToast(err?.message || 'Could not queue session analysis.');
-    }
   };
 
   const handleRenameSubmit = async (id) => {
@@ -634,139 +776,40 @@ export default function SaiChatPage() {
           )}
         </div>
       </div>
-
-      <div
-        style={{
-          marginTop: 14,
-          paddingTop: 12,
-          borderTop: '1px solid rgba(255,255,255,0.1)',
-          display: 'flex',
-          flexDirection: 'column',
-          gap: 6,
-        }}
-      >
-        <button
-          type="button"
-          className="twin-drawer-btn"
-          onClick={() => navigate(profile?.twinEnabled ? '/twin-chat' : '/digital-twin')}
-        >
-          <Cpu size={16} color="#a855f7" />
-          <span>Chat-TWIN</span>
-        </button>
-        <button type="button" className="twin-drawer-btn" onClick={() => navigate('/soul-matrix')}>
-          <User size={16} color="#ffffff" />
-          <span>View-Life on DashBoard</span>
-        </button>
-        <button type="button" className="twin-drawer-btn" onClick={() => navigate('/healing')}>
-          <Heart size={16} color="#00ffcc" />
-          <span>Act-Heal Me</span>
-        </button>
-        <button type="button" className="twin-drawer-btn" onClick={() => navigate('/settings')}>
-          <Settings size={16} color="#9ca3af" />
-          <span>Settings &amp; Privacy</span>
-        </button>
-      </div>
     </>
   );
 
   return (
-    <div
-      className="twin-chat-container"
-      style={{
-        background: skyState.gradient,
-      }}
-    >
+    <div className="twin-chat-container sai-chat-fullscreen">
       <ToastBanner message={toastMsg} />
 
-      <div
-        className="stars-overlay"
-        style={{
-          opacity: skyState.starOpacity,
-          animationPlayState: tabVisible && !reducedMotion ? 'running' : 'paused',
-        }}
-      >
-        {stars.map((star) => (
-          <div
-            key={star.id}
-            className={`star ${star.isBright ? 'star-bright' : ''} ${
-              star.isCyan ? 'star-cyan' : ''
-            }`}
-            style={{
-              left: star.left,
-              top: star.top,
-              width: star.size,
-              height: star.size,
-              animation: reducedMotion ? 'none' : undefined,
-              animationDuration: star.duration,
-              animationDelay: star.delay,
-              animationPlayState: tabVisible && !reducedMotion ? 'running' : 'paused',
-            }}
+      <div className="twin-chat-main" style={{ position: 'relative', overflow: 'hidden' }}>
+        <div
+          style={{
+            position: 'absolute',
+            inset: 0,
+            opacity: isTwinMode ? 0 : 1,
+            transition: 'opacity 0.65s ease',
+            pointerEvents: 'none',
+            zIndex: 0,
+          }}
+        >
+          <AmbientSkyBackground
+            solarState={solarState}
+            weatherState={weatherState}
+            animate={tabVisible && !reducedMotion && !isTwinMode}
           />
-        ))}
-      </div>
-
-      <aside className="twin-sidebar">
-        <div className="sidebar-header">
-          <div className="sidebar-brand">
-            <div className="sidebar-logo">
-              <img src="/logo_in_white.svg" alt="Kaal Quant Logo" />
-            </div>
-            <div>
-              <div className="sidebar-title">Kaal Quant</div>
-              <div className="sidebar-subtitle">SAI CONSCIOUSNESS</div>
-            </div>
-          </div>
-
-          {renderSidebarBody()}
         </div>
-      </aside>
-
-      <div className="twin-chat-main">
-        <header className="twin-chat-header">
-          <div className="header-left">
-            {isMobile && (
-              <button
-                className="back-btn"
-                aria-label="Open navigation drawer"
-                onClick={() => setDrawerOpen(true)}
-              >
-                <Menu size={20} />
-              </button>
-            )}
-            <div>
-              <h1 className="header-greeting">
-                Hey <span>{userName}</span>
-              </h1>
-              <p className="header-subtitle">{skyState.modeLabel} • Reflective Guide</p>
-            </div>
-          </div>
-          <div className="header-right" style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <button
-              type="button"
-              onClick={handleEndSession}
-              style={{
-                padding: '7px 12px',
-                borderRadius: 999,
-                background: 'rgba(0, 229, 255, 0.12)',
-                border: '1px solid rgba(0, 229, 255, 0.35)',
-                color: '#00e5ff',
-                fontSize: 11,
-                fontWeight: 600,
-                cursor: 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-                gap: 6,
-              }}
-            >
-              <Sparkles size={13} />
-              <span>End session &amp; analyze</span>
-            </button>
-          </div>
-        </header>
+        <TwinCosmosBackground
+          active={isTwinMode}
+          animate={tabVisible && !reducedMotion}
+        />
 
         {!isOnline && (
           <div
             style={{
+              position: 'relative',
+              zIndex: 8,
               background: 'rgba(239, 68, 68, 0.18)',
               borderBottom: '1px solid rgba(239, 68, 68, 0.4)',
               color: '#fecaca',
@@ -783,6 +826,8 @@ export default function SaiChatPage() {
           <div
             role="alert"
             style={{
+              position: 'relative',
+              zIndex: 8,
               background: 'rgba(168, 85, 247, 0.18)',
               borderBottom: '1px solid rgba(192, 132, 252, 0.45)',
               color: '#f3e8ff',
@@ -813,25 +858,41 @@ export default function SaiChatPage() {
                     className="twin-avatar-circle"
                     style={{
                       overflow: 'hidden',
-                      border: '1.5px solid rgba(255,255,255,0.35)',
+                      border: isTwinMode
+                        ? '1.5px solid rgba(168, 85, 247, 0.55)'
+                        : '1.5px solid rgba(255, 255, 255, 0.35)',
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'center',
                       backgroundColor: '#050510',
-                      padding: 4,
+                      padding: isTwinMode ? 0 : 4,
                     }}
                   >
                     <img
-                      src="/logo_in_white.svg"
-                      alt="SAI"
-                      style={{ width: '100%', height: '100%', objectFit: 'contain' }}
+                      src={
+                        isTwinMode
+                          ? twinState?.profile?.avatarUrl || '/icons/twin-icon.png'
+                          : '/icons/sai-icon.svg'
+                      }
+                      alt={isTwinMode ? 'Digital Twin' : 'SAI'}
+                      style={{
+                        width: '100%',
+                        height: '100%',
+                        objectFit: isTwinMode ? 'cover' : 'contain',
+                      }}
                     />
                   </div>
                 )}
 
                 <div className={`message-bubble ${isAi ? 'bubble-twin' : 'bubble-user'}`}>
                   {isAi ? (
-                    msg.content ? (
+                    isTwinMode ? (
+                      <TwinTaskResult
+                        content={msg.content}
+                        pending={isLastAi && isStreaming}
+                        progress={taskProgress}
+                      />
+                    ) : msg.content ? (
                       <div dangerouslySetInnerHTML={{ __html: renderMarkdown(msg.content) }} />
                     ) : awaitingFirstToken ? (
                       <span style={{ opacity: 0.7, fontStyle: 'italic' }}>SAI is reflecting...</span>
@@ -891,7 +952,7 @@ export default function SaiChatPage() {
                     </div>
                   )}
 
-                  {isAi && msg.content && msg.id !== 'local-greeting' && msg.id !== 'welcome-back' && !isStreaming && (
+                  {isAi && msg.content && msg.id !== 'local-greeting' && msg.id !== 'twin-greeting' && msg.id !== 'welcome-back' && !isStreaming && !parseTwinTask(msg.content) && (
                     <div style={{ display: 'flex', gap: 10, marginTop: 8, opacity: 0.75 }}>
                       <button
                         type="button"
@@ -994,11 +1055,150 @@ export default function SaiChatPage() {
         )}
 
         <footer className="input-footer">
-          <form className="input-capsule" onSubmit={handleSend}>
+          {isTwinMode && (
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', marginBottom: 4 }}>
+              {[['reflect', 'Reflect together'], ['task', 'Create & analyze']].map(([value, label]) => (
+                <button
+                  type="button"
+                  key={value}
+                  disabled={isStreaming}
+                  aria-pressed={twinSubMode === value}
+                  onClick={() => setTwinSubMode(value)}
+                  style={{
+                    padding: '6px 12px',
+                    borderRadius: 16,
+                    border: `1px solid ${twinSubMode === value ? '#a855f7' : 'rgba(255,255,255,0.2)'}`,
+                    background: twinSubMode === value ? 'rgba(168, 85, 247, 0.22)' : 'rgba(0,0,0,0.3)',
+                    color: twinSubMode === value ? '#e9d5ff' : '#cbd5e1',
+                    cursor: 'pointer',
+                    fontSize: 12,
+                  }}
+                >
+                  {label}
+                </button>
+              ))}
+              <label style={{ fontSize: 12, color: '#cbd5e1', cursor: 'pointer', marginLeft: 4 }}>
+                ＋ Attach text / CSV
+                <input
+                  type="file"
+                  accept=".txt,.md,.csv,.json,.js,.ts,.py,.html,.css,.sql"
+                  disabled={isStreaming}
+                  style={{ display: 'none' }}
+                  onChange={async (event) => {
+                    const file = event.target.files?.[0];
+                    event.target.value = '';
+                    if (!file) return;
+                    if (file.size > 24_000 || file.name.length > 100) {
+                      setChatError('Use a text file up to 24 KB with a filename under 100 characters.');
+                      return;
+                    }
+                    try {
+                      const content = await file.text();
+                      if (!content.trim()) throw new Error('The file is empty.');
+                      setAttachment({ name: file.name, content });
+                      setTwinSubMode('task');
+                    } catch (err) {
+                      setChatError(err.message || 'Could not read file.');
+                    }
+                  }}
+                />
+              </label>
+              {attachment && (
+                <button
+                  type="button"
+                  disabled={isStreaming}
+                  onClick={() => setAttachment(null)}
+                  style={{ fontSize: 11, color: '#e9d5ff', background: 'none', border: 'none', cursor: 'pointer' }}
+                >
+                  {attachment.name} ×
+                </button>
+              )}
+              {twinState && !twinState.consented && (
+                <button
+                  type="button"
+                  onClick={() => navigate('/digital-twin')}
+                  style={{
+                    marginLeft: 'auto',
+                    padding: '5px 12px',
+                    borderRadius: 12,
+                    border: '1px solid rgba(168, 85, 247, 0.5)',
+                    background: 'rgba(168, 85, 247, 0.2)',
+                    color: '#f3e8ff',
+                    fontSize: 11.5,
+                    fontWeight: 600,
+                    cursor: 'pointer',
+                  }}
+                >
+                  Enable Digital Twin →
+                </button>
+              )}
+            </div>
+          )}
+          <div
+            className="composer-row"
+            style={{
+              display: 'flex',
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 12,
+              width: '100%',
+            }}
+          >
+            <button
+              type="button"
+              role="switch"
+              aria-checked={isTwinMode}
+              aria-label="Switch between SAI and Digital Twin"
+              title={
+                isTwinMode
+                  ? 'Digital Twin active — click to switch to SAI'
+                  : 'SAI active — click to switch to Digital Twin'
+              }
+              className={`chat-mode-toggle ${isTwinMode ? 'is-twin' : 'is-sai'}`}
+              onClick={toggleChatMode}
+            >
+              <span className="chat-mode-toggle-knob" />
+              <span className="chat-mode-toggle-slot">
+                <img
+                  src="/icons/sai-icon.svg"
+                  alt="SAI"
+                  draggable={false}
+                  style={{
+                    opacity: !isTwinMode ? 1 : 0.48,
+                    transform: !isTwinMode ? 'scale(1.06)' : 'scale(0.88)',
+                    filter: !isTwinMode ? 'drop-shadow(0 0 6px rgba(255,255,255,0.7))' : 'none',
+                  }}
+                />
+              </span>
+              <span className="chat-mode-toggle-slot">
+                <img
+                  src="/icons/twin-icon.png"
+                  alt="Digital Twin"
+                  draggable={false}
+                  style={{
+                    opacity: isTwinMode ? 1 : 0.48,
+                    transform: isTwinMode ? 'scale(1.06)' : 'scale(0.88)',
+                    filter: isTwinMode ? 'drop-shadow(0 0 6px rgba(255,255,255,0.75))' : 'none',
+                  }}
+                />
+              </span>
+            </button>
+
+            <form className="input-capsule" onSubmit={handleSend} style={{ flex: 1, minWidth: 0 }}>
             <textarea
               rows={1}
               className="input-field"
-              placeholder={isStreaming ? 'SAI is reflecting...' : 'Share what is on your mind...'}
+              placeholder={
+                isStreaming
+                  ? isTwinMode
+                    ? 'Digital Twin is working...'
+                    : 'SAI is reflecting...'
+                  : isTwinMode
+                    ? twinSubMode === 'task'
+                      ? 'Describe the file, code, presentation, or analysis you need…'
+                      : 'Ask your Digital Twin anything...'
+                    : 'Share what is on your mind...'
+              }
               value={inputText}
               maxLength={MAX_MESSAGE_CHARS}
               disabled={isStreaming}
@@ -1029,10 +1229,10 @@ export default function SaiChatPage() {
                 style={
                   listening
                     ? {
-                        color: '#ef4444',
-                        backgroundColor: 'rgba(239, 68, 68, 0.15)',
-                        borderRadius: '18px',
-                      }
+                      color: '#ef4444',
+                      backgroundColor: 'rgba(239, 68, 68, 0.15)',
+                      borderRadius: '18px',
+                    }
                     : {}
                 }
               >
@@ -1061,11 +1261,12 @@ export default function SaiChatPage() {
                 <Send size={16} />
               </button>
             )}
-          </form>
+            </form>
+          </div>
 
           <div className="grounding-text-container">
             <div className="grounding-text">
-              SAI IS A REFLECTIVE GUIDE — NOT A THERAPIST OR MEDICAL SERVICE
+              I AM NOT PERFECT. LET'S TRANSCEND CONSCIOUSNESS
             </div>
           </div>
         </footer>
@@ -1076,10 +1277,10 @@ export default function SaiChatPage() {
           <div className="twin-drawer-content">
             <div className="twin-drawer-header">
               <div className="twin-drawer-brand">
-                <img src="/logo_in_white.svg" alt="Kaal Quant Logo" className="twin-drawer-logo" />
-                <span className="twin-drawer-title">Kaal Quant</span>
+                <MessageSquare size={18} color="#00e5ff" />
+                <span className="twin-drawer-title">Chat History</span>
               </div>
-              <button className="twin-drawer-close" onClick={() => setDrawerOpen(false)}>
+              <button className="twin-drawer-close" onClick={() => setDrawerOpen(false)} aria-label="Close chat history">
                 <X size={22} />
               </button>
             </div>

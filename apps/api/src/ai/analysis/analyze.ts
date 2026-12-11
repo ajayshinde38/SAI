@@ -3,11 +3,12 @@ import {
   type TelemetryLatestResponse,
   type TelemetryOutput,
 } from '@sai/shared';
+import { z } from 'zod';
 import type { AppEnv } from '../../config/env.js';
 import { createDeepSeekClient, type ChatMessageInput } from '../deepseek.js';
 import { buildTelemetryPrompt } from '../prompts/telemetry.js';
 import { computeDerivedMetrics } from './compute.js';
-import { validateAndCapTelemetry } from './validate.js';
+import { sanitizeTelemetryCandidate, validateAndCapTelemetry } from './validate.js';
 
 export interface TranscriptMessage {
   role: 'user' | 'assistant';
@@ -177,7 +178,7 @@ export async function analyzeSessionTranscript(
   // so pass TelemetryOutputSchema directly and then enforce caps/clamping server-side.
   const { data, usage } = await client.json<TelemetryOutput>({
     messages,
-    schema: TelemetryOutputSchema,
+    schema: z.preprocess(sanitizeTelemetryCandidate, TelemetryOutputSchema),
     temperature: 0.2,
     maxTokens: 5000,
     retries: 1,
