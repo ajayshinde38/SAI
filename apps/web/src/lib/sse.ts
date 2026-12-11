@@ -1,4 +1,4 @@
-import { API_BASE_URL, getAccessToken } from './api.js';
+import { API_BASE_URL, authenticatedFetch } from './api.js';
 
 export interface SseCallbacks {
   onSession?: (data: { sessionId: string }) => void;
@@ -38,14 +38,10 @@ export async function streamSsePost(
   callbacks: SseCallbacks,
   signal?: AbortSignal
 ): Promise<void> {
-  const token = await getAccessToken();
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
     Accept: 'text/event-stream',
   };
-  if (token) {
-    headers.Authorization = `Bearer ${token}`;
-  }
 
   const normalizedPath = path.startsWith('/api/')
     ? path
@@ -57,7 +53,7 @@ export async function streamSsePost(
   // Retry once before first token on transient network error
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
-      res = await fetch(`${API_BASE_URL}${normalizedPath}`, {
+      res = await authenticatedFetch(`${API_BASE_URL}${normalizedPath}`, {
         method: 'POST',
         headers,
         body: JSON.stringify(body),

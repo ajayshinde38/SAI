@@ -41,15 +41,16 @@ export const API_BASE_URL = (
 ).replace(/\/+$/, '');
 
 let unauthorizedHandler: (() => void) | null = null;
-let authTokenGetter: (() => Promise<string | null> | string | null) | null = null;
+type AuthTokenGetter = (options?: { skipCache?: boolean }) => Promise<string | null> | string | null;
+let authTokenGetter: AuthTokenGetter | null = null;
 let mockTokenGetter: (() => string | null) | null = null;
 
-export function registerUnauthorizedHandler(handler: () => void): void {
+export function registerUnauthorizedHandler(handler: (() => void) | null): void {
   unauthorizedHandler = handler;
 }
 
 export function registerAuthTokenGetter(
-  getter: (() => Promise<string | null> | string | null) | null
+  getter: AuthTokenGetter | null
 ): void {
   authTokenGetter = getter;
 }
@@ -58,12 +59,9 @@ export function registerMockTokenGetter(getter: (() => string | null) | null): v
   mockTokenGetter = getter;
 }
 
-export async function getAccessToken(): Promise<string | null> {
+export async function getAccessToken(options?: { skipCache?: boolean }): Promise<string | null> {
   if (authTokenGetter) {
-    const token = await authTokenGetter();
-    if (token) {
-      return token;
-    }
+    return authTokenGetter(options);
   }
   if (import.meta.env.VITE_USE_MOCK_DATA === 'true' && !import.meta.env.PROD && mockTokenGetter) {
     return mockTokenGetter();
@@ -71,21 +69,37 @@ export async function getAccessToken(): Promise<string | null> {
   return null;
 }
 
+export async function authenticatedFetch(url: string, options: RequestInit = {}): Promise<Response> {
+  const getter = authTokenGetter;
+  const token = await getAccessToken();
+  const headers = new Headers(options.headers);
+  if (token) headers.set('Authorization', `Bearer ${token}`);
+
+  const response = await fetch(url, { ...options, headers });
+  if (response.status !== 401 || !token || !getter || options.signal?.aborted) {
+    return response;
+  }
+
+  // Clerk owns persistence and renewal; never save its short-lived JWT in localStorage.
+  const freshToken = await getter({ skipCache: true });
+  if (!freshToken || freshToken === token || getter !== authTokenGetter || options.signal?.aborted) {
+    return response;
+  }
+  await response.body?.cancel();
+  headers.set('Authorization', `Bearer ${freshToken}`);
+  return fetch(url, { ...options, headers });
+}
+
 export async function apiFetch<T>(
   path: string,
   options: RequestInit = {}
 ): Promise<T> {
-  const token = await getAccessToken();
   const headers = new Headers(options.headers);
   if (!headers.has('Content-Type') && options.body && !(options.body instanceof FormData)) {
     headers.set('Content-Type', 'application/json');
   }
-  if (token) {
-    headers.set('Authorization', `Bearer ${token}`);
-  }
-
   const normalizedPath = path.startsWith('/api/') ? path : `/api/v1${path.startsWith('/') ? path : `/${path}`}`;
-  const res = await fetch(`${API_BASE_URL}${normalizedPath}`, {
+  const res = await authenticatedFetch(`${API_BASE_URL}${normalizedPath}`, {
     ...options,
     headers,
   });

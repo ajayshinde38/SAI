@@ -1,4 +1,4 @@
-import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { UserButton, useAuth, useClerk, useUser } from '@clerk/react';
 import { useQueryClient } from '@tanstack/react-query';
 import { LogIn, X } from 'lucide-react';
@@ -87,8 +87,16 @@ function ClerkAuthProvider({ children }) {
   const getTokenRef = useRef(getToken);
   getTokenRef.current = getToken;
 
-  // Register token getter synchronously so initial API calls have the Clerk session JWT
-  registerAuthTokenGetter(() => getTokenRef.current());
+  // Restore registration after StrictMode's effect cleanup, before page requests run.
+  useLayoutEffect(() => {
+    registerAuthTokenGetter((options) => getTokenRef.current(options));
+    // API failures must not revoke Clerk's persistent browser session.
+    registerUnauthorizedHandler(null);
+    return () => {
+      registerAuthTokenGetter(null);
+      registerUnauthorizedHandler(null);
+    };
+  }, []);
 
   const refreshProfile = useCallback(async () => {
     try {
@@ -114,15 +122,6 @@ function ClerkAuthProvider({ children }) {
       window.dispatchEvent(new Event('local-auth-changed'));
     }
   }, [clerkSignOut, queryClient]);
-
-  useEffect(() => {
-    registerUnauthorizedHandler(() => {
-      void signOut();
-    });
-    return () => {
-      registerAuthTokenGetter(null);
-    };
-  }, [signOut]);
 
   useEffect(() => {
     if (!isLoaded) return;

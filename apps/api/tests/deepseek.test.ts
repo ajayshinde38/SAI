@@ -77,7 +77,7 @@ describe('DeepSeek client', () => {
       })) {
         collected.push(chunk);
       }
-    }).rejects.toThrow('SAI is resting, try again soon');
+    }).rejects.toThrow('DeepSeek API balance is insufficient');
     expect(collected).toHaveLength(0);
   });
 

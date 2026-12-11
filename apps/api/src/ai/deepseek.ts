@@ -118,7 +118,11 @@ export function createDeepSeekClient(
       return new AppError('UPSTREAM_FAILED', 502, 'AI service authentication error');
     }
     if (status === 402) {
-      return new AppError('UPSTREAM_FAILED', 503, 'SAI is resting, try again soon');
+      return new AppError(
+        'UPSTREAM_FAILED',
+        503,
+        'DeepSeek API balance is insufficient. Add API credits or configure a funded API key to enable chat.'
+      );
     }
     if (status === 429) {
       return new AppError('UPSTREAM_FAILED', 503, 'SAI is busy right now, please try again shortly');
