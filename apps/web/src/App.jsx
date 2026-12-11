@@ -4,11 +4,11 @@ import ErrorBoundary from './components/ErrorBoundary';
 import Navbar from './components/Navbar';
 import ProtectedRoute from './components/ProtectedRoute';
 import SplashScreen from './components/SplashScreen';
-import ChatRedirectPage from './pages/ChatRedirectPage';
 import DigitalTwinPage from './pages/DigitalTwinPage';
 import HealMePage from './pages/HealMePage';
 import HealingPage from './pages/HealingPage';
 import RegisterPage from './pages/RegisterPage';
+import SaiChatPage from './pages/SaiChatPage';
 import ScanPage from './pages/ScanPage';
 import SettingsPage from './pages/SettingsPage';
 import SoulMatrixPage from './pages/SoulMatrixPage';
@@ -18,7 +18,7 @@ import TwinChatPage from './pages/TwinChatPage';
 
 function AppRoutes() {
   const location = useLocation();
-  const showNavbar = !['/twin-chat', '/chat'].includes(location.pathname);
+  const showNavbar = !location.pathname.startsWith('/chat') && location.pathname !== '/twin-chat';
 
   return (
     <>
@@ -59,7 +59,22 @@ function AppRoutes() {
             </ProtectedRoute>
           }
         />
-        <Route path="/chat" element={<ChatRedirectPage />} />
+        <Route
+          path="/chat"
+          element={
+            <ProtectedRoute>
+              <SaiChatPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/chat/:sessionId"
+          element={
+            <ProtectedRoute>
+              <SaiChatPage />
+            </ProtectedRoute>
+          }
+        />
         <Route path="/heal-me" element={<HealMePage />} />
         <Route path="/healing" element={<HealingPage />} />
         <Route path="/travel" element={<TravelPage />} />

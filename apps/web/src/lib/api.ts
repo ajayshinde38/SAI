@@ -1,4 +1,4 @@
-import type { ConsentKind, Language, MemoryKind } from '@sai/shared';
+import type { ConsentKind, Language, MemoryKind, SessionKind } from '@sai/shared';
 import { isSupabaseAuthConfigured, supabaseAuth } from './supabase.js';
 
 export interface ApiErrorPayload {
@@ -150,6 +150,29 @@ export interface MemoryItemDto {
   updatedAt: string;
 }
 
+export interface ChatSessionDto {
+  id: string;
+  kind: SessionKind;
+  title: string | null;
+  stage: string;
+  status: 'active' | 'ended';
+  messageCount: number;
+  startedAt: string;
+  lastMessageAt: string;
+  endedAt: string | null;
+}
+
+export interface ChatMessageDto {
+  id: string;
+  sessionId: string;
+  role: 'user' | 'assistant';
+  content: string;
+  status: 'complete' | 'partial' | 'error';
+  clientMsgId: string | null;
+  safetyLevel: 'none' | 'concern' | 'crisis';
+  createdAt: string;
+}
+
 export const apiClient = {
   getMe: () => apiFetch<MeResponse>('/me'),
   patchMe: (patch: {
@@ -187,4 +210,31 @@ export const apiClient = {
   deleteMemory: (id: string) =>
     apiFetch<void>(`/memory/${encodeURIComponent(id)}`, { method: 'DELETE' }),
   forgetAllMemory: () => apiFetch<void>('/memory', { method: 'DELETE' }),
+  listSessions: (params: { kind?: SessionKind; cursor?: string; q?: string; limit?: number } = {}) => {
+    const qs = new URLSearchParams();
+    if (params.kind) qs.set('kind', params.kind);
+    if (params.cursor) qs.set('cursor', params.cursor);
+    if (params.q) qs.set('q', params.q);
+    if (params.limit) qs.set('limit', String(params.limit));
+    const query = qs.toString();
+    return apiFetch<{ sessions: ChatSessionDto[]; nextCursor: string | null }>(
+      `/sessions${query ? `?${query}` : ''}`
+    );
+  },
+  getSession: (id: string) =>
+    apiFetch<{ session: ChatSessionDto; messages: ChatMessageDto[] }>(
+      `/sessions/${encodeURIComponent(id)}`
+    ),
+  renameSession: (id: string, title: string) =>
+    apiFetch<{ session: ChatSessionDto }>(`/sessions/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ title }),
+    }),
+  deleteSession: (id: string) =>
+    apiFetch<void>(`/sessions/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+  endSession: (id: string) =>
+    apiFetch<{ status: 'ended' | 'insufficient_data'; jobId: string | null }>(
+      `/sessions/${encodeURIComponent(id)}/end`,
+      { method: 'POST' }
+    ),
 };

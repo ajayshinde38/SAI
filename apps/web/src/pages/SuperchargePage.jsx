@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import AuroraBackground from '../components/AuroraBackground';
 import ToastBanner from '../components/ToastBanner';
 import {
@@ -12,6 +13,7 @@ import {
 import { getChatAppUrl } from '../utils/env';
 
 export default function SuperchargePage() {
+  const navigate = useNavigate();
   const [selectedId, setSelectedId] = useState(null);
   const [toastMsg, setToastMsg] = useState(null);
 
@@ -20,38 +22,10 @@ export default function SuperchargePage() {
     setTimeout(() => setToastMsg(null), 3000);
   };
 
-  const redirectToChat = () => {
-    let email = '';
-    let firstName = '';
-    try {
-      if (typeof window !== 'undefined' && window.localStorage) {
-        const raw =
-          window.localStorage.getItem('@spiritual_register_user') ||
-          window.localStorage.getItem('@active_auth_session');
-        if (raw) {
-          const parsed = JSON.parse(raw);
-          email = parsed.email || '';
-          firstName =
-            parsed.firstName ||
-            parsed.first_name ||
-            (parsed.full_name ? parsed.full_name.split(' ')[0] : '');
-        }
-      }
-    } catch {
-      // ignore
-    }
-
-    const params = new URLSearchParams();
-    if (email) params.set('email', email);
-    if (firstName) params.set('firstName', firstName);
-    const qs = params.toString();
-    window.location.href = getChatAppUrl(qs ? `?${qs}` : '');
-  };
-
   const handleStartSupercharging = () => {
     showToast('✨ Supercharging your consciousness & energy field...');
     setTimeout(() => {
-      redirectToChat();
+      navigate('/chat');
     }, 1200);
   };
 

@@ -1,3 +1,4 @@
+import DOMPurify from 'dompurify';
 import { marked } from 'marked';
 
 marked.setOptions({
@@ -27,9 +28,10 @@ export function renderMarkdown(text) {
   if (!text) return '';
   const cleaned = sanitizeTwinText(typeof text === 'string' ? text : String(text));
   try {
-    return marked.parse(cleaned);
+    const html = marked.parse(cleaned);
+    return typeof window !== 'undefined' ? DOMPurify.sanitize(String(html)) : String(html);
   } catch (err) {
     console.warn('Markdown parsing error:', err);
-    return cleaned;
+    return typeof window !== 'undefined' ? DOMPurify.sanitize(cleaned) : cleaned;
   }
 }

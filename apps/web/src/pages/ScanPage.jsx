@@ -10,6 +10,7 @@ import {
   Shield,
   UserPlus,
 } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
 import AuroraBackground from '../components/AuroraBackground';
 import Modal from '../components/Modal';
 import ToastBanner from '../components/ToastBanner';
@@ -26,6 +27,7 @@ import { isSupabaseConfigured, supabase, supabaseService } from '../services/sup
 import { getChatAppUrl } from '../utils/env';
 
 export default function ScanPage() {
+  const navigate = useNavigate();
   const { isSignedIn, user, isLoaded } = useAppAuth();
 
   const checkIsAuthenticated = () => {
@@ -338,37 +340,7 @@ export default function ScanPage() {
   };
 
   const handleContinueToChat = () => {
-    let email = '';
-    let firstName = '';
-    try {
-      if (typeof window !== 'undefined' && window.localStorage) {
-        const raw =
-          window.localStorage.getItem('@active_auth_session') ||
-          window.localStorage.getItem('@spiritual_register_user') ||
-          window.localStorage.getItem('user_profile');
-        if (raw) {
-          const parsed = JSON.parse(raw);
-          email = parsed.email || '';
-          firstName =
-            parsed.firstName ||
-            parsed.first_name ||
-            (parsed.full_name ? parsed.full_name.split(' ')[0] : '');
-        }
-      }
-    } catch {
-      // ignore
-    }
-
-    if (!email) {
-      email = user?.primaryEmailAddress?.emailAddress || user?.email || 'kaal@kaalquant.com';
-    }
-    if (!firstName) {
-      firstName = user?.firstName || 'Kaal';
-    }
-    const params = new URLSearchParams();
-    params.set('email', email);
-    params.set('firstName', firstName);
-    window.location.href = getChatAppUrl(`?${params.toString()}`);
+    navigate('/chat');
   };
 
   const activeEmailDisplay =

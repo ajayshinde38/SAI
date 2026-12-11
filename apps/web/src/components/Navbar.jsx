@@ -38,20 +38,7 @@ export default function Navbar() {
 
   const handleNavClick = (item) => {
     setDrawerOpen(false);
-    if (item.path === '/chat') {
-      const email = user?.email || '';
-      const firstName =
-        user?.firstName ||
-        user?.first_name ||
-        (user?.full_name ? user.full_name.split(' ')[0] : '');
-      const params = new URLSearchParams();
-      if (email) params.set('email', email);
-      if (firstName) params.set('firstName', firstName);
-      const qs = params.toString();
-      window.location.href = getChatAppUrl(qs ? `?${qs}` : '');
-    } else {
-      navigate(item.path);
-    }
+    navigate(item.path);
   };
 
   const handleSignOut = async () => {
