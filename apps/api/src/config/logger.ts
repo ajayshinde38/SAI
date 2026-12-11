@@ -21,3 +21,5 @@ export function createLogger(env: Pick<AppEnv, 'LOG_LEVEL' | 'NODE_ENV'>) {
     },
   });
 }
+
+export type AppLogger = ReturnType<typeof createLogger>;

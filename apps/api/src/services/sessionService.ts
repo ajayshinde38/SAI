@@ -1,9 +1,10 @@
-import crypto from 'node:crypto';
 import type { SessionKind } from '@sai/shared';
 import type { AppEnv } from '../config/env.js';
 import { mockStore, type MockMessage, type MockSession } from '../db/mockStore.js';
 import { createUserClient, getServiceClient } from '../db/supabase.js';
+import { enqueueJob } from '../jobs/queue.js';
 import { AppError } from '../middleware/error.js';
+import { hasConsent } from './consentService.js';
 
 export interface SessionDto {
   id: string;
@@ -235,6 +236,14 @@ export async function deleteSession(
     }
     mockStore.sessions.delete(sessionId);
     mockStore.messages.delete(sessionId);
+    mockStore.sessionAnalyses = mockStore.sessionAnalyses.filter(
+      (a) => !(a.sessionId === sessionId && a.userId === userId)
+    );
+    await enqueueJob(env, {
+      kind: 'recompute_snapshots',
+      userId,
+      payload: { deletedSessionId: sessionId },
+    });
     return;
   }
 
@@ -279,7 +288,17 @@ export async function endSession(
     if (userTurnCount < 3) {
       return { status: 'insufficient_data', jobId: null };
     }
-    return { status: 'ended', jobId: crypto.randomUUID() };
+    const allowed = await hasConsent(env, userId, 'chat_analysis', accessToken);
+    if (!allowed) {
+      return { status: 'ended', jobId: null };
+    }
+    const jobId = await enqueueJob(env, {
+      kind: 'session_analysis',
+      userId,
+      sessionId: session.id,
+      payload: { trigger: 'session_end' },
+    });
+    return { status: 'ended', jobId };
   }
 
   const supabase = createUserClient(env, accessToken);
@@ -295,21 +314,17 @@ export async function endSession(
     return { status: 'insufficient_data', jobId: null };
   }
 
-  const service = getServiceClient(env);
-  if (!service) {
+  const allowed = await hasConsent(env, userId, 'chat_analysis', accessToken);
+  if (!allowed) {
     return { status: 'ended', jobId: null };
   }
 
-  const { data: job } = await service
-    .from('jobs')
-    .insert({
-      kind: 'session_analysis',
-      user_id: userId,
-      session_id: sessionId,
-      status: 'queued',
-    })
-    .select('id')
-    .single();
+  const jobId = await enqueueJob(env, {
+    kind: 'session_analysis',
+    userId,
+    sessionId,
+    payload: { trigger: 'session_end' },
+  });
 
-  return { status: 'ended', jobId: (job as { id: string } | null)?.id ?? null };
+  return { status: 'ended', jobId };
 }

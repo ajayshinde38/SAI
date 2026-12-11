@@ -1,4 +1,13 @@
-import type { ActionStatus, ChakraId, ConsentKind, Language, MemoryKind, SessionKind } from '@sai/shared';
+import type {
+  ActionStatus,
+  ChakraId,
+  ConsentKind,
+  Language,
+  MemoryKind,
+  SessionKind,
+  TelemetryLatestResponse,
+  TelemetryOutput,
+} from '@sai/shared';
 
 export interface MockProfile {
   id: string;
@@ -122,6 +131,30 @@ export interface MockUsageEvent {
   createdAt: string;
 }
 
+export interface MockSessionAnalysis {
+  id: string;
+  sessionId: string;
+  userId: string;
+  analysisVersion: string;
+  formulaVersion: string;
+  model: string;
+  result: TelemetryOutput;
+  tScore: number;
+  cScore: number;
+  eScore: number;
+  weakChakras: ChakraId[];
+  createdAt: string;
+}
+
+export interface MockTelemetrySnapshot {
+  id: string;
+  userId: string;
+  snapshotDate: string;
+  data: TelemetryLatestResponse;
+  lifeScore: number;
+  updatedAt: string;
+}
+
 class InMemoryStore {
   public profiles = new Map<string, MockProfile>();
   public consents = new Map<string, MockConsent[]>();
@@ -132,6 +165,8 @@ class InMemoryStore {
   public actions = new Map<string, MockAction[]>();
   public jobs: MockJob[] = [];
   public usageEvents: MockUsageEvent[] = [];
+  public sessionAnalyses: MockSessionAnalysis[] = [];
+  public telemetrySnapshots: MockTelemetrySnapshot[] = [];
   public deletedUsers = new Set<string>();
 
   getOrCreateProfile(userId: string): MockProfile {
@@ -166,6 +201,8 @@ class InMemoryStore {
     this.actions.clear();
     this.jobs = [];
     this.usageEvents = [];
+    this.sessionAnalyses = [];
+    this.telemetrySnapshots = [];
     this.deletedUsers.clear();
   }
 }

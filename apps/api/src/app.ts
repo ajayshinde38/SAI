@@ -16,6 +16,7 @@ import { createActionsRouter, createInsightsRouter } from './routes/insights.js'
 import { createMeRouter } from './routes/me.js';
 import { createMemoryRouter } from './routes/memory.js';
 import { createSessionsRouter } from './routes/sessions.js';
+import { createAnalysisRouter, createTelemetryRouter } from './routes/telemetry.js';
 
 export function createApp(env: AppEnv): Express {
   const app = express();
@@ -64,6 +65,8 @@ export function createApp(env: AppEnv): Express {
   v1.use('/actions', requireAuth, defaultRateLimit, createActionsRouter(env));
   v1.use('/sessions', requireAuth, defaultRateLimit, createSessionsRouter(env));
   v1.use('/chat', requireAuth, createChatRouter(env));
+  v1.use('/analysis', requireAuth, createAnalysisRouter(env));
+  v1.use('/telemetry', requireAuth, defaultRateLimit, createTelemetryRouter(env));
 
   app.use('/api/v1', v1);
   app.use(notFoundHandler);

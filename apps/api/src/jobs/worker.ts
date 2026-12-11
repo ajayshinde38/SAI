@@ -3,9 +3,12 @@ import { parseEnv, type AppEnv } from '../config/env.js';
 import { createLogger } from '../config/logger.js';
 import { handleDeleteAccountJob } from './handlers/deleteAccount.js';
 import { handleExtractMemoryJob } from './handlers/extractMemory.js';
+import { handleRecomputeSnapshotsJob } from './handlers/recomputeSnapshots.js';
+import { handleSessionAnalysisJob } from './handlers/sessionAnalysis.js';
 import { handleSummarizeJob, handleTitleJob } from './handlers/summaryAndTitle.js';
 import { handleUpdateStateJob } from './handlers/updateState.js';
 import { claimNextJob, completeJob, failJob, type ClaimedJob } from './queue.js';
+import { startScheduler } from './scheduler.js';
 
 export async function dispatchJob(env: AppEnv, job: ClaimedJob): Promise<void> {
   switch (job.kind) {
@@ -25,9 +28,13 @@ export async function dispatchJob(env: AppEnv, job: ClaimedJob): Promise<void> {
       await handleDeleteAccountJob(env, job);
       return;
     case 'session_analysis':
+      await handleSessionAnalysisJob(env, job);
+      return;
     case 'recompute_snapshots':
+      await handleRecomputeSnapshotsJob(env, job);
+      return;
     case 'build_export':
-      // Wired in Phase 5 and Phase 8
+      // Wired in Phase 8
       return;
   }
 }
@@ -64,9 +71,12 @@ if (isMainModule) {
     });
   }, 2_500);
 
+  const stopScheduler = startScheduler(env, logger);
+
   const shutdown = (signal: string) => {
     stopping = true;
     clearInterval(timer);
+    stopScheduler();
     logger.info({ signal }, 'Shutting down worker gracefully');
     process.exit(0);
   };

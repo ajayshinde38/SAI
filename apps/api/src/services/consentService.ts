@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import type { ConsentKind } from '@sai/shared';
 import type { AppEnv } from '../config/env.js';
 import { mockStore } from '../db/mockStore.js';
-import { createUserClient } from '../db/supabase.js';
+import { createUserClient, getServiceClient } from '../db/supabase.js';
 import { AppError } from '../middleware/error.js';
 
 export interface ConsentRecord {
@@ -107,4 +107,32 @@ export async function recordConsent(
   }
 
   return mapConsentRow(data as ConsentRow);
+}
+
+export async function hasConsent(
+  env: AppEnv,
+  userId: string,
+  kind: ConsentKind,
+  accessToken?: string
+): Promise<boolean> {
+  if (env.USE_MOCK_DATA && !env.SUPABASE_URL) {
+    const records = mockStore.consents.get(userId) ?? [];
+    const latest = summarizeLatestConsents(records)[kind];
+    return Boolean(latest?.granted);
+  }
+
+  const client = accessToken ? createUserClient(env, accessToken) : getServiceClient(env);
+  if (!client) return false;
+
+  const { data, error } = await client
+    .from('consents')
+    .select('granted, created_at')
+    .eq('user_id', userId)
+    .eq('kind', kind)
+    .order('created_at', { ascending: false })
+    .limit(1)
+    .maybeSingle();
+
+  if (error || !data) return false;
+  return Boolean((data as { granted: boolean }).granted);
 }
