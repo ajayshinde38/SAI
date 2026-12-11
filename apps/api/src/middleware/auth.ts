@@ -26,6 +26,29 @@ export function createAuthMiddleware(env: AppEnv) {
         throw new AppError('UNAUTHENTICATED', 401, 'Missing access token');
       }
 
+      // Dev-only local mock token support strictly when running local mock mode without Supabase
+      if (
+        env.NODE_ENV === 'development' &&
+        env.USE_MOCK_DATA &&
+        !env.SUPABASE_URL &&
+        token.startsWith('dev-mock:')
+      ) {
+        const mockSub = token.slice('dev-mock:'.length).trim();
+        if (!UUID_REGEX.test(mockSub)) {
+          throw new AppError('UNAUTHENTICATED', 401, 'Invalid dev mock subject');
+        }
+        if (mockStore.deletedUsers.has(mockSub)) {
+          throw new AppError('UNAUTHENTICATED', 401, 'Account has been deleted');
+        }
+        req.auth = {
+          userId: mockSub,
+          email: 'dev@kaalquant.local',
+          accessToken: token,
+        };
+        next();
+        return;
+      }
+
       if (!hmacSecret && !jwks) {
         throw new AppError('INTERNAL', 500, 'Authentication verifier is not configured');
       }

@@ -110,6 +110,12 @@ export function AuthProvider({ children }) {
             const parsed = JSON.parse(raw);
             setSessionUser(parsed);
             registerMockTokenGetter(() => parsed.mockToken || null);
+            void refreshProfile().finally(() => {
+              if (active) setIsLoaded(true);
+            });
+            return () => {
+              active = false;
+            };
           }
         } catch {
           // ignore
@@ -278,27 +284,45 @@ export function AuthProvider({ children }) {
     }
   };
 
-  const handleDevMockLogin = () => {
+  const handleDevMockLogin = async () => {
     if (!IS_DEV_MOCK_ALLOWED) return;
+    const mockId = '00000000-0000-4000-8000-000000000001';
+    const mockToken = `dev-mock:${mockId}`;
     const mockUser = {
-      id: '00000000-0000-4000-8000-000000000001',
+      id: mockId,
       email: 'dev@kaalquant.local',
       user_metadata: { display_name: 'Kaal Dev' },
+      mockToken,
     };
+    registerMockTokenGetter(() => mockToken);
     if (typeof window !== 'undefined') {
       window.sessionStorage.setItem('@dev_mock_user', JSON.stringify(mockUser));
     }
     setSessionUser(mockUser);
-    setProfile({
-      id: mockUser.id,
-      email: mockUser.email,
-      displayName: 'Kaal Dev',
-      timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Kolkata',
-      language: 'en',
-      ageConfirmed18: true,
-      onboardingCompletedAt: new Date().toISOString(),
-      twinEnabled: false,
-    });
+    try {
+      await Promise.all([
+        apiClient.recordConsent({ kind: 'terms', version: 'v1', granted: true }),
+        apiClient.recordConsent({ kind: 'privacy', version: 'v1', granted: true }),
+        apiClient.recordConsent({ kind: 'chat_analysis', version: 'v1', granted: true }),
+      ]);
+      await apiClient.patchMe({
+        displayName: 'Kaal Dev',
+        ageConfirmed18: true,
+        onboardingCompleted: true,
+      });
+      await refreshProfile();
+    } catch {
+      setProfile({
+        id: mockUser.id,
+        email: mockUser.email,
+        displayName: 'Kaal Dev',
+        timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Kolkata',
+        language: 'en',
+        ageConfirmed18: true,
+        onboardingCompletedAt: new Date().toISOString(),
+        twinEnabled: false,
+      });
+    }
     setModalMode(null);
   };
 

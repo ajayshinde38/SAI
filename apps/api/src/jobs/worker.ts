@@ -1,4 +1,8 @@
-import 'dotenv/config';
+import path from 'node:path';
+import dotenv from 'dotenv';
+
+dotenv.config({ path: path.resolve(process.cwd(), '../../.env') });
+dotenv.config();
 import { parseEnv, type AppEnv } from '../config/env.js';
 import { createLogger } from '../config/logger.js';
 import { handleBuildExportJob } from './handlers/buildExport.js';
