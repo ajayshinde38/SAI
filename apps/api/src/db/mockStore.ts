@@ -2,6 +2,8 @@ import type {
   ActionStatus,
   ChakraId,
   ConsentKind,
+  EmotionKey,
+  EnergyBand,
   Language,
   MemoryKind,
   SessionKind,
@@ -155,6 +157,35 @@ export interface MockTelemetrySnapshot {
   updatedAt: string;
 }
 
+export interface MockHealingSession {
+  id: string;
+  userId: string;
+  chakra: ChakraId | 'universal';
+  frequencyHz: number;
+  durationSeconds: number;
+  completed: boolean;
+  startedAt: string;
+}
+
+export interface MockAuraScan {
+  id: string;
+  userId: string;
+  emotions: Record<EmotionKey, number>;
+  dominantEmotion: EmotionKey;
+  energyBand: EnergyBand;
+  archetype: string;
+  chakra: ChakraId;
+  frequencyHz: number;
+  createdAt: string;
+}
+
+export interface MockFaceDescriptor {
+  id: string;
+  userId: string;
+  embedding: number[];
+  createdAt: string;
+}
+
 class InMemoryStore {
   public profiles = new Map<string, MockProfile>();
   public consents = new Map<string, MockConsent[]>();
@@ -167,6 +198,9 @@ class InMemoryStore {
   public usageEvents: MockUsageEvent[] = [];
   public sessionAnalyses: MockSessionAnalysis[] = [];
   public telemetrySnapshots: MockTelemetrySnapshot[] = [];
+  public healingSessions: MockHealingSession[] = [];
+  public auraScans: MockAuraScan[] = [];
+  public faceDescriptors: MockFaceDescriptor[] = [];
   public deletedUsers = new Set<string>();
 
   getOrCreateProfile(userId: string): MockProfile {
@@ -203,6 +237,9 @@ class InMemoryStore {
     this.usageEvents = [];
     this.sessionAnalyses = [];
     this.telemetrySnapshots = [];
+    this.healingSessions = [];
+    this.auraScans = [];
+    this.faceDescriptors = [];
     this.deletedUsers.clear();
   }
 }

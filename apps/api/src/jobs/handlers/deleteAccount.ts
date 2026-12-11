@@ -16,6 +16,13 @@ export async function handleDeleteAccountJob(env: AppEnv, job: ClaimedJob): Prom
         mockStore.messages.delete(sid);
       }
     }
+    mockStore.sessionAnalyses = mockStore.sessionAnalyses.filter((a) => a.userId !== job.userId);
+    mockStore.telemetrySnapshots = mockStore.telemetrySnapshots.filter(
+      (s) => s.userId !== job.userId
+    );
+    mockStore.healingSessions = mockStore.healingSessions.filter((h) => h.userId !== job.userId);
+    mockStore.auraScans = mockStore.auraScans.filter((a) => a.userId !== job.userId);
+    mockStore.faceDescriptors = mockStore.faceDescriptors.filter((d) => d.userId !== job.userId);
     mockStore.deletedUsers.add(job.userId);
     return;
   }
