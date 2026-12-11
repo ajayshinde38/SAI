@@ -20,6 +20,7 @@ import {
   setSolfeggioVolume,
   stopSolfeggioTone,
 } from '../services/audioService';
+import { pickRecommendedChakra } from '../utils/healingPreselect';
 
 const TIMER_PRESETS_MIN = [5, 10, 15];
 
@@ -673,11 +674,32 @@ function HealingWorkspace({ currentChakra = 'heart', onChakraChange }) {
 }
 
 export default function HealingPage() {
+  const { isSignedIn } = useAppAuth();
   const [searchParams, setSearchParams] = useSearchParams();
-  const initialChakra = searchParams.get('chakra') || 'heart';
-  const [chakra, setChakra] = useState(initialChakra);
+  const queryChakra = searchParams.get('chakra');
+  const [chakra, setChakra] = useState(queryChakra || 'heart');
+  const manualSelectionRef = useRef(Boolean(queryChakra));
+
+  const latestQuery = useQuery({
+    queryKey: ['telemetry', 'latest'],
+    queryFn: () => apiClient.getTelemetryLatest(),
+    enabled: Boolean(isSignedIn) && !queryChakra,
+    staleTime: 30_000,
+  });
+
+  useEffect(() => {
+    if (queryChakra) {
+      manualSelectionRef.current = true;
+      setChakra(queryChakra);
+      return;
+    }
+    if (!manualSelectionRef.current && latestQuery.data?.snapshot) {
+      setChakra(pickRecommendedChakra(latestQuery.data.snapshot));
+    }
+  }, [queryChakra, latestQuery.data]);
 
   const handleChakraChange = (nextApiChakraId) => {
+    manualSelectionRef.current = true;
     setChakra(nextApiChakraId);
     const next = new URLSearchParams(searchParams);
     next.set('chakra', nextApiChakraId);

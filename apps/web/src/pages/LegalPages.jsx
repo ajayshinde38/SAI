@@ -69,9 +69,9 @@ export function TermsPage() {
         <h2 className="text-base font-bold text-purple-300">2. Not Medical or Clinical Advice</h2>
         <p>
           SAI, the Life Dashboard (Truth, Consciousness, Energy, Maslow Matrix, Chakra Alignment),
-          Solfeggio sound practice, the Aura Scanner, and Digital Twin are reflective self-inquiry
-          tools. They do not provide medical, psychological, psychiatric, legal, or financial advice,
-          diagnoses, or treatment.
+          Solfeggio sound practice, and Digital Twin are reflective self-inquiry tools. They do not
+          provide medical, psychological, psychiatric, legal, or financial advice, diagnoses, or
+          treatment.
         </p>
       </section>
       <section className="space-y-1.5 border-t border-white/10 pt-4">
@@ -115,21 +115,14 @@ export function PrivacyPage() {
             and voluntary reflective memory facts (viewable, editable, and deletable in Settings).
           </li>
           <li>
-            <strong>Optional Analytics</strong>: Session telemetry, Healing practice durations,
-            non-image Aura emotion vectors, and Digital Twin configuration run only with your
-            explicit consent.
+            <strong>Optional Analytics</strong>: Session telemetry, Healing practice durations, and
+            Digital Twin configuration run only with your explicit consent.
           </li>
         </ul>
       </section>
       <section className="space-y-1.5 border-t border-white/10 pt-4">
-        <h2 className="text-base font-bold text-purple-300">2. Aura Camera &amp; Biometric Privacy</h2>
-        <p>
-          Camera frames for Aura scanning are processed <strong>strictly on your device</strong> in
-          browser memory. No camera images or video frames are uploaded or stored on our servers.
-          Only averaged emotion percentages, energy band, archetype, and suggested chakra are stored
-          when consented. Any optional 128-D face descriptor is strictly 1:1 for your own account
-          and can be erased anytime via <strong>Delete My Face Data</strong> in Settings.
-        </p>
+        <h2 className="text-base font-bold text-purple-300">2. Camera &amp; Biometric Data</h2>
+        <p>SAI does not use your camera or collect facial data.</p>
       </section>
       <section className="space-y-1.5 border-t border-white/10 pt-4">
         <h2 className="text-base font-bold text-purple-300">3. Data Rights (Export &amp; Hard Delete)</h2>

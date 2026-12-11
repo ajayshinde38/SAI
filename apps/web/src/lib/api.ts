@@ -239,7 +239,6 @@ export interface SoulCardDto {
   neuralFocus: number | null;
   lifeScore: number | null;
   topChakra: string | null;
-  archetype: string | null;
   tagline: string | null;
   asOf: string | null;
 }

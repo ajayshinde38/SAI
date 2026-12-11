@@ -471,7 +471,7 @@ function TwinSetupStep({
 
         <div className="space-y-0.5 pt-0.5">
           <div className="flex justify-between text-[9px] text-spiritual-400">
-            <span>Aura Glow Intensity</span>
+            <span>Ring Glow Intensity</span>
             <span className="text-white font-semibold">{auraIntensity}%</span>
           </div>
           <input
@@ -548,7 +548,6 @@ function SoulMatrixCardStep({
     playHaptic();
     const res = await shareSoulCardImage({
       twinName: displayName,
-      archetype: soulCard?.archetype || null,
       intuitiveAlignment: soulCard?.intuitiveAlignment ?? null,
       neuralFocus: soulCard?.neuralFocus ?? null,
     });
@@ -629,7 +628,7 @@ function SoulMatrixCardStep({
               <div className="text-[11px] text-cyan-300 flex items-center space-x-1 mt-0.5 truncate">
                 <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
                 <span className="truncate">
-                  {soulCard?.archetype || soulCard?.topChakra || 'Reflective Mirror'}
+                  {soulCard?.topChakra || 'Reflective Mirror'}
                 </span>
               </div>
             </div>

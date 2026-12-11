@@ -1,11 +1,10 @@
 /**
- * Renders a privacy-safe PNG Soul Card containing ONLY Twin name, archetype,
+ * Renders a privacy-safe PNG Soul Card containing ONLY Twin name,
  * Intuitive Alignment %, and Neural Focus % (no personal text or notes),
  * then shares via Web Share API when supported or downloads locally.
  */
 export async function shareSoulCardImage({
   twinName,
-  archetype,
   intuitiveAlignment,
   neuralFocus,
 }) {
@@ -39,11 +38,6 @@ export async function shareSoulCardImage({
   ctx.fillStyle = '#ffffff';
   ctx.font = 'bold 42px sans-serif';
   ctx.fillText(String(twinName || 'Digital Twin').slice(0, 28), 56, 146);
-
-  // Archetype
-  ctx.fillStyle = '#38bdf8';
-  ctx.font = '600 22px sans-serif';
-  ctx.fillText(String(archetype || 'Reflective Mirror').slice(0, 36), 56, 188);
 
   // Metric bars (only two scores, zero personal prose)
   const drawScoreBar = (label, score, y, color) => {

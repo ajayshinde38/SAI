@@ -22,16 +22,6 @@ const TOGGLEABLE_CONSENTS = [
     desc: 'Allow SAI to analyze completed sessions to build your Life Dashboard.',
   },
   {
-    kind: 'face_scan',
-    label: 'On-Device Aura Camera Scan',
-    desc: 'Allow local facial expression analysis (no images or frames stored).',
-  },
-  {
-    kind: 'face_descriptor',
-    label: '1:1 Welcome-Back Descriptor',
-    desc: 'Store a numeric vector for optional recognition while signed in.',
-  },
-  {
     kind: 'twin',
     label: 'Digital Twin Workspace',
     desc: 'Enable Soul Card computation and Digital Twin reflective chat.',
@@ -122,15 +112,9 @@ export default function SettingsPage() {
     mutationFn: () => apiClient.deleteAccount(),
     onSuccess: async () => {
       await signOut('local');
-      navigate('/scan', { replace: true });
+      navigate('/register', { replace: true });
     },
     onError: (err) => showToast(err?.message || 'Account deletion failed.'),
-  });
-
-  const deleteFaceDataMutation = useMutation({
-    mutationFn: () => apiClient.deleteFaceData(),
-    onSuccess: () => showToast('All saved aura scans and face descriptors have been deleted.'),
-    onError: (err) => showToast(err?.message || 'Unable to delete face data.'),
   });
 
   const exportDataMutation = useMutation({
@@ -375,15 +359,6 @@ export default function SettingsPage() {
               onClick={() => exportDataMutation.mutate()}
             >
               {exportDataMutation.isPending ? 'Preparing Export...' : 'Export My Data (JSON)'}
-            </button>
-            <button
-              type="button"
-              className="register-secondary-btn"
-              style={{ marginTop: 0 }}
-              disabled={deleteFaceDataMutation.isPending}
-              onClick={() => deleteFaceDataMutation.mutate()}
-            >
-              {deleteFaceDataMutation.isPending ? 'Deleting Face Data...' : 'Delete My Face Data'}
             </button>
             <button
               type="button"

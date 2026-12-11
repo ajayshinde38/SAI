@@ -2,10 +2,11 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { CHAKRA_DEFINITIONS, CHAKRA_IDS } from '@sai/shared';
+import { CHAKRA_DEFINITIONS } from '@sai/shared';
 import soulMatrixImg from '../assets/soulmatrix.png';
 import AuroraBackground from '../components/AuroraBackground';
 import { ApiClientError, apiClient } from '../lib/api';
+import { pickRecommendedChakra } from '../utils/healingPreselect';
 
 const MASLOW_LEVELS = [
   {
@@ -60,25 +61,6 @@ const WORLD_METRICS = [
   { key: 'family', label: 'Family', color: '#fde047' },
   { key: 'friend', label: 'Friend', color: '#4ade80' },
 ];
-
-function pickRecommendedChakra(snapshot) {
-  if (!snapshot?.chakras) return 'heart';
-  const weak = snapshot.chakras.weakChakras;
-  if (Array.isArray(weak) && weak.length > 0) {
-    return weak[0];
-  }
-  const confident = CHAKRA_IDS.map((id) => ({
-    id,
-    score: snapshot.chakras[id]?.score ?? 50,
-    confidence: snapshot.chakras[id]?.confidence ?? 0,
-  })).filter((c) => c.confidence >= 40);
-
-  if (confident.length > 0) {
-    confident.sort((a, b) => a.score - b.score);
-    return confident[0].id;
-  }
-  return 'heart';
-}
 
 function formatAsOf(iso) {
   if (!iso) return null;
