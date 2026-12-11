@@ -7,12 +7,13 @@ import SplashScreen from './components/SplashScreen';
 import DigitalTwinPage from './pages/DigitalTwinPage';
 import HealMePage from './pages/HealMePage';
 import HealingPage from './pages/HealingPage';
+import { CrisisPage, PrivacyPage, TermsPage } from './pages/LegalPages';
+import MethodologyPage from './pages/MethodologyPage';
 import RegisterPage from './pages/RegisterPage';
 import SaiChatPage from './pages/SaiChatPage';
 import ScanPage from './pages/ScanPage';
 import SettingsPage from './pages/SettingsPage';
 import SoulMatrixPage from './pages/SoulMatrixPage';
-import MethodologyPage from './pages/MethodologyPage';
 import SuperchargePage from './pages/SuperchargePage';
 import TravelPage from './pages/TravelPage';
 import TwinChatPage from './pages/TwinChatPage';
@@ -81,6 +82,9 @@ function AppRoutes() {
         <Route path="/travel" element={<TravelPage />} />
         <Route path="/supercharge" element={<SuperchargePage />} />
         <Route path="/methodology" element={<MethodologyPage />} />
+        <Route path="/terms" element={<TermsPage />} />
+        <Route path="/privacy" element={<PrivacyPage />} />
+        <Route path="/crisis" element={<CrisisPage />} />
         <Route path="*" element={<Navigate to="/scan" replace />} />
       </Routes>
     </>

@@ -513,7 +513,13 @@ export default function RegisterPage() {
                   checked={consents.terms}
                   onChange={(e) => setConsents((c) => ({ ...c, terms: e.target.checked }))}
                 />
-                <span>I accept the Terms of Service (Required)</span>
+                <span>
+                  I accept the{' '}
+                  <a href="/terms" target="_blank" rel="noreferrer" style={{ color: '#00e5ff', textDecoration: 'underline' }}>
+                    Terms of Service
+                  </a>{' '}
+                  (Required)
+                </span>
               </label>
               {errors.terms && <span className="input-field-error-text">⚠ {errors.terms}</span>}
 
@@ -523,7 +529,13 @@ export default function RegisterPage() {
                   checked={consents.privacy}
                   onChange={(e) => setConsents((c) => ({ ...c, privacy: e.target.checked }))}
                 />
-                <span>I accept the Privacy Policy (Required)</span>
+                <span>
+                  I accept the{' '}
+                  <a href="/privacy" target="_blank" rel="noreferrer" style={{ color: '#00e5ff', textDecoration: 'underline' }}>
+                    Privacy Policy
+                  </a>{' '}
+                  (Required)
+                </span>
               </label>
               {errors.privacy && <span className="input-field-error-text">⚠ {errors.privacy}</span>}
 

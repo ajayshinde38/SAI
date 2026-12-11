@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import AuroraBackground from '../components/AuroraBackground';
 import { InputField } from '../components/FormControls';
 import ToastBanner from '../components/ToastBanner';
@@ -131,6 +131,23 @@ export default function SettingsPage() {
     mutationFn: () => apiClient.deleteFaceData(),
     onSuccess: () => showToast('All saved aura scans and face descriptors have been deleted.'),
     onError: (err) => showToast(err?.message || 'Unable to delete face data.'),
+  });
+
+  const exportDataMutation = useMutation({
+    mutationFn: async () => {
+      const payload = await apiClient.exportMyData();
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `kaal-quant-export-${new Date().toISOString().slice(0, 10)}.json`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+    },
+    onSuccess: () => showToast('Your JSON export download has started.'),
+    onError: (err) => showToast(err?.message || 'Failed to export account data.'),
   });
 
   const memories = memoryQuery.data?.items || [];
@@ -354,9 +371,10 @@ export default function SettingsPage() {
               type="button"
               className="register-secondary-btn"
               style={{ marginTop: 0 }}
-              onClick={() => showToast('Full JSON data export will be wired in Phase 8.')}
+              disabled={exportDataMutation.isPending}
+              onClick={() => exportDataMutation.mutate()}
             >
-              Export My Data (JSON)
+              {exportDataMutation.isPending ? 'Preparing Export...' : 'Export My Data (JSON)'}
             </button>
             <button
               type="button"
@@ -402,6 +420,32 @@ export default function SettingsPage() {
             >
               {deleteAccountMutation.isPending ? 'Deleting Account...' : 'Delete My Account'}
             </button>
+          </div>
+
+          <div
+            style={{
+              marginTop: 18,
+              paddingTop: 14,
+              borderTop: '1px solid rgba(255,255,255,0.08)',
+              display: 'flex',
+              justifyContent: 'center',
+              flexWrap: 'wrap',
+              gap: 14,
+              fontSize: 12,
+            }}
+          >
+            <Link to="/methodology" style={{ color: '#00e5ff' }}>
+              Methodology
+            </Link>
+            <Link to="/terms" style={{ color: '#00e5ff' }}>
+              Terms (Draft)
+            </Link>
+            <Link to="/privacy" style={{ color: '#00e5ff' }}>
+              Privacy (Draft)
+            </Link>
+            <Link to="/crisis" style={{ color: '#f87171' }}>
+              Crisis Resources
+            </Link>
           </div>
         </div>
       </div>

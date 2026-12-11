@@ -409,4 +409,5 @@ export const apiClient = {
       method: 'POST',
       body: JSON.stringify(input),
     }),
+  exportMyData: () => apiFetch<Record<string, unknown>>('/me/export', { method: 'POST' }),
 };
