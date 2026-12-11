@@ -1,4 +1,4 @@
-import type { ConsentKind, Language, MemoryKind, SessionKind } from '@sai/shared';
+import type { ActionStatus, ChakraId, ConsentKind, Language, MemoryKind, SessionKind } from '@sai/shared';
 
 export interface MockProfile {
   id: string;
@@ -8,6 +8,8 @@ export interface MockProfile {
   ageConfirmed18: boolean;
   onboardingCompletedAt: string | null;
   twinEnabled: boolean;
+  welcomeLine: string | null;
+  welcomeLineDate: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -38,6 +40,7 @@ export interface MockSession {
   kind: SessionKind;
   title: string | null;
   summary: string | null;
+  summarizedUntil: string | null;
   stage: string;
   state: Record<string, unknown>;
   safetyMode: boolean;
@@ -46,6 +49,7 @@ export interface MockSession {
   startedAt: string;
   lastMessageAt: string;
   endedAt: string | null;
+  analyzedAt: string | null;
 }
 
 export interface MockMessage {
@@ -61,6 +65,50 @@ export interface MockMessage {
   promptVersion: string | null;
   tokensIn: number | null;
   tokensOut: number | null;
+  createdAt: string;
+}
+
+export interface MockInsight {
+  id: string;
+  userId: string;
+  sessionId: string | null;
+  insight: string;
+  chakra: ChakraId | null;
+  createdAt: string;
+}
+
+export interface MockAction {
+  id: string;
+  userId: string;
+  insightId: string | null;
+  description: string;
+  status: ActionStatus;
+  createdAt: string;
+  checkedInAt: string | null;
+}
+
+export type JobKind =
+  | 'update_state'
+  | 'extract_memory'
+  | 'title'
+  | 'summarize'
+  | 'session_analysis'
+  | 'recompute_snapshots'
+  | 'delete_account'
+  | 'build_export';
+
+export interface MockJob {
+  id: string;
+  kind: JobKind;
+  userId: string;
+  sessionId: string | null;
+  payload: Record<string, unknown>;
+  status: 'queued' | 'running' | 'done' | 'failed';
+  attempts: number;
+  lastError: string | null;
+  runAt: string;
+  startedAt: string | null;
+  finishedAt: string | null;
   createdAt: string;
 }
 
@@ -80,6 +128,9 @@ class InMemoryStore {
   public memory = new Map<string, MockMemoryItem[]>();
   public sessions = new Map<string, MockSession>();
   public messages = new Map<string, MockMessage[]>();
+  public insights = new Map<string, MockInsight[]>();
+  public actions = new Map<string, MockAction[]>();
+  public jobs: MockJob[] = [];
   public usageEvents: MockUsageEvent[] = [];
   public deletedUsers = new Set<string>();
 
@@ -95,6 +146,8 @@ class InMemoryStore {
         ageConfirmed18: false,
         onboardingCompletedAt: null,
         twinEnabled: false,
+        welcomeLine: null,
+        welcomeLineDate: null,
         createdAt: now,
         updatedAt: now,
       };
@@ -109,6 +162,9 @@ class InMemoryStore {
     this.memory.clear();
     this.sessions.clear();
     this.messages.clear();
+    this.insights.clear();
+    this.actions.clear();
+    this.jobs = [];
     this.usageEvents = [];
     this.deletedUsers.clear();
   }

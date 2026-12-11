@@ -12,6 +12,7 @@ import { requestIdMiddleware } from './middleware/requestId.js';
 import { createConsentsRouter } from './routes/consents.js';
 import { createChatRouter } from './routes/chat.js';
 import { createHealthRouter } from './routes/health.js';
+import { createActionsRouter, createInsightsRouter } from './routes/insights.js';
 import { createMeRouter } from './routes/me.js';
 import { createMemoryRouter } from './routes/memory.js';
 import { createSessionsRouter } from './routes/sessions.js';
@@ -59,6 +60,8 @@ export function createApp(env: AppEnv): Express {
   v1.use('/me', requireAuth, defaultRateLimit, createMeRouter(env));
   v1.use('/consents', requireAuth, defaultRateLimit, createConsentsRouter(env));
   v1.use('/memory', requireAuth, defaultRateLimit, createMemoryRouter(env));
+  v1.use('/insights', requireAuth, defaultRateLimit, createInsightsRouter(env));
+  v1.use('/actions', requireAuth, defaultRateLimit, createActionsRouter(env));
   v1.use('/sessions', requireAuth, defaultRateLimit, createSessionsRouter(env));
   v1.use('/chat', requireAuth, createChatRouter(env));
 

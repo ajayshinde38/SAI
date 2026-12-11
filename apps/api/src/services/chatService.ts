@@ -1,13 +1,27 @@
 import crypto from 'node:crypto';
 import type { Request, Response } from 'express';
-import type { SessionKind } from '@sai/shared';
+import type { Language, SessionKind } from '@sai/shared';
+import { buildChatContext, type ContextMemoryItem } from '../ai/context/builder.js';
 import { createDeepSeekClient, type ChatMessageInput } from '../ai/deepseek.js';
-import { SAI_PROMPT_VERSION, SAI_SYSTEM_PROMPT } from '../ai/prompts/sai.js';
+import { SAFETY_PROMPT_VERSION } from '../ai/prompts/safety.js';
+import { SAI_PROMPT_VERSION } from '../ai/prompts/sai.js';
+import { crisisReply, precheckSafety, type SafetyLevel } from '../ai/safety/precheck.js';
+import {
+  createInitialSessionState,
+  detectForceDepth,
+  selectNextStage,
+  SessionStateSchema,
+  type SaiStage,
+} from '../ai/stage/stateMachine.js';
 import type { AppEnv } from '../config/env.js';
 import { STAGE_MAX_TOKENS } from '../config/limits.js';
 import { mockStore, type MockMessage, type MockSession } from '../db/mockStore.js';
-import { createUserClient } from '../db/supabase.js';
+import { createUserClient, getServiceClient } from '../db/supabase.js';
+import { enqueueJob } from '../jobs/queue.js';
 import { AppError } from '../middleware/error.js';
+import { listActions } from './insightService.js';
+import { getMe } from './meService.js';
+import { listMemory } from './memoryService.js';
 import {
   acquireUserStreamLock,
   checkDailyMessageCap,
@@ -38,9 +52,34 @@ function initSseResponse(res: Response): NodeJS.Timeout {
   }, 15_000);
 }
 
+function formatLocalTimeLabel(timezone: string): string {
+  try {
+    return new Intl.DateTimeFormat('en-US', {
+      timeZone: timezone || 'Asia/Kolkata',
+      weekday: 'short',
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: true,
+    }).format(new Date());
+  } catch {
+    return new Date().toISOString();
+  }
+}
+
 function buildFallbackTitle(message: string): string {
   const words = message.trim().split(/\s+/).slice(0, 6).join(' ');
   return words.length > 60 ? `${words.slice(0, 57)}...` : words || 'New Reflection';
+}
+
+interface SessionDetail {
+  id: string;
+  stage: SaiStage;
+  title: string | null;
+  summary: string | null;
+  summarizedUntil: string | null;
+  state: ReturnType<typeof createInitialSessionState>;
+  safetyMode: boolean;
+  messageCount: number;
 }
 
 async function loadOrCreateSession(
@@ -49,7 +88,7 @@ async function loadOrCreateSession(
   accessToken: string,
   sessionId: string | null,
   kind: SessionKind
-): Promise<{ id: string; stage: string; title: string | null }> {
+): Promise<SessionDetail> {
   const now = new Date().toISOString();
 
   if (env.USE_MOCK_DATA && !env.SUPABASE_URL) {
@@ -58,7 +97,16 @@ async function loadOrCreateSession(
       if (!existing || existing.userId !== userId) {
         throw new AppError('NOT_FOUND', 404, 'Session not found');
       }
-      return { id: existing.id, stage: existing.stage, title: existing.title };
+      return {
+        id: existing.id,
+        stage: (existing.stage as SaiStage) || 'exploration',
+        title: existing.title,
+        summary: existing.summary,
+        summarizedUntil: existing.summarizedUntil,
+        state: SessionStateSchema.parse(existing.state || {}),
+        safetyMode: existing.safetyMode,
+        messageCount: existing.messageCount,
+      };
     }
     const created: MockSession = {
       id: crypto.randomUUID(),
@@ -66,41 +114,81 @@ async function loadOrCreateSession(
       kind,
       title: null,
       summary: null,
+      summarizedUntil: null,
       stage: 'exploration',
-      state: {},
+      state: createInitialSessionState() as unknown as Record<string, unknown>,
       safetyMode: false,
       status: 'active',
       messageCount: 0,
       startedAt: now,
       lastMessageAt: now,
       endedAt: null,
+      analyzedAt: null,
     };
     mockStore.sessions.set(created.id, created);
     mockStore.messages.set(created.id, []);
-    return { id: created.id, stage: created.stage, title: created.title };
+    return {
+      id: created.id,
+      stage: 'exploration',
+      title: null,
+      summary: null,
+      summarizedUntil: null,
+      state: createInitialSessionState(),
+      safetyMode: false,
+      messageCount: 0,
+    };
   }
 
   const supabase = createUserClient(env, accessToken);
   if (sessionId) {
     const { data, error } = await supabase
       .from('chat_sessions')
-      .select('id, stage, title')
+      .select('id, stage, title, summary, summarized_until, state, safety_mode, message_count')
       .eq('id', sessionId)
       .eq('user_id', userId)
       .maybeSingle();
     if (error) throw new AppError('INTERNAL', 500, 'Failed to load chat session');
     if (!data) throw new AppError('NOT_FOUND', 404, 'Session not found');
-    return data as { id: string; stage: string; title: string | null };
+    const row = data as {
+      id: string;
+      stage: SaiStage;
+      title: string | null;
+      summary: string | null;
+      summarized_until: string | null;
+      state: unknown;
+      safety_mode: boolean;
+      message_count: number;
+    };
+    return {
+      id: row.id,
+      stage: row.stage || 'exploration',
+      title: row.title,
+      summary: row.summary,
+      summarizedUntil: row.summarized_until,
+      state: SessionStateSchema.parse(row.state || {}),
+      safetyMode: Boolean(row.safety_mode),
+      messageCount: row.message_count ?? 0,
+    };
   }
 
   const { data, error } = await supabase
     .from('chat_sessions')
     .insert({ user_id: userId, kind, stage: 'exploration', status: 'active' })
-    .select('id, stage, title')
+    .select('id, stage, title, summary, summarized_until, state, safety_mode, message_count')
     .single();
 
   if (error || !data) throw new AppError('INTERNAL', 500, 'Failed to create chat session');
-  return data as { id: string; stage: string; title: string | null };
+  const row = data as { id: string };
+  return {
+    id: row.id,
+    stage: 'exploration',
+    title: null,
+    summary: null,
+    summarizedUntil: null,
+    state: createInitialSessionState(),
+    safetyMode: false,
+    messageCount: 0,
+  };
 }
 
 async function findIdempotentPair(
@@ -164,6 +252,7 @@ async function insertMessage(
     content: string;
     status: 'complete' | 'partial' | 'error';
     clientMsgId: string | null;
+    safetyLevel: SafetyLevel;
     model: string | null;
     promptVersion: string | null;
     tokensIn: number | null;
@@ -182,7 +271,7 @@ async function insertMessage(
       content: input.content,
       status: input.status,
       clientMsgId: input.clientMsgId,
-      safetyLevel: 'none',
+      safetyLevel: input.safetyLevel,
       model: input.model,
       promptVersion: input.promptVersion,
       tokensIn: input.tokensIn,
@@ -205,7 +294,7 @@ async function insertMessage(
       content: input.content,
       status: input.status,
       client_msg_id: input.clientMsgId,
-      safety_level: 'none',
+      safety_level: input.safetyLevel,
       model: input.model,
       prompt_version: input.promptVersion,
       tokens_in: input.tokensIn,
@@ -222,44 +311,58 @@ async function loadRecentHistory(
   env: AppEnv,
   userId: string,
   accessToken: string,
-  sessionId: string
+  sessionId: string,
+  summarizedUntil: string | null
 ): Promise<ChatMessageInput[]> {
   if (env.USE_MOCK_DATA && !env.SUPABASE_URL) {
     const msgs = mockStore.messages.get(sessionId) ?? [];
-    return msgs.slice(-20).map((m) => ({ role: m.role, content: m.content }));
+    const filtered = summarizedUntil ? msgs.filter((m) => m.createdAt > summarizedUntil) : msgs;
+    return filtered.slice(-40).map((m) => ({ role: m.role, content: m.content }));
   }
 
   const supabase = createUserClient(env, accessToken);
-  const { data } = await supabase
+  let query = supabase
     .from('chat_messages')
     .select('role, content')
     .eq('session_id', sessionId)
     .eq('user_id', userId)
     .order('created_at', { ascending: false })
-    .limit(20);
+    .limit(40);
 
+  if (summarizedUntil) {
+    query = query.gt('created_at', summarizedUntil);
+  }
+
+  const { data } = await query;
   return ((data ?? []) as Array<{ role: 'user' | 'assistant'; content: string }>)
     .reverse()
     .map((m) => ({ role: m.role, content: m.content }));
 }
 
-async function updateSessionMeta(
+async function updateSessionPostTurn(
   env: AppEnv,
   userId: string,
   accessToken: string,
   sessionId: string,
-  titleIfMissing: string | null
-): Promise<void> {
+  opts: {
+    stage: SaiStage;
+    safetyMode?: boolean;
+    titleIfMissing: string | null;
+  }
+): Promise<number> {
   const now = new Date().toISOString();
 
   if (env.USE_MOCK_DATA && !env.SUPABASE_URL) {
     const sess = mockStore.sessions.get(sessionId);
     if (sess) {
       sess.lastMessageAt = now;
+      sess.stage = opts.stage;
+      if (opts.safetyMode !== undefined) sess.safetyMode = opts.safetyMode;
       sess.messageCount = (mockStore.messages.get(sessionId) ?? []).length;
-      if (!sess.title && titleIfMissing) sess.title = titleIfMissing;
+      if (!sess.title && opts.titleIfMissing) sess.title = opts.titleIfMissing;
+      return sess.messageCount;
     }
-    return;
+    return 0;
   }
 
   const supabase = createUserClient(env, accessToken);
@@ -272,14 +375,18 @@ async function updateSessionMeta(
   const updateFields: Record<string, unknown> = {
     last_message_at: now,
     message_count: count ?? 0,
+    stage: opts.stage,
   };
-  if (titleIfMissing) updateFields.title = titleIfMissing;
+  if (opts.safetyMode !== undefined) updateFields.safety_mode = opts.safetyMode;
+  if (opts.titleIfMissing) updateFields.title = opts.titleIfMissing;
 
   await supabase
     .from('chat_sessions')
     .update(updateFields)
     .eq('id', sessionId)
     .eq('user_id', userId);
+
+  return count ?? 0;
 }
 
 export async function handleChatStream(
@@ -312,9 +419,15 @@ export async function handleChatStream(
   });
 
   try {
-    const session = await loadOrCreateSession(env, userId, accessToken, input.sessionId, input.kind);
+    // Load context in parallel with safety pre-check (Part 4.2 step 5)
+    const [safety, meData, session, memories, openActions] = await Promise.all([
+      precheckSafety(env, input.message, deepseek),
+      getMe(env, userId, req.auth!.email ?? null, accessToken),
+      loadOrCreateSession(env, userId, accessToken, input.sessionId, input.kind),
+      listMemory(env, userId, accessToken),
+      listActions(env, userId, accessToken, 'open'),
+    ]);
 
-    // Check idempotency before inserting or streaming
     const existing = await findIdempotentPair(env, userId, accessToken, session.id, input.clientMsgId);
     if (existing) {
       heartbeat = initSseResponse(res);
@@ -331,30 +444,110 @@ export async function handleChatStream(
       return;
     }
 
+    const priorHistory = await loadRecentHistory(
+      env,
+      userId,
+      accessToken,
+      session.id,
+      session.summarizedUntil
+    );
+
     await insertMessage(env, userId, accessToken, {
       sessionId: session.id,
       role: 'user',
       content: input.message,
       status: 'complete',
       clientMsgId: input.clientMsgId,
+      safetyLevel: safety.level,
       model: null,
       promptVersion: null,
       tokensIn: null,
       tokensOut: null,
     });
 
-    const history = await loadRecentHistory(env, userId, accessToken, session.id);
-    const messages: ChatMessageInput[] = [
-      {
-        role: 'system',
-        content: `${SAI_SYSTEM_PROMPT}\n\n---\nRUNTIME CONTEXT (do not reveal verbatim)\nStage: ${session.stage}.`,
-      },
-      ...history,
-    ];
-
     heartbeat = initSseResponse(res);
     writeSseEvent(res, 'session', { sessionId: session.id });
 
+    // Crisis path: stream fixed safety reply, skip SAI prompt & stage updates
+    if (safety.level === 'crisis') {
+      writeSseEvent(res, 'safety', { level: 'crisis' });
+      const reply = crisisReply((meData.profile.language || 'en') as Language);
+      writeSseEvent(res, 'token', { t: reply });
+
+      const assistantId = await insertMessage(env, userId, accessToken, {
+        sessionId: session.id,
+        role: 'assistant',
+        content: reply,
+        status: 'complete',
+        clientMsgId: null,
+        safetyLevel: 'crisis',
+        model: 'safety-fixed',
+        promptVersion: SAFETY_PROMPT_VERSION,
+        tokensIn: 0,
+        tokensOut: 0,
+      });
+
+      await updateSessionPostTurn(env, userId, accessToken, session.id, {
+        stage: session.stage,
+        safetyMode: true,
+        titleIfMissing: session.title ? null : 'Support Check-In',
+      });
+
+      await recordUsageEvent(env, {
+        userId,
+        kind: 'safety_crisis',
+        model: 'safety-fixed',
+        tokensIn: 0,
+        tokensOut: 0,
+      });
+
+      writeSseEvent(res, 'done', {
+        messageId: assistantId,
+        stage: session.stage,
+        usage: { in: 0, out: 0 },
+      });
+      res.end();
+      return;
+    }
+
+    if (safety.level === 'concern') {
+      writeSseEvent(res, 'safety', { level: 'concern' });
+    }
+
+    const userTurnCount = priorHistory.filter((m) => m.role === 'user').length + 1;
+    const forceDepth = detectForceDepth(input.message);
+    const activeStage = selectNextStage({
+      currentStage: session.stage,
+      state: session.state,
+      userTurnCount,
+      safetyMode: session.safetyMode,
+      hasOpenActions: openActions.length > 0,
+      forceDepth,
+    });
+
+    const contextMemory: ContextMemoryItem[] = memories.map((m) => ({
+      kind: m.kind,
+      content: m.content,
+      confidence: m.confidence,
+      updatedAt: m.updatedAt,
+    }));
+
+    const messages = buildChatContext({
+      userName: meData.profile.displayName || 'Seeker',
+      language: meData.profile.language || 'en',
+      localTimeLabel: formatLocalTimeLabel(meData.profile.timezone),
+      summary: session.summary,
+      memory: contextMemory,
+      openActions: openActions.map((a) => ({ description: a.description, status: a.status })),
+      stage: activeStage,
+      safetyMode: session.safetyMode,
+      safetyLevel: safety.level,
+      history: priorHistory,
+      latestUserMessage: input.message,
+      maxHistoryTokens: env.MAX_HISTORY_TOKENS,
+    });
+
+    const maxTokens = STAGE_MAX_TOKENS[activeStage] ?? STAGE_MAX_TOKENS.exploration;
     let fullText = '';
     let usage = { in: 0, out: 0 };
 
@@ -362,7 +555,7 @@ export async function handleChatStream(
       for await (const chunk of deepseek.stream({
         messages,
         temperature: 0.7,
-        maxTokens: STAGE_MAX_TOKENS.exploration,
+        maxTokens,
         signal: upstreamController.signal,
       })) {
         if (aborted) break;
@@ -382,18 +575,16 @@ export async function handleChatStream(
             content: fullText,
             status: 'partial',
             clientMsgId: null,
+            safetyLevel: safety.level,
             model: env.USE_MOCK_LLM ? 'mock-llm' : env.DEEPSEEK_MODEL,
             promptVersion: SAI_PROMPT_VERSION,
             tokensIn: usage.in,
             tokensOut: usage.out,
           });
-          await updateSessionMeta(
-            env,
-            userId,
-            accessToken,
-            session.id,
-            session.title ? null : buildFallbackTitle(input.message)
-          );
+          await updateSessionPostTurn(env, userId, accessToken, session.id, {
+            stage: activeStage,
+            titleIfMissing: session.title ? null : buildFallbackTitle(input.message),
+          });
         }
         return;
       }
@@ -405,42 +596,23 @@ export async function handleChatStream(
       return;
     }
 
-    if (aborted) {
-      if (fullText.trim()) {
-        await insertMessage(env, userId, accessToken, {
-          sessionId: session.id,
-          role: 'assistant',
-          content: fullText,
-          status: 'partial',
-          clientMsgId: null,
-          model: env.USE_MOCK_LLM ? 'mock-llm' : env.DEEPSEEK_MODEL,
-          promptVersion: SAI_PROMPT_VERSION,
-          tokensIn: usage.in,
-          tokensOut: usage.out,
-        });
-      }
-      return;
-    }
-
     const assistantId = await insertMessage(env, userId, accessToken, {
       sessionId: session.id,
       role: 'assistant',
       content: fullText,
-      status: 'complete',
+      status: aborted ? 'partial' : 'complete',
       clientMsgId: null,
+      safetyLevel: safety.level,
       model: env.USE_MOCK_LLM ? 'mock-llm' : env.DEEPSEEK_MODEL,
       promptVersion: SAI_PROMPT_VERSION,
       tokensIn: usage.in,
       tokensOut: usage.out,
     });
 
-    await updateSessionMeta(
-      env,
-      userId,
-      accessToken,
-      session.id,
-      session.title ? null : buildFallbackTitle(input.message)
-    );
+    const totalMsgCount = await updateSessionPostTurn(env, userId, accessToken, session.id, {
+      stage: activeStage,
+      titleIfMissing: session.title ? null : buildFallbackTitle(input.message),
+    });
 
     await recordUsageEvent(env, {
       userId,
@@ -450,12 +622,33 @@ export async function handleChatStream(
       tokensOut: usage.out,
     });
 
-    writeSseEvent(res, 'done', {
-      messageId: assistantId,
-      stage: session.stage,
-      usage,
-    });
-    res.end();
+    // Enqueue non-blocking post-turn jobs
+    if (!aborted) {
+      const stageChanged = activeStage !== session.stage;
+      const jobs: Array<Promise<unknown>> = [];
+      if (!session.safetyMode) {
+        jobs.push(enqueueJob(env, { kind: 'update_state', userId, sessionId: session.id }));
+      }
+      if (userTurnCount % 4 === 0 || stageChanged) {
+        jobs.push(enqueueJob(env, { kind: 'extract_memory', userId, sessionId: session.id }));
+      }
+      if (!session.title) {
+        jobs.push(enqueueJob(env, { kind: 'title', userId, sessionId: session.id }));
+      }
+      if (totalMsgCount >= 24 && priorHistory.length >= 12) {
+        jobs.push(enqueueJob(env, { kind: 'summarize', userId, sessionId: session.id }));
+      }
+      void Promise.all(jobs).catch(() => {});
+    }
+
+    if (!aborted) {
+      writeSseEvent(res, 'done', {
+        messageId: assistantId,
+        stage: activeStage,
+        usage,
+      });
+      res.end();
+    }
   } finally {
     if (heartbeat) clearInterval(heartbeat);
     releaseUserStreamLock(userId);
@@ -487,9 +680,13 @@ export async function handleChatRegenerate(
   });
 
   try {
-    const session = await loadOrCreateSession(env, userId, accessToken, sessionId, 'sai');
+    const [meData, session, memories, openActions] = await Promise.all([
+      getMe(env, userId, req.auth!.email ?? null, accessToken),
+      loadOrCreateSession(env, userId, accessToken, sessionId, 'sai'),
+      listMemory(env, userId, accessToken),
+      listActions(env, userId, accessToken, 'open'),
+    ]);
 
-    // Remove the latest assistant message if it sits after the latest user message
     if (env.USE_MOCK_DATA && !env.SUPABASE_URL) {
       const msgs = mockStore.messages.get(sessionId) ?? [];
       if (msgs.length > 0 && msgs[msgs.length - 1]!.role === 'assistant') {
@@ -521,14 +718,35 @@ export async function handleChatRegenerate(
       }
     }
 
-    const history = await loadRecentHistory(env, userId, accessToken, sessionId);
-    const messages: ChatMessageInput[] = [
-      {
-        role: 'system',
-        content: `${SAI_SYSTEM_PROMPT}\n\n---\nRUNTIME CONTEXT (do not reveal verbatim)\nStage: ${session.stage}.`,
-      },
-      ...history,
-    ];
+    const history = await loadRecentHistory(
+      env,
+      userId,
+      accessToken,
+      sessionId,
+      session.summarizedUntil
+    );
+    const lastUser = [...history].reverse().find((m) => m.role === 'user');
+    const priorWithoutLast = history.slice(0, -1);
+
+    const messages = buildChatContext({
+      userName: meData.profile.displayName || 'Seeker',
+      language: meData.profile.language || 'en',
+      localTimeLabel: formatLocalTimeLabel(meData.profile.timezone),
+      summary: session.summary,
+      memory: memories.map((m) => ({
+        kind: m.kind,
+        content: m.content,
+        confidence: m.confidence,
+        updatedAt: m.updatedAt,
+      })),
+      openActions: openActions.map((a) => ({ description: a.description, status: a.status })),
+      stage: session.stage,
+      safetyMode: session.safetyMode,
+      safetyLevel: 'none',
+      history: priorWithoutLast,
+      latestUserMessage: lastUser?.content || '',
+      maxHistoryTokens: env.MAX_HISTORY_TOKENS,
+    });
 
     heartbeat = initSseResponse(res);
     writeSseEvent(res, 'session', { sessionId });
@@ -540,7 +758,7 @@ export async function handleChatRegenerate(
       for await (const chunk of deepseek.stream({
         messages,
         temperature: 0.7,
-        maxTokens: STAGE_MAX_TOKENS.exploration,
+        maxTokens: STAGE_MAX_TOKENS[session.stage] ?? STAGE_MAX_TOKENS.exploration,
         signal: upstreamController.signal,
       })) {
         if (aborted) break;
@@ -560,6 +778,7 @@ export async function handleChatRegenerate(
             content: fullText,
             status: 'partial',
             clientMsgId: null,
+            safetyLevel: 'none',
             model: env.USE_MOCK_LLM ? 'mock-llm' : env.DEEPSEEK_MODEL,
             promptVersion: SAI_PROMPT_VERSION,
             tokensIn: usage.in,
@@ -582,13 +801,17 @@ export async function handleChatRegenerate(
       content: fullText,
       status: aborted ? 'partial' : 'complete',
       clientMsgId: null,
+      safetyLevel: 'none',
       model: env.USE_MOCK_LLM ? 'mock-llm' : env.DEEPSEEK_MODEL,
       promptVersion: SAI_PROMPT_VERSION,
       tokensIn: usage.in,
       tokensOut: usage.out,
     });
 
-    await updateSessionMeta(env, userId, accessToken, sessionId, null);
+    await updateSessionPostTurn(env, userId, accessToken, sessionId, {
+      stage: session.stage,
+      titleIfMissing: null,
+    });
     await recordUsageEvent(env, {
       userId,
       kind: 'chat_regenerate',
@@ -597,14 +820,18 @@ export async function handleChatRegenerate(
       tokensOut: usage.out,
     });
 
-    writeSseEvent(res, 'done', {
-      messageId: assistantId,
-      stage: session.stage,
-      usage,
-    });
-    res.end();
+    if (!aborted) {
+      writeSseEvent(res, 'done', {
+        messageId: assistantId,
+        stage: session.stage,
+        usage,
+      });
+      res.end();
+    }
   } finally {
     if (heartbeat) clearInterval(heartbeat);
     releaseUserStreamLock(userId);
   }
 }
+
+export { getServiceClient };
