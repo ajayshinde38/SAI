@@ -135,7 +135,8 @@ describe('Face-scan removal regressions', () => {
     const mainSrc = fs.readFileSync(path.join(webRoot, 'src/main.jsx'), 'utf8');
     const authWrapperSrc = fs.readFileSync(path.join(webRoot, 'src/context/AuthWrapper.jsx'), 'utf8');
     expect(mainSrc).toContain('ClerkProvider');
-    expect(authWrapperSrc).toContain('@clerk/clerk-react');
+    expect(authWrapperSrc).toContain('@clerk/react');
+    expect(authWrapperSrc).not.toContain('@clerk/clerk-react');
     expect(authWrapperSrc).not.toContain('supabaseAuth');
     expect(fs.existsSync(path.join(webRoot, 'src/lib/supabase.ts'))).toBe(false);
   });

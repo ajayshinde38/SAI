@@ -1,5 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
-import { UserButton, useAuth, useClerk, useUser } from '@clerk/clerk-react';
+import { UserButton, useAuth, useClerk, useUser } from '@clerk/react';
 import { useQueryClient } from '@tanstack/react-query';
 import { LogIn, X } from 'lucide-react';
 import {
@@ -400,7 +400,7 @@ export function AppSignUpButton({ children }) {
 export function AppUserButton() {
   const { user, isClerkAuthActive } = useAppAuth();
   if (isClerkAuthActive) {
-    return <UserButton afterSignOutUrl="/register" />;
+    return <UserButton />;
   }
   const initial = user?.firstName ? user.firstName[0].toUpperCase() : 'K';
   return (
