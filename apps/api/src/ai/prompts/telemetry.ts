@@ -1,4 +1,4 @@
-export const TELEMETRY_PROMPT_VERSION = 'telemetry-v1.0';
+export const TELEMETRY_PROMPT_VERSION = 'telemetry-v1.1';
 
 export const TELEMETRY_OUTPUT_SCHEMA_TEMPLATE = `{
   "analysis_version": "1.0",
@@ -38,7 +38,6 @@ RULES
 5. Confidence must respect evidence volume: fewer than 3 user turns -> at most 20; fewer than 6 -> at most 40; fewer than 12 -> at most 60; otherwise at most 85.
 6. Be conservative and consistent: the same transcript must yield nearly the same numbers.
 7. Do not diagnose or use clinical labels. This is reflective, product-defined interpretation, not a medical or scientific measurement.
-8. Do not include aura or sensor data unless it is explicitly provided in the input.
 
 DEFINITIONS (all product-defined)
 Maslow (8): physiological, safety, belonging_love, esteem, cognitive (knowledge/curiosity), aesthetic (beauty/order), self_actualization (growth/potential), transcendence (meaning beyond self). Score = how well the need appears currently met or supported in the user's described life (50 = unknown/neutral; lower = unmet/strained; higher = well met).

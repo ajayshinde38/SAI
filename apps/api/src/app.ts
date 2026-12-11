@@ -9,7 +9,6 @@ import { createAuthMiddleware } from './middleware/auth.js';
 import { AppError, errorHandler, notFoundHandler } from './middleware/error.js';
 import { createRateLimiter } from './middleware/rateLimit.js';
 import { requestIdMiddleware } from './middleware/requestId.js';
-import { createAuraRouter } from './routes/aura.js';
 import { createConsentsRouter } from './routes/consents.js';
 import { createChatRouter } from './routes/chat.js';
 import { createHealingRouter } from './routes/healing.js';
@@ -81,7 +80,6 @@ export function createApp(env: AppEnv): Express {
   v1.use('/analysis', requireAuth, createAnalysisRouter(env));
   v1.use('/telemetry', requireAuth, defaultRateLimit, createTelemetryRouter(env));
   v1.use('/healing', requireAuth, defaultRateLimit, createHealingRouter(env));
-  v1.use('/aura', requireAuth, defaultRateLimit, createAuraRouter(env));
   v1.use('/twin', requireAuth, createTwinRouter(env));
 
   app.use('/api/v1', v1);

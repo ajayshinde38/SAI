@@ -1,7 +1,7 @@
 import type { AppEnv } from '../config/env.js';
 import { mockStore } from '../db/mockStore.js';
 import { createUserClient, getServiceClient } from '../db/supabase.js';
-import { getAuraScansSafe, getHealingDataSafe, getTwinExportMetadataSafe } from './exportHelpers.js';
+import { getHealingDataSafe, getTwinExportMetadataSafe } from './exportHelpers.js';
 import { listConsents } from './consentService.js';
 import { listActions, listInsights } from './insightService.js';
 import { getMe } from './meService.js';
@@ -20,7 +20,6 @@ export interface UserExportPayload {
   sessionAnalyses: unknown[];
   telemetrySnapshots: unknown[];
   healingSessions: unknown[];
-  auraScans: unknown[];
   twinProfile: unknown;
 }
 
@@ -43,7 +42,6 @@ export async function buildUserExportPayload(
     const sessionAnalyses = mockStore.sessionAnalyses.filter((a) => a.userId === userId);
     const telemetrySnapshots = mockStore.telemetrySnapshots.filter((s) => s.userId === userId);
     const healingSessions = mockStore.healingSessions.filter((h) => h.userId === userId);
-    const auraScans = mockStore.auraScans.filter((a) => a.userId === userId);
     const twin = mockStore.twinProfiles.get(userId);
 
     return {
@@ -59,7 +57,6 @@ export async function buildUserExportPayload(
       sessionAnalyses,
       telemetrySnapshots,
       healingSessions,
-      auraScans,
       twinProfile: twin
         ? {
             twinName: twin.twinName,
@@ -79,7 +76,7 @@ export async function buildUserExportPayload(
     throw new Error('Supabase client unavailable for export');
   }
 
-  const [meRes, consents, memory, insights, actions, sessionsRes, messagesRes, analysesRes, snapsRes, healingSessions, auraScans, twinProfile] =
+  const [meRes, consents, memory, insights, actions, sessionsRes, messagesRes, analysesRes, snapsRes, healingSessions, twinProfile] =
     await Promise.all([
       accessToken
         ? getMe(env, userId, email, accessToken)
@@ -97,7 +94,6 @@ export async function buildUserExportPayload(
       client.from('session_analysis').select('id, session_id, analysis_version, formula_version, model, result, t_score, c_score, e_score, weak_chakras, created_at').eq('user_id', userId).order('created_at', { ascending: true }),
       client.from('telemetry_snapshots').select('id, snapshot_date, data, life_score, updated_at').eq('user_id', userId).order('snapshot_date', { ascending: true }),
       getHealingDataSafe(client, userId),
-      getAuraScansSafe(client, userId),
       getTwinExportMetadataSafe(client, userId),
     ]);
 
@@ -118,7 +114,6 @@ export async function buildUserExportPayload(
     sessionAnalyses: analysesRes.data ?? [],
     telemetrySnapshots: snapsRes.data ?? [],
     healingSessions,
-    auraScans,
     twinProfile,
   };
 }

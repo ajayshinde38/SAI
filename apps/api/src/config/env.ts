@@ -55,9 +55,7 @@ export const EnvSchema = z
     MONTHLY_SPEND_ALERT_USD: z.coerce.number().min(1).default(50),
 
     FEATURE_HEALING: TrueByDefaultFlagSchema,
-    FEATURE_AURA: TrueByDefaultFlagSchema,
     FEATURE_TWIN: TrueByDefaultFlagSchema,
-    FEATURE_FACE_VERIFY: BooleanFlagSchema,
 
     SENTRY_DSN_API: z.string().optional().default(''),
     TURNSTILE_SECRET: z.string().optional().default(''),

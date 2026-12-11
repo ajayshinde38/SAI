@@ -17,7 +17,7 @@ const IdParamSchema = z.object({ id: z.string().uuid() }).strict();
 export function createHealingRouter(env: AppEnv): Router {
   const router = Router();
   const limiter = createRateLimiter({
-    ...RATE_LIMITS.auraHealing,
+    ...RATE_LIMITS.healing,
     keyPrefix: 'healing',
   });
 

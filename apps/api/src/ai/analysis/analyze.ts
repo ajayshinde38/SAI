@@ -14,18 +14,10 @@ export interface TranscriptMessage {
   content: string;
 }
 
-export interface AuraContextSummary {
-  dominantEmotion: string;
-  energyBand: string;
-  archetype: string;
-  createdAt: string;
-}
-
 export interface AnalyzeSessionInput {
   sessionId: string;
   summary: string | null;
   messages: TranscriptMessage[];
-  latestAura?: AuraContextSummary | null;
   asOfIso?: string;
 }
 
@@ -50,11 +42,7 @@ function formatTranscriptForPrompt(input: AnalyzeSessionInput): string {
     body = `${summaryPrefix}RECENT TURNS:\n${tail.join('\n')}`;
   }
 
-  const auraNote = input.latestAura
-    ? `\nOPTIONAL RECENT AURA SCAN (explicit context): dominant=${input.latestAura.dominantEmotion}, energy=${input.latestAura.energyBand}, archetype=${input.latestAura.archetype} at ${input.latestAura.createdAt}`
-    : '';
-
-  return `${body}${auraNote}`;
+  return body;
 }
 
 function buildMockTelemetryOutput(input: AnalyzeSessionInput): TelemetryOutput {

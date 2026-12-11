@@ -10,7 +10,6 @@ export function createLogger(env: Pick<AppEnv, 'LOG_LEVEL' | 'NODE_ENV'>) {
         'req.headers.cookie',
         'req.body.message',
         'req.body.content',
-        'req.body.embedding',
         'req.body.password',
         'res.headers["set-cookie"]',
         '*.apiKey',

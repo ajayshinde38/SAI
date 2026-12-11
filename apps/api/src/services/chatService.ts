@@ -123,7 +123,7 @@ async function resolveTwinPromptConfig(
 
   if (twinState.soulCard.unlocked) {
     extraContextLines.push(
-      `Soul Card snapshot: Life Score ${twinState.soulCard.lifeScore ?? 50}/100, Intuitive Alignment ${twinState.soulCard.intuitiveAlignment ?? 50}%, Neural Focus ${twinState.soulCard.neuralFocus ?? 50}%, Top Chakra: ${twinState.soulCard.topChakra ?? 'Heart Chakra'}${twinState.soulCard.archetype ? `, Current Archetype: ${twinState.soulCard.archetype}` : ''}.`
+      `Soul Card snapshot: Life Score ${twinState.soulCard.lifeScore ?? 50}/100, Intuitive Alignment ${twinState.soulCard.intuitiveAlignment ?? 50}%, Neural Focus ${twinState.soulCard.neuralFocus ?? 50}%, Top Chakra: ${twinState.soulCard.topChakra ?? 'Heart Chakra'}.`
     );
   } else {
     extraContextLines.push('Soul Card status: Telemetry not yet unlocked.');

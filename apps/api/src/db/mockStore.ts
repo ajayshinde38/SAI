@@ -2,8 +2,6 @@ import type {
   ActionStatus,
   ChakraId,
   ConsentKind,
-  EmotionKey,
-  EnergyBand,
   Language,
   MemoryKind,
   SessionKind,
@@ -167,32 +165,12 @@ export interface MockHealingSession {
   startedAt: string;
 }
 
-export interface MockAuraScan {
-  id: string;
-  userId: string;
-  emotions: Record<EmotionKey, number>;
-  dominantEmotion: EmotionKey;
-  energyBand: EnergyBand;
-  archetype: string;
-  chakra: ChakraId;
-  frequencyHz: number;
-  createdAt: string;
-}
-
-export interface MockFaceDescriptor {
-  id: string;
-  userId: string;
-  embedding: number[];
-  createdAt: string;
-}
-
 export interface MockTwinSoulCard {
   unlocked: boolean;
   intuitiveAlignment: number | null;
   neuralFocus: number | null;
   lifeScore: number | null;
   topChakra: string | null;
-  archetype: string | null;
   tagline: string | null;
   asOf: string | null;
 }
@@ -222,8 +200,6 @@ class InMemoryStore {
   public sessionAnalyses: MockSessionAnalysis[] = [];
   public telemetrySnapshots: MockTelemetrySnapshot[] = [];
   public healingSessions: MockHealingSession[] = [];
-  public auraScans: MockAuraScan[] = [];
-  public faceDescriptors: MockFaceDescriptor[] = [];
   public twinProfiles = new Map<string, MockTwinProfile>();
   public deletedUsers = new Set<string>();
 
@@ -264,8 +240,6 @@ class InMemoryStore {
     this.sessionAnalyses = this.sessionAnalyses.filter((a) => a.userId !== userId);
     this.telemetrySnapshots = this.telemetrySnapshots.filter((s) => s.userId !== userId);
     this.healingSessions = this.healingSessions.filter((h) => h.userId !== userId);
-    this.auraScans = this.auraScans.filter((a) => a.userId !== userId);
-    this.faceDescriptors = this.faceDescriptors.filter((d) => d.userId !== userId);
     this.usageEvents = this.usageEvents.filter((u) => u.userId !== userId);
     this.jobs = this.jobs.filter((j) => j.userId !== userId);
     this.twinProfiles.delete(userId);
@@ -285,8 +259,6 @@ class InMemoryStore {
     this.sessionAnalyses = [];
     this.telemetrySnapshots = [];
     this.healingSessions = [];
-    this.auraScans = [];
-    this.faceDescriptors = [];
     this.twinProfiles.clear();
     this.deletedUsers.clear();
   }

@@ -7,7 +7,7 @@ export const RATE_LIMITS = {
   auth: { windowMs: 60_000, max: 10 },
   chat: { windowMs: 60_000, max: 8 },
   analysis: { windowMs: 3_600_000, max: 6 },
-  auraHealing: { windowMs: 60_000, max: 30 },
+  healing: { windowMs: 60_000, max: 30 },
   exportData: { windowMs: 86_400_000, max: 3 },
   default: { windowMs: 60_000, max: 60 },
 } as const;

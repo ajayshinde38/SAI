@@ -23,7 +23,6 @@ export interface SoulCardDto {
   neuralFocus: number | null;
   lifeScore: number | null;
   topChakra: string | null;
-  archetype: string | null;
   tagline: string | null;
   asOf: string | null;
 }
@@ -131,7 +130,6 @@ async function computeSoulCard(
 ): Promise<SoulCardDto> {
   let snapshot: TelemetryLatestResponse | null = null;
   let consciousnessRaw: TelemetryOutput['consciousness'] | null = null;
-  let archetype: string | null = null;
 
   if (env.USE_MOCK_DATA && !env.SUPABASE_URL) {
     snapshot =
@@ -143,12 +141,9 @@ async function computeSoulCard(
       [...mockStore.sessionAnalyses]
         .filter((a) => a.userId === userId)
         .sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0]?.result.consciousness ?? null;
-
-    archetype =
-      mockStore.auraScans.filter((a) => a.userId === userId)[0]?.archetype ?? null;
   } else {
     const supabase = createUserClient(env, accessToken);
-    const [snapRes, analysisRes, auraRes] = await Promise.all([
+    const [snapRes, analysisRes] = await Promise.all([
       supabase
         .from('telemetry_snapshots')
         .select('data')
@@ -163,19 +158,11 @@ async function computeSoulCard(
         .order('created_at', { ascending: false })
         .limit(1)
         .maybeSingle(),
-      supabase
-        .from('aura_scans')
-        .select('archetype')
-        .eq('user_id', userId)
-        .order('created_at', { ascending: false })
-        .limit(1)
-        .maybeSingle(),
     ]);
 
     snapshot = (snapRes.data as { data?: TelemetryLatestResponse } | null)?.data ?? null;
     consciousnessRaw =
       (analysisRes.data as { result?: TelemetryOutput } | null)?.result?.consciousness ?? null;
-    archetype = (auraRes.data as { archetype?: string } | null)?.archetype ?? null;
   }
 
   if (!snapshot) {
@@ -185,7 +172,6 @@ async function computeSoulCard(
       neuralFocus: null,
       lifeScore: null,
       topChakra: null,
-      archetype,
       tagline: null,
       asOf: null,
     };
@@ -223,7 +209,6 @@ async function computeSoulCard(
     neuralFocus,
     lifeScore: snapshot.lifeScore,
     topChakra,
-    archetype,
     tagline,
     asOf: snapshot.asOf,
   };

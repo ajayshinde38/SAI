@@ -1,6 +1,5 @@
 import { z } from 'zod';
 import { CHAKRA_IDS } from '../constants/chakras.js';
-import { EMOTION_KEYS } from '../constants/archetypes.js';
 
 export const LanguageSchema = z.enum(['en', 'hi', 'mr', 'hinglish']);
 export type Language = z.infer<typeof LanguageSchema>;
@@ -9,8 +8,6 @@ export const ConsentKindSchema = z.enum([
   'terms',
   'privacy',
   'chat_analysis',
-  'face_scan',
-  'face_descriptor',
   'twin',
 ]);
 export type ConsentKind = z.infer<typeof ConsentKindSchema>;
@@ -97,23 +94,6 @@ export const HealingSessionPatchSchema = z
   .object({
     durationSeconds: z.number().int().min(0).max(14400),
     completed: z.boolean(),
-  })
-  .strict();
-
-export const AuraScanCreateSchema = z
-  .object({
-    emotions: z.record(z.enum(EMOTION_KEYS), z.number().min(0).max(1)),
-    dominantEmotion: z.enum(EMOTION_KEYS),
-    energyBand: z.enum(['high', 'low']),
-    archetype: z.string().trim().min(1).max(80),
-    chakra: z.enum(CHAKRA_IDS),
-    frequencyHz: z.number().int().min(100).max(2000),
-  })
-  .strict();
-
-export const FaceDescriptorSchema = z
-  .object({
-    embedding: z.array(z.number().finite()).length(128),
   })
   .strict();
 

@@ -2,7 +2,6 @@ import crypto from 'node:crypto';
 import type { TelemetryLatestResponse } from '@sai/shared';
 import {
   analyzeSessionTranscript,
-  type AuraContextSummary,
   type TranscriptMessage,
 } from '../../ai/analysis/analyze.js';
 import { computeDerivedMetrics } from '../../ai/analysis/compute.js';
@@ -167,28 +166,10 @@ export async function handleSessionAnalysisJob(env: AppEnv, job: ClaimedJob): Pr
   const transcript = (msgs ?? []) as TranscriptMessage[];
   if (transcript.filter((m) => m.role === 'user').length < 3) return;
 
-  const { data: auraRow } = await service
-    .from('aura_scans')
-    .select('dominant_emotion, energy_band, archetype, created_at')
-    .eq('user_id', job.userId)
-    .order('created_at', { ascending: false })
-    .limit(1)
-    .maybeSingle();
-
-  const latestAura: AuraContextSummary | null = auraRow
-    ? {
-        dominantEmotion: (auraRow as { dominant_emotion: string }).dominant_emotion,
-        energyBand: (auraRow as { energy_band: string }).energy_band,
-        archetype: (auraRow as { archetype: string }).archetype,
-        createdAt: (auraRow as { created_at: string }).created_at,
-      }
-    : null;
-
   const analysisResult = await analyzeSessionTranscript(env, {
     sessionId: job.sessionId,
     summary: (sess as { summary: string | null }).summary,
     messages: transcript,
-    latestAura,
     asOfIso: nowIso,
   });
 

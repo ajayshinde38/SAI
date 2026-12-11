@@ -12,18 +12,6 @@ export async function getHealingDataSafe(
   return data ?? [];
 }
 
-export async function getAuraScansSafe(
-  client: SupabaseClient,
-  userId: string
-): Promise<unknown[]> {
-  const { data } = await client
-    .from('aura_scans')
-    .select('id, emotions, dominant_emotion, energy_band, archetype, chakra, frequency_hz, created_at')
-    .eq('user_id', userId)
-    .order('created_at', { ascending: true });
-  return data ?? [];
-}
-
 export async function getTwinExportMetadataSafe(
   client: SupabaseClient,
   userId: string
