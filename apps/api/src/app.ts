@@ -2,7 +2,6 @@ import cors from 'cors';
 import express, { type Express } from 'express';
 import helmet from 'helmet';
 import { pinoHttp } from 'pino-http';
-import { ProfilePatchSchema } from '@sai/shared';
 import type { AppEnv } from './config/env.js';
 import { BODY_LIMITS, RATE_LIMITS } from './config/limits.js';
 import { createLogger } from './config/logger.js';
@@ -10,8 +9,10 @@ import { createAuthMiddleware } from './middleware/auth.js';
 import { AppError, errorHandler, notFoundHandler } from './middleware/error.js';
 import { createRateLimiter } from './middleware/rateLimit.js';
 import { requestIdMiddleware } from './middleware/requestId.js';
-import { validate } from './middleware/validate.js';
+import { createConsentsRouter } from './routes/consents.js';
 import { createHealthRouter } from './routes/health.js';
+import { createMeRouter } from './routes/me.js';
+import { createMemoryRouter } from './routes/memory.js';
 
 export function createApp(env: AppEnv): Express {
   const app = express();
@@ -53,28 +54,9 @@ export function createApp(env: AppEnv): Express {
   });
 
   v1.use(createHealthRouter(env));
-
-  // Phase 1 authenticated probe & validation skeleton (expanded in Phase 2)
-  v1.get('/me', requireAuth, defaultRateLimit, (req, res) => {
-    res.json({
-      id: req.auth!.userId,
-      email: req.auth!.email ?? null,
-    });
-  });
-
-  v1.patch(
-    '/me',
-    requireAuth,
-    defaultRateLimit,
-    validate({ body: ProfilePatchSchema }),
-    (req, res) => {
-      res.json({
-        id: req.auth!.userId,
-        email: req.auth!.email ?? null,
-        updated: req.body,
-      });
-    }
-  );
+  v1.use('/me', requireAuth, defaultRateLimit, createMeRouter(env));
+  v1.use('/consents', requireAuth, defaultRateLimit, createConsentsRouter(env));
+  v1.use('/memory', requireAuth, defaultRateLimit, createMemoryRouter(env));
 
   app.use('/api/v1', v1);
   app.use(notFoundHandler);

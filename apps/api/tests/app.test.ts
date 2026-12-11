@@ -16,6 +16,7 @@ function makeTestEnv() {
     CORS_ORIGINS: 'http://localhost:5173',
     SUPABASE_JWT_SECRET: TEST_SECRET,
     USE_MOCK_LLM: 'true',
+    USE_MOCK_DATA: 'true',
   });
 }
 
@@ -95,7 +96,8 @@ describe('Phase 1 API foundations', () => {
       .get('/api/v1/me')
       .set('Authorization', `Bearer ${token}`);
     expect(meRes.status).toBe(200);
-    expect(meRes.body).toEqual({ id: userId, email: 'seeker@kaalquant.com' });
+    expect(meRes.body.profile.id).toBe(userId);
+    expect(meRes.body.profile.email).toBe('seeker@kaalquant.com');
 
     // Unknown field must be rejected by .strict()
     const badPatch = await request(app)
@@ -110,7 +112,7 @@ describe('Phase 1 API foundations', () => {
       .set('Authorization', `Bearer ${token}`)
       .send({ displayName: 'Kaal', language: 'en', ageConfirmed18: true });
     expect(okPatch.status).toBe(200);
-    expect(okPatch.body.updated.displayName).toBe('Kaal');
+    expect(okPatch.body.profile.displayName).toBe('Kaal');
   });
 
   it('returns standard error format for unknown routes and rejects disallowed CORS origins', async () => {
