@@ -12,7 +12,7 @@ function makeTestEnv() {
   return parseEnv({
     NODE_ENV: 'test',
     LOG_LEVEL: 'silent',
-    SUPABASE_JWT_SECRET: TEST_SECRET,
+    AUTH_TEST_JWT_SECRET: TEST_SECRET,
     USE_MOCK_LLM: 'true',
     USE_MOCK_DATA: 'true',
   });

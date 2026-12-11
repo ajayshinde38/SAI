@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useAppAuth } from '../context/AuthWrapper';
-import { getUserData } from '../services/storageService';
 import { getChatAppUrl } from '../utils/env';
 
 const NAV_ITEMS = [

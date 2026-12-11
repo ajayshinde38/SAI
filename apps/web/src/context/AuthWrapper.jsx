@@ -1,15 +1,31 @@
-import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { UserButton, useAuth, useClerk, useUser } from '@clerk/clerk-react';
 import { useQueryClient } from '@tanstack/react-query';
-import { LogIn, Mail, UserPlus, X } from 'lucide-react';
+import { LogIn, X } from 'lucide-react';
 import {
   apiClient,
+  registerAuthTokenGetter,
   registerMockTokenGetter,
   registerUnauthorizedHandler,
 } from '../lib/api';
-import { isSupabaseAuthConfigured, supabaseAuth } from '../lib/supabase';
+
+const CLERK_PUBLISHABLE_KEY = (import.meta.env.VITE_CLERK_PUBLISHABLE_KEY || '').trim();
+export const isClerkAuthConfigured = Boolean(CLERK_PUBLISHABLE_KEY);
 
 const IS_DEV_MOCK_ALLOWED =
   import.meta.env.VITE_USE_MOCK_DATA === 'true' && !import.meta.env.PROD;
+
+const CLERK_APPEARANCE = {
+  variables: {
+    colorPrimary: '#a855f7',
+    colorBackground: '#0b0a1a',
+    colorText: '#ffffff',
+    colorTextSecondary: '#9ca3af',
+    colorInputBackground: '#13112b',
+    colorInputText: '#ffffff',
+    borderRadius: '12px',
+  },
+};
 
 const AuthContext = createContext({
   isSignedIn: false,
@@ -17,20 +33,41 @@ const AuthContext = createContext({
   user: null,
   profile: null,
   consents: {},
-  isSupabaseAuthActive: false,
+  isClerkAuthActive: false,
   refreshProfile: async () => null,
   signOut: async () => {},
   openAuthModal: () => {},
 });
 
-function toAppUser(supabaseUser, profile) {
-  if (!supabaseUser) return null;
-  const email = supabaseUser.email || '';
-  const metaName = supabaseUser.user_metadata?.display_name || '';
+function toAppUserFromClerk(clerkUser, profile) {
+  if (!clerkUser) return null;
+  const email =
+    clerkUser.primaryEmailAddress?.emailAddress ||
+    clerkUser.emailAddresses?.[0]?.emailAddress ||
+    '';
+  const clerkName = [clerkUser.firstName, clerkUser.lastName].filter(Boolean).join(' ').trim();
+  const displayName =
+    profile?.displayName || clerkName || clerkUser.fullName || (email ? email.split('@')[0] : 'Seeker');
+  const parts = String(displayName).trim().split(/\s+/);
+  return {
+    id: clerkUser.id,
+    email,
+    primaryEmailAddress: { emailAddress: email },
+    firstName: parts[0] || clerkUser.firstName || 'Seeker',
+    lastName: parts.slice(1).join(' ') || clerkUser.lastName || '',
+    fullName: displayName,
+    imageUrl: clerkUser.imageUrl || null,
+  };
+}
+
+function toAppUserFromMock(mockUser, profile) {
+  if (!mockUser) return null;
+  const email = mockUser.email || '';
+  const metaName = mockUser.user_metadata?.display_name || '';
   const displayName = profile?.displayName || metaName || (email ? email.split('@')[0] : 'Seeker');
   const parts = String(displayName).trim().split(/\s+/);
   return {
-    id: supabaseUser.id,
+    id: mockUser.id,
     email,
     primaryEmailAddress: { emailAddress: email },
     firstName: parts[0] || 'Seeker',
@@ -39,24 +76,19 @@ function toAppUser(supabaseUser, profile) {
   };
 }
 
-export function AuthProvider({ children }) {
+function ClerkAuthProvider({ children }) {
   const queryClient = useQueryClient();
-  const [sessionUser, setSessionUser] = useState(null);
+  const { isLoaded, isSignedIn, userId, getToken, signOut: clerkSignOut } = useAuth();
+  const { user: clerkUser } = useUser();
+  const { openSignIn, openSignUp } = useClerk();
+
   const [profile, setProfile] = useState(null);
   const [consents, setConsents] = useState({});
-  const [isLoaded, setIsLoaded] = useState(false);
+  const getTokenRef = useRef(getToken);
+  getTokenRef.current = getToken;
 
-  // Modal state
-  const [modalMode, setModalMode] = useState(null); // 'signin' | 'signup' | null
-  const [authMethod, setAuthMethod] = useState('otp'); // 'otp' | 'password'
-  const [otpStep, setOtpStep] = useState('email'); // 'email' | 'code'
-  const [email, setEmail] = useState('');
-  const [otpCode, setOtpCode] = useState('');
-  const [password, setPassword] = useState('');
-  const [firstName, setFirstName] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [notice, setNotice] = useState('');
-  const [error, setError] = useState('');
+  // Register token getter synchronously so initial API calls have the Clerk session JWT
+  registerAuthTokenGetter(() => getTokenRef.current());
 
   const refreshProfile = useCallback(async () => {
     try {
@@ -69,220 +101,136 @@ export function AuthProvider({ children }) {
     }
   }, []);
 
-  const signOut = useCallback(
-    async (scope = 'local') => {
-      try {
-        if (isSupabaseAuthConfigured && supabaseAuth) {
-          await supabaseAuth.auth.signOut({ scope });
-        }
-      } catch {
-        // ignore signOut network errors
-      }
-      if (IS_DEV_MOCK_ALLOWED && typeof window !== 'undefined') {
-        window.sessionStorage.removeItem('@dev_mock_user');
-        registerMockTokenGetter(null);
-      }
-      setSessionUser(null);
-      setProfile(null);
-      setConsents({});
-      queryClient.clear();
-      if (typeof window !== 'undefined') {
-        window.dispatchEvent(new Event('local-auth-changed'));
-      }
-    },
-    [queryClient]
-  );
+  const signOut = useCallback(async () => {
+    try {
+      await clerkSignOut();
+    } catch {
+      // ignore Clerk signOut errors
+    }
+    setProfile(null);
+    setConsents({});
+    queryClient.clear();
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new Event('local-auth-changed'));
+    }
+  }, [clerkSignOut, queryClient]);
 
   useEffect(() => {
     registerUnauthorizedHandler(() => {
-      void signOut('local');
+      void signOut();
+    });
+    return () => {
+      registerAuthTokenGetter(null);
+    };
+  }, [signOut]);
+
+  useEffect(() => {
+    if (!isLoaded) return;
+    if (isSignedIn && userId) {
+      void refreshProfile();
+    } else {
+      setProfile(null);
+      setConsents({});
+      queryClient.clear();
+    }
+  }, [isLoaded, isSignedIn, userId, refreshProfile, queryClient]);
+
+  const openAuthModal = useCallback(
+    (mode = 'signin') => {
+      if (mode === 'signup') {
+        openSignUp({ appearance: CLERK_APPEARANCE });
+      } else {
+        openSignIn({ appearance: CLERK_APPEARANCE });
+      }
+    },
+    [openSignIn, openSignUp]
+  );
+
+  const appUser = isSignedIn ? toAppUserFromClerk(clerkUser, profile) : null;
+
+  return (
+    <AuthContext.Provider
+      value={{
+        isSignedIn: Boolean(isSignedIn && userId),
+        isLoaded,
+        user: appUser,
+        profile,
+        consents,
+        isClerkAuthActive: true,
+        refreshProfile,
+        signOut,
+        openAuthModal,
+      }}
+    >
+      {children}
+    </AuthContext.Provider>
+  );
+}
+
+function LocalFallbackAuthProvider({ children }) {
+  const queryClient = useQueryClient();
+  const [sessionUser, setSessionUser] = useState(null);
+  const [profile, setProfile] = useState(null);
+  const [consents, setConsents] = useState({});
+  const [isLoaded, setIsLoaded] = useState(false);
+  const [modalMode, setModalMode] = useState(null);
+
+  const refreshProfile = useCallback(async () => {
+    try {
+      const me = await apiClient.getMe();
+      setProfile(me.profile);
+      setConsents(me.consents || {});
+      return me;
+    } catch {
+      return null;
+    }
+  }, []);
+
+  const signOut = useCallback(async () => {
+    if (IS_DEV_MOCK_ALLOWED && typeof window !== 'undefined') {
+      window.sessionStorage.removeItem('@dev_mock_user');
+      registerMockTokenGetter(null);
+    }
+    setSessionUser(null);
+    setProfile(null);
+    setConsents({});
+    queryClient.clear();
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new Event('local-auth-changed'));
+    }
+  }, [queryClient]);
+
+  useEffect(() => {
+    registerUnauthorizedHandler(() => {
+      void signOut();
     });
   }, [signOut]);
 
   useEffect(() => {
     let active = true;
-
-    if (!isSupabaseAuthConfigured || !supabaseAuth) {
-      if (IS_DEV_MOCK_ALLOWED && typeof window !== 'undefined') {
-        try {
-          const raw = window.sessionStorage.getItem('@dev_mock_user');
-          if (raw) {
-            const parsed = JSON.parse(raw);
-            setSessionUser(parsed);
-            registerMockTokenGetter(() => parsed.mockToken || null);
-            void refreshProfile().finally(() => {
-              if (active) setIsLoaded(true);
-            });
-            return () => {
-              active = false;
-            };
-          }
-        } catch {
-          // ignore
+    if (IS_DEV_MOCK_ALLOWED && typeof window !== 'undefined') {
+      try {
+        const raw = window.sessionStorage.getItem('@dev_mock_user');
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          setSessionUser(parsed);
+          registerMockTokenGetter(() => parsed.mockToken || null);
+          void refreshProfile().finally(() => {
+            if (active) setIsLoaded(true);
+          });
+          return () => {
+            active = false;
+          };
         }
+      } catch {
+        // ignore
       }
-      setIsLoaded(true);
-      return () => {
-        active = false;
-      };
     }
-
-    supabaseAuth.auth.getSession().then(async ({ data }) => {
-      if (!active) return;
-      const u = data.session?.user ?? null;
-      setSessionUser(u);
-      if (u) {
-        await refreshProfile();
-      }
-      if (active) setIsLoaded(true);
-    });
-
-    const {
-      data: { subscription },
-    } = supabaseAuth.auth.onAuthStateChange(async (_event, session) => {
-      if (!active) return;
-      const u = session?.user ?? null;
-      setSessionUser(u);
-      if (u) {
-        await refreshProfile();
-      } else {
-        setProfile(null);
-        setConsents({});
-        queryClient.clear();
-      }
-      setIsLoaded(true);
-    });
-
+    setIsLoaded(true);
     return () => {
       active = false;
-      subscription.unsubscribe();
     };
-  }, [queryClient, refreshProfile]);
-
-  const resetModalState = (mode) => {
-    setError('');
-    setNotice('');
-    setOtpStep('email');
-    setOtpCode('');
-    setPassword('');
-    setModalMode(mode);
-  };
-
-  const handleSendOtp = async (e) => {
-    e.preventDefault();
-    const cleanEmail = email.trim();
-    if (!cleanEmail || !cleanEmail.includes('@')) {
-      setError('Please enter a valid email address.');
-      return;
-    }
-    if (!isSupabaseAuthConfigured || !supabaseAuth) {
-      setError('Authentication is not configured (missing VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY).');
-      return;
-    }
-    setBusy(true);
-    setError('');
-    setNotice('');
-    try {
-      const { error: otpErr } = await supabaseAuth.auth.signInWithOtp({
-        email: cleanEmail,
-        options: {
-          shouldCreateUser: true,
-          data: firstName.trim() ? { display_name: firstName.trim() } : undefined,
-        },
-      });
-      if (otpErr) throw otpErr;
-      setOtpStep('code');
-      setNotice(`Check ${cleanEmail} for your 6-digit verification code or magic link.`);
-    } catch (err) {
-      setError(err?.message || 'Could not send verification email.');
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const handleVerifyOtp = async (e) => {
-    e.preventDefault();
-    const cleanEmail = email.trim();
-    const token = otpCode.trim();
-    if (token.length < 6) {
-      setError('Enter the 6-digit code sent to your email.');
-      return;
-    }
-    if (!supabaseAuth) return;
-    setBusy(true);
-    setError('');
-    try {
-      const { data, error: verifyErr } = await supabaseAuth.auth.verifyOtp({
-        email: cleanEmail,
-        token,
-        type: 'email',
-      });
-      if (verifyErr) throw verifyErr;
-      if (data.session?.user) {
-        setSessionUser(data.session.user);
-        await refreshProfile();
-        setModalMode(null);
-      }
-    } catch (err) {
-      setError(err?.message || 'Invalid or expired code.');
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const handlePasswordSubmit = async (e) => {
-    e.preventDefault();
-    const cleanEmail = email.trim();
-    if (!cleanEmail || !cleanEmail.includes('@')) {
-      setError('Please enter a valid email address.');
-      return;
-    }
-    if (password.length < 6) {
-      setError('Password must be at least 6 characters.');
-      return;
-    }
-    if (!isSupabaseAuthConfigured || !supabaseAuth) {
-      setError('Authentication is not configured (missing VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY).');
-      return;
-    }
-    setBusy(true);
-    setError('');
-    setNotice('');
-    try {
-      if (modalMode === 'signup') {
-        const { data, error: signUpErr } = await supabaseAuth.auth.signUp({
-          email: cleanEmail,
-          password,
-          options: {
-            data: firstName.trim() ? { display_name: firstName.trim() } : undefined,
-          },
-        });
-        if (signUpErr) throw signUpErr;
-        if (data.session?.user) {
-          setSessionUser(data.session.user);
-          await refreshProfile();
-          setModalMode(null);
-        } else {
-          setNotice(`Verification link sent to ${cleanEmail}. Confirm your email to continue.`);
-        }
-      } else {
-        const { data, error: signInErr } = await supabaseAuth.auth.signInWithPassword({
-          email: cleanEmail,
-          password,
-        });
-        if (signInErr) throw signInErr;
-        if (data.session?.user) {
-          setSessionUser(data.session.user);
-          await refreshProfile();
-          setModalMode(null);
-        }
-      }
-    } catch (err) {
-      setError(err?.message || 'Authentication failed.');
-    } finally {
-      setBusy(false);
-    }
-  };
+  }, [refreshProfile]);
 
   const handleDevMockLogin = async () => {
     if (!IS_DEV_MOCK_ALLOWED) return;
@@ -326,7 +274,7 @@ export function AuthProvider({ children }) {
     setModalMode(null);
   };
 
-  const appUser = toAppUser(sessionUser, profile);
+  const appUser = toAppUserFromMock(sessionUser, profile);
 
   return (
     <AuthContext.Provider
@@ -336,10 +284,10 @@ export function AuthProvider({ children }) {
         user: appUser,
         profile,
         consents,
-        isSupabaseAuthActive: isSupabaseAuthConfigured,
+        isClerkAuthActive: false,
         refreshProfile,
         signOut,
-        openAuthModal: (mode = 'signin') => resetModalState(mode),
+        openAuthModal: (mode = 'signin') => setModalMode(mode),
       }}
     >
       {children}
@@ -370,7 +318,7 @@ export function AuthProvider({ children }) {
                     {modalMode === 'signup' ? 'Create Kaal Quant Account' : 'Sign In to Kaal Quant'}
                   </h3>
                   <p style={{ fontSize: 11, color: '#9ca3af', margin: 0 }}>
-                    Secure Supabase Auth for SAI &amp; Digital Twin
+                    Clerk Authentication for SAI &amp; Digital Twin
                   </p>
                 </div>
               </div>
@@ -395,229 +343,34 @@ export function AuthProvider({ children }) {
               </button>
             </div>
 
-            <div style={{ display: 'flex', gap: 8, marginBottom: 14 }}>
-              <button
-                type="button"
-                onClick={() => {
-                  setAuthMethod('otp');
-                  setError('');
-                  setNotice('');
-                }}
-                className="register-secondary-btn"
-                style={{
-                  flex: 1,
-                  marginTop: 0,
-                  padding: '8px 10px',
-                  fontSize: 12,
-                  borderColor: authMethod === 'otp' ? '#00e5ff' : undefined,
-                }}
-              >
-                Email OTP / Magic Link
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setAuthMethod('password');
-                  setError('');
-                  setNotice('');
-                }}
-                className="register-secondary-btn"
-                style={{
-                  flex: 1,
-                  marginTop: 0,
-                  padding: '8px 10px',
-                  fontSize: 12,
-                  borderColor: authMethod === 'password' ? '#00e5ff' : undefined,
-                }}
-              >
-                Email &amp; Password
-              </button>
-            </div>
-
-            {authMethod === 'otp' ? (
-              otpStep === 'email' ? (
-                <form onSubmit={handleSendOtp}>
-                  {modalMode === 'signup' && (
-                    <div className="input-field-group">
-                      <label className="input-field-label">Display Name</label>
-                      <input
-                        type="text"
-                        className="input-field-control"
-                        placeholder="Your name"
-                        value={firstName}
-                        onChange={(e) => setFirstName(e.target.value)}
-                      />
-                    </div>
-                  )}
-                  <div className="input-field-group">
-                    <label className="input-field-label">Email Address</label>
-                    <input
-                      type="email"
-                      className="input-field-control"
-                      placeholder="you@example.com"
-                      value={email}
-                      onChange={(e) => setEmail(e.target.value)}
-                      required
-                    />
-                  </div>
-                  {notice && (
-                    <p style={{ color: '#00e5ff', fontSize: 12, margin: '4px 0 10px' }}>{notice}</p>
-                  )}
-                  {error && (
-                    <p style={{ color: '#ff4d4d', fontSize: 12, margin: '4px 0 10px' }}>⚠ {error}</p>
-                  )}
-                  <button type="submit" className="register-primary-btn" disabled={busy}>
-                    <Mail size={16} />
-                    <span>{busy ? 'Sending Code...' : 'Send Verification Code'}</span>
-                  </button>
-                </form>
-              ) : (
-                <form onSubmit={handleVerifyOtp}>
-                  <div className="input-field-group">
-                    <label className="input-field-label">6-Digit Email Code</label>
-                    <input
-                      type="text"
-                      className="input-field-control"
-                      placeholder="123456"
-                      value={otpCode}
-                      onChange={(e) => setOtpCode(e.target.value)}
-                      maxLength={6}
-                      required
-                    />
-                  </div>
-                  {notice && (
-                    <p style={{ color: '#00e5ff', fontSize: 12, margin: '4px 0 10px' }}>{notice}</p>
-                  )}
-                  {error && (
-                    <p style={{ color: '#ff4d4d', fontSize: 12, margin: '4px 0 10px' }}>⚠ {error}</p>
-                  )}
-                  <button type="submit" className="register-primary-btn" disabled={busy}>
-                    <LogIn size={16} />
-                    <span>{busy ? 'Verifying...' : 'Verify & Continue'}</span>
-                  </button>
-                  <button
-                    type="button"
-                    className="register-secondary-btn"
-                    onClick={() => setOtpStep('email')}
-                  >
-                    Use a different email
-                  </button>
-                </form>
-              )
-            ) : (
-              <form onSubmit={handlePasswordSubmit}>
-                {modalMode === 'signup' && (
-                  <div className="input-field-group">
-                    <label className="input-field-label">Display Name</label>
-                    <input
-                      type="text"
-                      className="input-field-control"
-                      placeholder="Your name"
-                      value={firstName}
-                      onChange={(e) => setFirstName(e.target.value)}
-                    />
-                  </div>
-                )}
-                <div className="input-field-group">
-                  <label className="input-field-label">Email Address</label>
-                  <input
-                    type="email"
-                    className="input-field-control"
-                    placeholder="you@example.com"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    required
-                  />
-                </div>
-                <div className="input-field-group">
-                  <label className="input-field-label">Password</label>
-                  <input
-                    type="password"
-                    className="input-field-control"
-                    placeholder="••••••••"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    required
-                  />
-                </div>
-                {notice && (
-                  <p style={{ color: '#00e5ff', fontSize: 12, margin: '4px 0 10px' }}>{notice}</p>
-                )}
-                {error && (
-                  <p style={{ color: '#ff4d4d', fontSize: 12, margin: '4px 0 10px' }}>⚠ {error}</p>
-                )}
-                <button type="submit" className="register-primary-btn" disabled={busy}>
-                  {modalMode === 'signup' ? <UserPlus size={16} /> : <LogIn size={16} />}
-                  <span>
-                    {busy
-                      ? 'Please wait...'
-                      : modalMode === 'signup'
-                        ? 'Create Account'
-                        : 'Sign In'}
-                  </span>
-                </button>
-              </form>
-            )}
+            <p style={{ fontSize: 13, color: '#d1d5db', lineHeight: 1.5, marginBottom: 16 }}>
+              Clerk is not configured yet. Add{' '}
+              <code style={{ color: '#00e5ff' }}>VITE_CLERK_PUBLISHABLE_KEY</code> to your{' '}
+              <code style={{ color: '#00e5ff' }}>.env</code> file and restart the dev server.
+            </p>
 
             {IS_DEV_MOCK_ALLOWED && (
               <button
                 type="button"
-                className="register-secondary-btn"
+                className="register-primary-btn"
                 onClick={handleDevMockLogin}
               >
-                Dev Mode: Continue with Mock Session
+                <LogIn size={16} />
+                <span>Dev Mode: Continue with Mock Session</span>
               </button>
             )}
-
-            <div
-              style={{
-                marginTop: 14,
-                textAlign: 'center',
-                fontSize: 12,
-                color: '#9ca3af',
-              }}
-            >
-              {modalMode === 'signup' ? (
-                <span>
-                  Already have an account?{' '}
-                  <button
-                    type="button"
-                    onClick={() => resetModalState('signin')}
-                    style={{
-                      color: '#00e5ff',
-                      fontWeight: 600,
-                      cursor: 'pointer',
-                      background: 'none',
-                      border: 'none',
-                    }}
-                  >
-                    Sign In
-                  </button>
-                </span>
-              ) : (
-                <span>
-                  New to Kaal Quant?{' '}
-                  <button
-                    type="button"
-                    onClick={() => resetModalState('signup')}
-                    style={{
-                      color: '#00e5ff',
-                      fontWeight: 600,
-                      cursor: 'pointer',
-                      background: 'none',
-                      border: 'none',
-                    }}
-                  >
-                    Sign Up
-                  </button>
-                </span>
-              )}
-            </div>
           </div>
         </div>
       )}
     </AuthContext.Provider>
   );
+}
+
+export function AuthProvider({ children }) {
+  if (isClerkAuthConfigured) {
+    return <ClerkAuthProvider>{children}</ClerkAuthProvider>;
+  }
+  return <LocalFallbackAuthProvider>{children}</LocalFallbackAuthProvider>;
 }
 
 export function useAppAuth() {
@@ -645,7 +398,10 @@ export function AppSignUpButton({ children }) {
 }
 
 export function AppUserButton() {
-  const { user } = useAppAuth();
+  const { user, isClerkAuthActive } = useAppAuth();
+  if (isClerkAuthActive) {
+    return <UserButton afterSignOutUrl="/register" />;
+  }
   const initial = user?.firstName ? user.firstName[0].toUpperCase() : 'K';
   return (
     <div

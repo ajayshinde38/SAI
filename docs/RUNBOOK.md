@@ -1,7 +1,7 @@
 # Kaal Quant · SAI Operations Runbook
 
 ## 1. Service Topology & Health Checks
-- **Frontend (`@sai/web`)**: Static SPA on Vercel (`dist/`), talking only to `VITE_API_URL` and public `VITE_SUPABASE_URL` + `VITE_SUPABASE_ANON_KEY`. Zero backend secrets in frontend env.
+- **Frontend (`@sai/web`)**: Static SPA on Vercel (`dist/`), talking only to `VITE_API_URL` and public `VITE_CLERK_PUBLISHABLE_KEY`. Zero backend secrets in frontend env.
 - **API (`@sai/api`)**: Run `npm run start:api` (run >= 2 instances behind load balancer). Health probe: `GET /api/v1/health` (`200 ok`).
 - **Worker (`@sai/api`)**: Run `npm run start:worker`. Processes queued `jobs` rows (`claim_job()`), runs idle-session telemetry sweeps every 5 minutes, and evaluates daily monthly spend alerts.
 - **Proxies / SSE Buffering**: Confirm Cloudflare / Nginx / hosting proxy has response buffering disabled and idle request timeouts > 60s so 15s SSE `: ping` heartbeats stream uninterrupted.
@@ -21,8 +21,8 @@
 
 ## 3. Secret Rotation
 - **`DEEPSEEK_API_KEY`**: Update secret in API and Worker environments (`Railway`/`Render`), trigger rolling restart. No downtime for client sessions.
-- **`SUPABASE_SERVICE_ROLE_KEY` / `SUPABASE_JWT_SECRET`**: Update API + Worker envs simultaneously during maintenance window; verify `/api/v1/health` and authenticated `/api/v1/me`.
-- Never put `DEEPSEEK_API_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, or `SUPABASE_JWT_SECRET` in `VITE_*` variables.
+- **`SUPABASE_SERVICE_ROLE_KEY` / `CLERK_SECRET_KEY`**: Update API + Worker envs simultaneously during maintenance window; verify `/api/v1/health` and authenticated `/api/v1/me`.
+- Never put `DEEPSEEK_API_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, or `CLERK_SECRET_KEY` in `VITE_*` variables.
 
 ---
 
@@ -60,8 +60,8 @@ Set in API environment and restart API + Worker:
 - **Self-service Export**: Users click Settings → *Export My Data (JSON)* (`POST /api/v1/me/export`), or support can enqueue `build_export`.
 - **Self-service Deletion**: Users enter `DELETE` in Settings (`DELETE /api/v1/me`), which queues `delete_account`:
   1. Removes user avatar objects from private bucket `twin-avatars`.
-  2. Calls `supabase.auth.admin.deleteUser(userId)` which cascades across `profiles` and all user tables.
-- **Verify zero leftovers**: Confirm `auth.users`, `profiles`, `chat_sessions`, `telemetry_snapshots`, and `storage.objects` (`twin-avatars/<userId>/`) contain zero rows for `<userId>`.
+  2. Deletes the `public.profiles` row (cascading across user tables) and deletes the Clerk user via `DELETE https://api.clerk.com/v1/users/<userId>` when `CLERK_SECRET_KEY` is configured.
+- **Verify zero leftovers**: Confirm Clerk dashboard, `profiles`, `chat_sessions`, `telemetry_snapshots`, and `storage.objects` (`twin-avatars/<userId>/`) contain zero records for `<userId>`.
 
 ---
 

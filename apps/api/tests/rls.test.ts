@@ -1,11 +1,21 @@
-import crypto from 'node:crypto';
+import { SignJWT } from 'jose';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 const supabaseUrl = process.env.SUPABASE_URL || '';
 const supabaseAnonKey = process.env.SUPABASE_ANON_KEY || '';
 const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
-const hasSupabaseCreds = Boolean(supabaseUrl && supabaseAnonKey && serviceRoleKey);
+const supabaseJwtSecret = process.env.SUPABASE_JWT_SECRET || '';
+const hasSupabaseCreds = Boolean(supabaseUrl && supabaseAnonKey && serviceRoleKey && supabaseJwtSecret);
+
+async function signSupabaseRlsJwt(sub: string) {
+  return new SignJWT({ role: 'authenticated' })
+    .setProtectedHeader({ alg: 'HS256' })
+    .setSubject(sub)
+    .setIssuedAt()
+    .setExpirationTime('15m')
+    .sign(new TextEncoder().encode(supabaseJwtSecret));
+}
 
 describe.skipIf(!hasSupabaseCreds)('Supabase RLS isolation (User A vs User B)', () => {
   let service: SupabaseClient;
@@ -20,39 +30,24 @@ describe.skipIf(!hasSupabaseCreds)('Supabase RLS isolation (User A vs User B)', 
       auth: { persistSession: false, autoRefreshToken: false },
     });
 
-    const emailA = `rls-a-${Date.now()}@test.kaalquant.local`;
-    const emailB = `rls-b-${Date.now()}@test.kaalquant.local`;
-    const password = `RlsTest!${crypto.randomUUID()}`;
+    userAId = `user_rls_a_${Date.now()}`;
+    userBId = `user_rls_b_${Date.now()}`;
 
-    const createdA = await service.auth.admin.createUser({
-      email: emailA,
-      password,
-      email_confirm: true,
-    });
-    const createdB = await service.auth.admin.createUser({
-      email: emailB,
-      password,
-      email_confirm: true,
-    });
-    userAId = createdA.data.user!.id;
-    userBId = createdB.data.user!.id;
+    await service.from('profiles').insert([
+      { id: userAId, display_name: 'RLS User A', email: `rls-a-${Date.now()}@test.kaalquant.local` },
+      { id: userBId, display_name: 'RLS User B', email: `rls-b-${Date.now()}@test.kaalquant.local` },
+    ]);
 
-    const authA = createClient(supabaseUrl, supabaseAnonKey, {
-      auth: { persistSession: false, autoRefreshToken: false },
-    });
-    const authB = createClient(supabaseUrl, supabaseAnonKey, {
-      auth: { persistSession: false, autoRefreshToken: false },
-    });
-    const signA = await authA.auth.signInWithPassword({ email: emailA, password });
-    const signB = await authB.auth.signInWithPassword({ email: emailB, password });
+    const tokenA = await signSupabaseRlsJwt(userAId);
+    const tokenB = await signSupabaseRlsJwt(userBId);
 
     clientA = createClient(supabaseUrl, supabaseAnonKey, {
       auth: { persistSession: false, autoRefreshToken: false },
-      global: { headers: { Authorization: `Bearer ${signA.data.session!.access_token}` } },
+      global: { headers: { Authorization: `Bearer ${tokenA}` } },
     });
     clientB = createClient(supabaseUrl, supabaseAnonKey, {
       auth: { persistSession: false, autoRefreshToken: false },
-      global: { headers: { Authorization: `Bearer ${signB.data.session!.access_token}` } },
+      global: { headers: { Authorization: `Bearer ${tokenB}` } },
     });
 
     // Seed User A records across user-writable and service-written tables
@@ -127,8 +122,8 @@ describe.skipIf(!hasSupabaseCreds)('Supabase RLS isolation (User A vs User B)', 
 
   afterAll(async () => {
     if (service) {
-      if (userAId) await service.auth.admin.deleteUser(userAId);
-      if (userBId) await service.auth.admin.deleteUser(userBId);
+      if (userAId) await service.from('profiles').delete().eq('id', userAId);
+      if (userBId) await service.from('profiles').delete().eq('id', userBId);
     }
   });
 

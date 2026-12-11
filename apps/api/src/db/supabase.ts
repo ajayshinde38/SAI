@@ -1,23 +1,6 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import type { AppEnv } from '../config/env.js';
 
-export function createUserClient(env: AppEnv, accessToken: string): SupabaseClient {
-  if (!env.SUPABASE_URL || !env.SUPABASE_ANON_KEY) {
-    throw new Error('Supabase URL and anon key must be configured');
-  }
-  return createClient(env.SUPABASE_URL, env.SUPABASE_ANON_KEY, {
-    auth: {
-      persistSession: false,
-      autoRefreshToken: false,
-    },
-    global: {
-      headers: {
-        Authorization: `Bearer ${accessToken}`,
-      },
-    },
-  });
-}
-
 let cachedServiceClient: SupabaseClient | null = null;
 
 export function getServiceClient(env: AppEnv): SupabaseClient | null {
@@ -33,4 +16,30 @@ export function getServiceClient(env: AppEnv): SupabaseClient | null {
     });
   }
   return cachedServiceClient;
+}
+
+/**
+ * Returns the server-side Supabase Postgres client for user-scoped queries.
+ * Authentication is enforced by Express `requireAuth` (Clerk JWT verification),
+ * and every service query explicitly filters by the verified `userId`.
+ */
+export function createUserClient(env: AppEnv, accessToken: string): SupabaseClient {
+  const service = getServiceClient(env);
+  if (service) {
+    return service;
+  }
+  if (!env.SUPABASE_URL || !env.SUPABASE_ANON_KEY) {
+    throw new Error('Supabase URL and service role key (or anon key) must be configured');
+  }
+  return createClient(env.SUPABASE_URL, env.SUPABASE_ANON_KEY, {
+    auth: {
+      persistSession: false,
+      autoRefreshToken: false,
+    },
+    global: {
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+      },
+    },
+  });
 }

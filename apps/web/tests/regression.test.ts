@@ -130,4 +130,13 @@ describe('Face-scan removal regressions', () => {
     expect(registerSrc).toContain('Already have an account? Sign In');
     expect(registerSrc).toContain('onboardingCompletedAt');
   });
+
+  it('uses Clerk authentication on the frontend instead of Supabase Auth', () => {
+    const mainSrc = fs.readFileSync(path.join(webRoot, 'src/main.jsx'), 'utf8');
+    const authWrapperSrc = fs.readFileSync(path.join(webRoot, 'src/context/AuthWrapper.jsx'), 'utf8');
+    expect(mainSrc).toContain('ClerkProvider');
+    expect(authWrapperSrc).toContain('@clerk/clerk-react');
+    expect(authWrapperSrc).not.toContain('supabaseAuth');
+    expect(fs.existsSync(path.join(webRoot, 'src/lib/supabase.ts'))).toBe(false);
+  });
 });

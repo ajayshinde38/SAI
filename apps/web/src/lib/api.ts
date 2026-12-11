@@ -7,7 +7,6 @@ import type {
   SessionKind,
   TelemetryLatestResponse,
 } from '@sai/shared';
-import { isSupabaseAuthConfigured, supabaseAuth } from './supabase.js';
 
 export interface ApiErrorPayload {
   code: string;
@@ -42,10 +41,17 @@ export const API_BASE_URL = (
 ).replace(/\/+$/, '');
 
 let unauthorizedHandler: (() => void) | null = null;
+let authTokenGetter: (() => Promise<string | null> | string | null) | null = null;
 let mockTokenGetter: (() => string | null) | null = null;
 
 export function registerUnauthorizedHandler(handler: () => void): void {
   unauthorizedHandler = handler;
+}
+
+export function registerAuthTokenGetter(
+  getter: (() => Promise<string | null> | string | null) | null
+): void {
+  authTokenGetter = getter;
 }
 
 export function registerMockTokenGetter(getter: (() => string | null) | null): void {
@@ -53,10 +59,10 @@ export function registerMockTokenGetter(getter: (() => string | null) | null): v
 }
 
 export async function getAccessToken(): Promise<string | null> {
-  if (isSupabaseAuthConfigured && supabaseAuth) {
-    const { data } = await supabaseAuth.auth.getSession();
-    if (data.session?.access_token) {
-      return data.session.access_token;
+  if (authTokenGetter) {
+    const token = await authTokenGetter();
+    if (token) {
+      return token;
     }
   }
   if (import.meta.env.VITE_USE_MOCK_DATA === 'true' && !import.meta.env.PROD && mockTokenGetter) {

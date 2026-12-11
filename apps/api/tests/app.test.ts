@@ -14,7 +14,7 @@ function makeTestEnv() {
     LOG_LEVEL: 'silent',
     APP_ORIGIN: 'http://localhost:5173',
     CORS_ORIGINS: 'http://localhost:5173',
-    SUPABASE_JWT_SECRET: TEST_SECRET,
+    AUTH_TEST_JWT_SECRET: TEST_SECRET,
     USE_MOCK_LLM: 'true',
     USE_MOCK_DATA: 'true',
   });
@@ -80,11 +80,19 @@ describe('Phase 1 API foundations', () => {
       .set('Authorization', `Bearer ${expiredJwt}`);
     expect(expiredRes.status).toBe(401);
 
-    const nonUuidJwt = await signTestJwt('not-a-uuid');
-    const nonUuidRes = await request(app)
+    const invalidSubJwt = await signTestJwt('invalid sub with spaces');
+    const invalidSubRes = await request(app)
       .get('/api/v1/me')
-      .set('Authorization', `Bearer ${nonUuidJwt}`);
-    expect(nonUuidRes.status).toBe(401);
+      .set('Authorization', `Bearer ${invalidSubJwt}`);
+    expect(invalidSubRes.status).toBe(401);
+
+    const clerkSub = 'user_2abc123XYZ';
+    const clerkJwt = await signTestJwt(clerkSub);
+    const clerkRes = await request(app)
+      .get('/api/v1/me')
+      .set('Authorization', `Bearer ${clerkJwt}`);
+    expect(clerkRes.status).toBe(200);
+    expect(clerkRes.body.profile.id).toBe(clerkSub);
   });
 
   it('authenticates valid JWT and validates strict Zod payloads', async () => {

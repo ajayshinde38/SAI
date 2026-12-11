@@ -35,7 +35,13 @@ export const EnvSchema = z
     SUPABASE_URL: z.string().url().optional().or(z.literal('')),
     SUPABASE_ANON_KEY: z.string().optional().default(''),
     SUPABASE_SERVICE_ROLE_KEY: z.string().optional().default(''),
-    SUPABASE_JWT_SECRET: z.string().optional().default(''),
+
+    CLERK_SECRET_KEY: z.string().optional().default(''),
+    CLERK_PUBLISHABLE_KEY: z.string().optional().default(''),
+    VITE_CLERK_PUBLISHABLE_KEY: z.string().optional().default(''),
+    CLERK_JWKS_URL: z.string().url().optional().or(z.literal('')),
+    CLERK_JWT_KEY: z.string().optional().default(''),
+    AUTH_TEST_JWT_SECRET: z.string().optional().default(''),
 
     DEEPSEEK_API_KEY: z.string().optional().default(''),
     DEEPSEEK_BASE_URL: z.string().url().default('https://api.deepseek.com'),
@@ -69,11 +75,24 @@ export const EnvSchema = z
           message: 'Mocks must never be enabled in production',
         });
       }
-      if (!env.SUPABASE_URL || !env.SUPABASE_ANON_KEY || !env.SUPABASE_SERVICE_ROLE_KEY) {
+      if (!env.SUPABASE_URL || !env.SUPABASE_SERVICE_ROLE_KEY) {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
           path: ['SUPABASE_URL'],
-          message: 'Supabase URL, anon key, and service role key are required in production',
+          message: 'Supabase URL and service role key are required in production',
+        });
+      }
+      if (
+        !env.CLERK_JWKS_URL &&
+        !env.CLERK_JWT_KEY &&
+        !env.CLERK_PUBLISHABLE_KEY &&
+        !env.VITE_CLERK_PUBLISHABLE_KEY
+      ) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['CLERK_PUBLISHABLE_KEY'],
+          message:
+            'Clerk verification requires CLERK_JWKS_URL, CLERK_JWT_KEY, or CLERK_PUBLISHABLE_KEY in production',
         });
       }
       if (!env.DEEPSEEK_API_KEY) {

@@ -1,11 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import AuroraBackground from '../components/AuroraBackground';
-import { InputField, OtpInput, StepIndicator } from '../components/FormControls';
+import { InputField, StepIndicator } from '../components/FormControls';
 import ToastBanner from '../components/ToastBanner';
 import { useAppAuth } from '../context/AuthWrapper';
 import { apiClient } from '../lib/api';
-import { isSupabaseAuthConfigured, supabaseAuth } from '../lib/supabase';
 
 const DRAFT_KEY = '@sai_onboarding_draft';
 const CONSENT_VERSION = '2026-12';
@@ -38,7 +37,8 @@ function loadDraft() {
 export default function RegisterPage() {
   const navigate = useNavigate();
   const location = useLocation();
-  const { isSignedIn, user, profile, refreshProfile, openAuthModal } = useAppAuth();
+  const { isSignedIn, user, profile, isClerkAuthActive, refreshProfile, openAuthModal } =
+    useAppAuth();
   const draft = loadDraft();
   const rawFrom = location.state?.from?.pathname;
   const redirectTo = rawFrom && rawFrom !== '/register' ? rawFrom : '/soul-matrix';
@@ -52,18 +52,12 @@ export default function RegisterPage() {
     ageConfirmed18: Boolean(draft?.ageConfirmed18 || profile?.ageConfirmed18),
     timezone: draft?.timezone || profile?.timezone || getDefaultTimezone(),
     language: draft?.language || profile?.language || 'en',
-    email: draft?.email || user?.email || '',
-    password: '',
   }));
   const [consents, setConsents] = useState(() => ({
     terms: Boolean(draft?.consents?.terms),
     privacy: Boolean(draft?.consents?.privacy),
     chatAnalysis: draft?.consents?.chatAnalysis ?? true,
   }));
-  const [authMode, setAuthMode] = useState('otp'); // 'otp' | 'password'
-  const [otpValue, setOtpValue] = useState('');
-  const [otpSent, setOtpSent] = useState(false);
-  const [countdown, setCountdown] = useState(0);
   const [errors, setErrors] = useState({});
 
   const showToast = (msg) => {
@@ -71,7 +65,7 @@ export default function RegisterPage() {
     setTimeout(() => setToastMsg(null), 3200);
   };
 
-  // Persist wizard progress if user leaves mid-onboarding (never stores password)
+  // Persist wizard progress if user leaves mid-onboarding
   useEffect(() => {
     try {
       if (typeof window !== 'undefined' && window.localStorage && step < 3) {
@@ -84,7 +78,6 @@ export default function RegisterPage() {
             ageConfirmed18: form.ageConfirmed18,
             timezone: form.timezone,
             language: form.language,
-            email: form.email,
             consents,
           })
         );
@@ -92,21 +85,17 @@ export default function RegisterPage() {
     } catch {
       // ignore
     }
-  }, [step, form.firstName, form.lastName, form.ageConfirmed18, form.timezone, form.language, form.email, consents]);
+  }, [step, form.firstName, form.lastName, form.ageConfirmed18, form.timezone, form.language, consents]);
 
   useEffect(() => {
-    let timer;
-    if (countdown > 0) {
-      timer = setInterval(() => setCountdown((c) => c - 1), 1000);
+    if (user?.firstName && !form.firstName) {
+      setForm((prev) => ({
+        ...prev,
+        firstName: prev.firstName || user.firstName || '',
+        lastName: prev.lastName || user.lastName || '',
+      }));
     }
-    return () => clearInterval(timer);
-  }, [countdown]);
-
-  useEffect(() => {
-    if (user?.email && !form.email) {
-      setForm((prev) => ({ ...prev, email: user.email }));
-    }
-  }, [user?.email, form.email]);
+  }, [user?.firstName, user?.lastName, form.firstName]);
 
   useEffect(() => {
     if (isSignedIn && profile?.onboardingCompletedAt && step < 3) {
@@ -150,102 +139,6 @@ export default function RegisterPage() {
     }
   };
 
-  const handleSendOtp = async () => {
-    const cleanEmail = form.email.trim();
-    if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
-      setErrors({ email: 'Enter a valid email address' });
-      return;
-    }
-    if (!isSupabaseAuthConfigured || !supabaseAuth) {
-      setErrors({
-        email: 'Supabase Auth is not configured. Use Dev Mode or configure VITE_SUPABASE_URL.',
-      });
-      return;
-    }
-    setSaving(true);
-    setErrors({});
-    try {
-      const { error } = await supabaseAuth.auth.signInWithOtp({
-        email: cleanEmail,
-        options: {
-          shouldCreateUser: true,
-          data: { display_name: `${form.firstName} ${form.lastName}`.trim() || 'Seeker' },
-        },
-      });
-      if (error) throw error;
-      setOtpSent(true);
-      setCountdown(30);
-      setOtpValue('');
-      showToast(`Verification code / magic link sent to ${cleanEmail}`);
-    } catch (err) {
-      setErrors({ email: err?.message || 'Failed to send verification code' });
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const handleVerifyOtp = async () => {
-    if (!supabaseAuth) return;
-    setSaving(true);
-    setErrors({});
-    try {
-      const { error } = await supabaseAuth.auth.verifyOtp({
-        email: form.email.trim(),
-        token: otpValue.trim(),
-        type: 'email',
-      });
-      if (error) throw error;
-      await refreshProfile();
-      goToStep(2);
-    } catch (err) {
-      setErrors({ otp: err?.message || 'Invalid or expired OTP' });
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const handlePasswordAuth = async () => {
-    const cleanEmail = form.email.trim();
-    if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
-      setErrors({ email: 'Enter a valid email address' });
-      return;
-    }
-    if (!form.password || form.password.length < 6) {
-      setErrors({ password: 'Password must be at least 6 characters' });
-      return;
-    }
-    if (!isSupabaseAuthConfigured || !supabaseAuth) {
-      setErrors({ email: 'Supabase Auth is not configured.' });
-      return;
-    }
-    setSaving(true);
-    setErrors({});
-    try {
-      const displayName = `${form.firstName} ${form.lastName}`.trim() || 'Seeker';
-      const { data, error } = await supabaseAuth.auth.signUp({
-        email: cleanEmail,
-        password: form.password,
-        options: { data: { display_name: displayName } },
-      });
-      if (error) {
-        const signIn = await supabaseAuth.auth.signInWithPassword({
-          email: cleanEmail,
-          password: form.password,
-        });
-        if (signIn.error) throw signIn.error;
-      } else if (!data.session) {
-        showToast(`Confirmation email sent to ${cleanEmail}. Verify your inbox to continue.`);
-        return;
-      }
-      await refreshProfile();
-      goToStep(2);
-    } catch (err) {
-      setErrors({ email: err?.message || 'Authentication failed' });
-    } finally {
-      setSaving(false);
-    }
-  };
-
   const handleCompleteOnboarding = async () => {
     const nextErrors = {};
     if (!consents.terms) nextErrors.terms = 'Terms acceptance is required';
@@ -283,7 +176,9 @@ export default function RegisterPage() {
       }
       goToStep(3);
     } catch (err) {
-      setErrors({ submit: err?.message || 'Could not complete onboarding. Please try again.' });
+      const msg = err?.message || 'Could not complete onboarding. Please try again.';
+      setErrors({ submit: msg });
+      showToast(msg);
     } finally {
       setSaving(false);
     }
@@ -392,14 +287,16 @@ export default function RegisterPage() {
 
         {step === 1 && (
           <div style={{ width: '100%' }}>
-            <h2 className="register-step-title">Verify Your Email</h2>
+            <h2 className="register-step-title">Sign In or Create Account</h2>
             <p className="register-step-subtitle">
-              The written word carries the soul&apos;s intention
+              Secured by Clerk — verify your email or continue with your account
             </p>
             <div className="register-form-card">
               {isSignedIn ? (
                 <div style={{ textAlign: 'center', padding: '12px 0' }}>
-                  <div className="register-verified-badge">✓ Signed In: {user?.email}</div>
+                  <div className="register-verified-badge">
+                    ✓ Signed In: {user?.email || user?.fullName}
+                  </div>
                   <button
                     className="register-primary-btn"
                     onClick={() => goToStep(2)}
@@ -409,114 +306,28 @@ export default function RegisterPage() {
                   </button>
                 </div>
               ) : (
-                <>
-                  <div style={{ display: 'flex', gap: 8, marginBottom: 14 }}>
-                    <button
-                      type="button"
-                      className="register-secondary-btn"
-                      style={{
-                        flex: 1,
-                        marginTop: 0,
-                        borderColor: authMode === 'otp' ? '#00e5ff' : undefined,
-                      }}
-                      onClick={() => setAuthMode('otp')}
-                    >
-                      Email OTP / Link
-                    </button>
-                    <button
-                      type="button"
-                      className="register-secondary-btn"
-                      style={{
-                        flex: 1,
-                        marginTop: 0,
-                        borderColor: authMode === 'password' ? '#00e5ff' : undefined,
-                      }}
-                      onClick={() => setAuthMode('password')}
-                    >
-                      Email &amp; Password
-                    </button>
-                  </div>
-
-                  <InputField
-                    label="✉ EMAIL ADDRESS"
-                    value={form.email}
-                    onChangeText={(v) => updateField('email', v)}
-                    placeholder="you@example.com"
-                    error={errors.email}
-                  />
-
-                  {authMode === 'otp' ? (
-                    <>
-                      <button
-                        className="register-secondary-btn"
-                        onClick={handleSendOtp}
-                        disabled={saving || (otpSent && countdown > 0)}
-                      >
-                        {otpSent
-                          ? countdown > 0
-                            ? `Resend in ${countdown}s`
-                            : 'Resend OTP'
-                          : 'Send Verification Code'}
-                      </button>
-
-                      {otpSent && (
-                        <div>
-                          <p
-                            style={{
-                              textAlign: 'center',
-                              fontSize: 12,
-                              color: '#aaa',
-                              marginTop: 16,
-                            }}
-                          >
-                            Enter 6-digit email verification code
-                          </p>
-                          <OtpInput value={otpValue} onChange={setOtpValue} />
-                          {errors.otp && (
-                            <p style={{ color: '#ff4d4d', textAlign: 'center', fontSize: 12 }}>
-                              ⚠ {errors.otp}
-                            </p>
-                          )}
-                          <button
-                            className="register-primary-btn"
-                            onClick={handleVerifyOtp}
-                            disabled={saving || otpValue.length < 6}
-                          >
-                            {saving ? 'Verifying...' : 'Verify ✓'}
-                          </button>
-                        </div>
-                      )}
-                    </>
-                  ) : (
-                    <>
-                      <InputField
-                        label="🔒 PASSWORD"
-                        type="password"
-                        value={form.password}
-                        onChangeText={(v) => updateField('password', v)}
-                        placeholder="•••••••• (Min 6 characters)"
-                        error={errors.password}
-                      />
-                      <button
-                        className="register-primary-btn"
-                        onClick={handlePasswordAuth}
-                        disabled={saving}
-                        style={{ marginTop: 16 }}
-                      >
-                        {saving ? 'Please wait...' : 'Continue with Password →'}
-                      </button>
-                    </>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                  {!isClerkAuthActive && (
+                    <p style={{ fontSize: 12, color: '#fbbf24', margin: 0, textAlign: 'center' }}>
+                      Add <code>VITE_CLERK_PUBLISHABLE_KEY</code> to <code>.env</code> to enable Clerk sign-up/sign-in.
+                    </p>
                   )}
-
+                  <button
+                    type="button"
+                    className="register-primary-btn"
+                    onClick={() => openAuthModal('signup')}
+                  >
+                    Create Account with Clerk →
+                  </button>
                   <button
                     type="button"
                     className="register-secondary-btn"
+                    style={{ marginTop: 0 }}
                     onClick={() => openAuthModal('signin')}
-                    style={{ marginTop: 12 }}
                   >
                     Already have an account? Sign In
                   </button>
-                </>
+                </div>
               )}
             </div>
             <button className="register-back-btn" onClick={() => goToStep(0)}>
