@@ -1,6 +1,5 @@
 import React, { useCallback, useState } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
-import ClerkUserSync from './components/ClerkUserSync';
 import ErrorBoundary from './components/ErrorBoundary';
 import Navbar from './components/Navbar';
 import ProtectedRoute from './components/ProtectedRoute';
@@ -11,6 +10,7 @@ import HealMePage from './pages/HealMePage';
 import HealingPage from './pages/HealingPage';
 import RegisterPage from './pages/RegisterPage';
 import ScanPage from './pages/ScanPage';
+import SettingsPage from './pages/SettingsPage';
 import SoulMatrixPage from './pages/SoulMatrixPage';
 import SuperchargePage from './pages/SuperchargePage';
 import TravelPage from './pages/TravelPage';
@@ -22,12 +22,19 @@ function AppRoutes() {
 
   return (
     <>
-      <ClerkUserSync />
       {showNavbar && <Navbar />}
       <Routes>
         <Route path="/" element={<Navigate to="/scan" replace />} />
         <Route path="/scan" element={<ScanPage />} />
         <Route path="/register" element={<RegisterPage />} />
+        <Route
+          path="/settings"
+          element={
+            <ProtectedRoute requireOnboarding={false}>
+              <SettingsPage />
+            </ProtectedRoute>
+          }
+        />
         <Route
           path="/soul-matrix"
           element={

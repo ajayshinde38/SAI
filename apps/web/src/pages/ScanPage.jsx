@@ -130,25 +130,7 @@ export default function ScanPage() {
       } catch {
         // ignore
       }
-      appendLog(`Authenticated via Clerk as ${fullName}.`);
-      if (isSupabaseConfigured && supabase && email) {
-        supabase
-          .from('users')
-          .upsert(
-            [
-              {
-                email,
-                first_name: firstName,
-                last_name: lastName,
-                password_hash: '',
-                updated_at: new Date().toISOString(),
-              },
-            ],
-            { onConflict: 'email' }
-          )
-          .then(() => {})
-          .catch(() => {});
-      }
+      appendLog(`Authenticated as ${fullName}.`);
     }
   }, [isSignedIn, user]);
 
@@ -519,7 +501,7 @@ export default function ScanPage() {
                   <div className="scanner-signedin-info">
                     <div className="scanner-signedin-status">
                       <CircleCheck size={14} strokeWidth={2.2} />
-                      <span>Signed In via Clerk</span>
+                      <span>Signed In</span>
                     </div>
                     <span className="scanner-signedin-email">{activeEmailDisplay}</span>
                   </div>

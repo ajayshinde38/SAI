@@ -11,28 +11,22 @@ const NAV_ITEMS = [
   { path: '/healing', label: '🔮 Act-Heal Me' },
   { path: '/digital-twin', label: '👤 Edit-Digital Twin', requiresUser: true },
   { path: '/soul-matrix', label: '🌌 View-Life on DashBoard' },
+  { path: '/settings', label: '⚙️ Settings & Privacy', requiresUser: true },
 ];
 
 export default function Navbar() {
   const navigate = useNavigate();
   const location = useLocation();
-  const { signOut, isSignedIn, user: authUser } = useAppAuth();
-  const [user, setUser] = useState(null);
+  const { signOut, isSignedIn, user: authUser, profile } = useAppAuth();
   const [drawerOpen, setDrawerOpen] = useState(false);
 
-  useEffect(() => {
-    let active = true;
-    const refresh = async () => {
-      const data = await getUserData();
-      if (active && data) setUser(data);
-    };
-    refresh();
-    window.addEventListener('local-auth-changed', refresh);
-    return () => {
-      active = false;
-      window.removeEventListener('local-auth-changed', refresh);
-    };
-  }, [location.pathname, isSignedIn, authUser]);
+  const user = isSignedIn && authUser
+    ? {
+        ...authUser,
+        firstName: profile?.displayName?.split(' ')[0] || authUser.firstName,
+        lastName: profile?.displayName?.split(' ').slice(1).join(' ') || authUser.lastName || '',
+      }
+    : null;
 
   useEffect(() => {
     setDrawerOpen(false);
@@ -63,27 +57,12 @@ export default function Navbar() {
   const handleSignOut = async () => {
     setDrawerOpen(false);
     try {
-      if (typeof window !== 'undefined' && window.localStorage) {
-        window.localStorage.clear();
-        const guest = {
-          firstName: 'Kaal',
-          lastName: '',
-          fullName: 'Kaal',
-          isGuest: true,
-        };
-        window.localStorage.setItem('@active_auth_session', JSON.stringify(guest));
-      }
-    } catch {
-      // ignore
-    }
-    try {
       if (typeof signOut === 'function') {
-        await signOut();
+        await signOut('local');
       }
     } catch (err) {
-      console.warn('Clerk signOut notice:', err);
+      console.warn('SignOut notice:', err);
     }
-    setUser(null);
     navigate('/scan');
   };
 
