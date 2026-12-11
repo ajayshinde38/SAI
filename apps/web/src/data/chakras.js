@@ -107,9 +107,9 @@ export const CHAKRAS = [
     exactColor: CHAKRA_BASE_COLORS.crown,
     frequency: '963 Hz',
     frequencyNumber: 963,
-    description: 'Higher consciousness and divine connection.',
-    element: 'Cosmos',
-    mantra: 'AH',
+    description: 'Purpose, meaning, wisdom and inner stillness.',
+    element: 'Thought',
+    mantra: 'OM',
     imagePath: '/chakras/crown_chakra_indigo-removebg-preview.png',
   },
   {
@@ -141,13 +141,32 @@ export const getChakraById = (id) => {
   );
 };
 
+export const toApiChakraId = (id) => {
+  const lower = String(id || 'heart').toLowerCase();
+  if (lower === 'solar' || lower === 'solar_plexus') return 'solar_plexus';
+  if (lower === 'thirdeye' || lower === 'third_eye') return 'third_eye';
+  if (
+    lower === 'root' ||
+    lower === 'sacral' ||
+    lower === 'heart' ||
+    lower === 'throat' ||
+    lower === 'crown' ||
+    lower === 'universal'
+  ) {
+    return lower;
+  }
+  return 'heart';
+};
+
 export const CHAKRA_BG_GRADIENTS = {
   root: 'from-red-900/60 via-[#06060C] to-[#06060C]',
   sacral: 'from-orange-900/60 via-[#06060C] to-[#06060C]',
   solar: 'from-amber-900/60 via-[#06060C] to-[#06060C]',
+  solar_plexus: 'from-amber-900/60 via-[#06060C] to-[#06060C]',
   heart: 'from-emerald-900/70 via-emerald-950/40 to-[#06060C]',
   throat: 'from-cyan-900/60 via-[#06060C] to-[#06060C]',
   thirdEye: 'from-indigo-900/60 via-[#06060C] to-[#06060C]',
+  third_eye: 'from-indigo-900/60 via-[#06060C] to-[#06060C]',
   crown: 'from-purple-900/60 via-[#06060C] to-[#06060C]',
   universal: 'from-purple-900/60 via-[#06060C] to-[#06060C]',
 };
@@ -156,9 +175,11 @@ export const CHAKRA_RADIAL_BACKGROUNDS = {
   root: 'radial-gradient(ellipse at top, rgba(153, 27, 27, 0.65) 0%, rgba(6, 6, 12, 0.9) 60%, #06060C 100%)',
   sacral: 'radial-gradient(ellipse at top, rgba(194, 65, 12, 0.65) 0%, rgba(6, 6, 12, 0.9) 60%, #06060C 100%)',
   solar: 'radial-gradient(ellipse at top, rgba(180, 83, 9, 0.65) 0%, rgba(6, 6, 12, 0.9) 60%, #06060C 100%)',
+  solar_plexus: 'radial-gradient(ellipse at top, rgba(180, 83, 9, 0.65) 0%, rgba(6, 6, 12, 0.9) 60%, #06060C 100%)',
   heart: 'radial-gradient(ellipse at top, rgba(6, 95, 70, 0.75) 0%, rgba(5, 46, 34, 0.45) 55%, #06060C 100%)',
   throat: 'radial-gradient(ellipse at top, rgba(22, 101, 120, 0.65) 0%, rgba(6, 6, 12, 0.9) 60%, #06060C 100%)',
   thirdEye: 'radial-gradient(ellipse at top, rgba(49, 46, 129, 0.65) 0%, rgba(6, 6, 12, 0.9) 60%, #06060C 100%)',
+  third_eye: 'radial-gradient(ellipse at top, rgba(49, 46, 129, 0.65) 0%, rgba(6, 6, 12, 0.9) 60%, #06060C 100%)',
   crown: 'radial-gradient(ellipse at top, rgba(88, 28, 135, 0.65) 0%, rgba(6, 6, 12, 0.9) 60%, #06060C 100%)',
   universal: 'radial-gradient(ellipse at top, rgba(124, 77, 255, 0.65) 0%, rgba(6, 6, 12, 0.9) 60%, #06060C 100%)',
 };

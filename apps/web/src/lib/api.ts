@@ -1,6 +1,9 @@
 import type {
   ActionStatus,
+  ChakraId,
   ConsentKind,
+  EmotionKey,
+  EnergyBand,
   Language,
   MemoryKind,
   SessionKind,
@@ -214,6 +217,33 @@ export interface InstantAnalysisResponse {
   sessionId: string | null;
 }
 
+export interface HealingSessionDto {
+  id: string;
+  chakra: ChakraId | 'universal';
+  frequencyHz: number;
+  durationSeconds: number;
+  completed: boolean;
+  startedAt: string;
+}
+
+export interface HealingStatsDto {
+  totalMinutes: number;
+  completedSessions: number;
+  streakDays: number;
+  minutesByChakra: Record<string, number>;
+}
+
+export interface AuraScanDto {
+  id: string;
+  emotions: Record<EmotionKey, number>;
+  dominantEmotion: EmotionKey;
+  energyBand: EnergyBand;
+  archetype: string;
+  chakra: ChakraId;
+  frequencyHz: number;
+  createdAt: string;
+}
+
 export const apiClient = {
   getWelcome: () =>
     apiFetch<{ line: string | null; openActions: ActionDto[] }>('/me/welcome'),
@@ -297,4 +327,48 @@ export const apiClient = {
     apiFetch<{ range: TelemetryRange; points: TelemetryHistoryPoint[] }>(
       `/telemetry/history?range=${encodeURIComponent(range)}`
     ),
+  startHealingSession: (input: { chakra: ChakraId | 'universal'; frequencyHz: number }) =>
+    apiFetch<{ session: HealingSessionDto }>('/healing/sessions', {
+      method: 'POST',
+      body: JSON.stringify(input),
+    }),
+  endHealingSession: (
+    id: string,
+    input: { durationSeconds: number; completed: boolean }
+  ) =>
+    apiFetch<{ session: HealingSessionDto; completedActionId: string | null }>(
+      `/healing/sessions/${encodeURIComponent(id)}`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify(input),
+      }
+    ),
+  getHealingStats: () => apiFetch<HealingStatsDto>('/healing/stats'),
+  createAuraScan: (input: {
+    emotions: Record<EmotionKey, number>;
+    dominantEmotion: EmotionKey;
+    energyBand: EnergyBand;
+    archetype: string;
+    chakra: ChakraId;
+    frequencyHz: number;
+  }) =>
+    apiFetch<{ scan: AuraScanDto }>('/aura/scans', {
+      method: 'POST',
+      body: JSON.stringify(input),
+    }),
+  listAuraScans: () => apiFetch<{ scans: AuraScanDto[] }>('/aura/scans'),
+  saveFaceDescriptor: (embedding: number[]) =>
+    apiFetch<{ descriptor: { id: string; createdAt: string } }>('/aura/face-descriptor', {
+      method: 'POST',
+      body: JSON.stringify({ embedding }),
+    }),
+  verifyFaceDescriptor: (embedding: number[]) =>
+    apiFetch<{ enrolled: boolean; verified: boolean; distance: number | null }>(
+      '/aura/face-verify',
+      {
+        method: 'POST',
+        body: JSON.stringify({ embedding }),
+      }
+    ),
+  deleteFaceData: () => apiFetch<void>('/aura/face-data', { method: 'DELETE' }),
 };

@@ -127,6 +127,12 @@ export default function SettingsPage() {
     onError: (err) => showToast(err?.message || 'Account deletion failed.'),
   });
 
+  const deleteFaceDataMutation = useMutation({
+    mutationFn: () => apiClient.deleteFaceData(),
+    onSuccess: () => showToast('All saved aura scans and face descriptors have been deleted.'),
+    onError: (err) => showToast(err?.message || 'Unable to delete face data.'),
+  });
+
   const memories = memoryQuery.data?.items || [];
 
   return (
@@ -351,6 +357,15 @@ export default function SettingsPage() {
               onClick={() => showToast('Full JSON data export will be wired in Phase 8.')}
             >
               Export My Data (JSON)
+            </button>
+            <button
+              type="button"
+              className="register-secondary-btn"
+              style={{ marginTop: 0 }}
+              disabled={deleteFaceDataMutation.isPending}
+              onClick={() => deleteFaceDataMutation.mutate()}
+            >
+              {deleteFaceDataMutation.isPending ? 'Deleting Face Data...' : 'Delete My Face Data'}
             </button>
             <button
               type="button"

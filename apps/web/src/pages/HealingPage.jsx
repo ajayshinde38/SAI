@@ -1,16 +1,36 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { motion } from 'framer-motion';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router-dom';
 import HealingBackdrop from '../components/HealingBackdrop';
+import { useAppAuth } from '../context/AuthWrapper';
 import {
   CHAKRAS,
   CHAKRA_BG_GRADIENTS,
   CHAKRA_GLOW_COLORS,
   CHAKRA_RADIAL_BACKGROUNDS,
   getChakraById,
+  toApiChakraId,
 } from '../data/chakras';
-import { playSolfeggioTone, stopSolfeggioTone } from '../services/audioService';
+import { apiClient } from '../lib/api';
+import {
+  getVisualizerLevels,
+  playCompletionChime,
+  playSolfeggioTone,
+  setSolfeggioVolume,
+  stopSolfeggioTone,
+} from '../services/audioService';
 
-function SacredMandala({ color }) {
+const TIMER_PRESETS_MIN = [5, 10, 15];
+
+function formatCountdown(seconds) {
+  const safe = Math.max(0, Math.floor(seconds));
+  const mins = Math.floor(safe / 60);
+  const secs = safe % 60;
+  return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+}
+
+function SacredMandala({ color, isPlaying }) {
   const strokeColor = color || '#00FF66';
   return (
     <div
@@ -24,11 +44,17 @@ function SacredMandala({ color }) {
           boxShadow: `0 0 45px ${strokeColor}25`,
         }}
       />
-      <svg
+      <motion.svg
         className="w-[340px] h-[340px] md:w-[440px] md:h-[440px] overflow-visible pointer-events-none"
         viewBox="0 0 400 400"
         fill="none"
         style={{ transform: 'scaleY(0.94)', willChange: 'transform' }}
+        animate={isPlaying ? { rotate: 360 } : { rotate: 0 }}
+        transition={
+          isPlaying
+            ? { duration: 36, repeat: Infinity, ease: 'linear' }
+            : { duration: 0.5 }
+        }
       >
         <g className="mandala-outer" style={{ transformOrigin: '200px 200px' }}>
           <circle
@@ -89,12 +115,12 @@ function SacredMandala({ color }) {
           <circle cx="200" cy="200" r="6" fill={strokeColor} />
           <circle cx="200" cy="200" r="24" stroke={strokeColor} strokeWidth="1.2" />
         </g>
-      </svg>
+      </motion.svg>
     </div>
   );
 }
 
-function ChakraCenterDisplay({ chakra }) {
+function ChakraCenterDisplay({ chakra, isPlaying }) {
   const imagePath = chakra?.imagePath || '/chakras/heart_chakra_green-removebg-preview.png';
   const color = chakra?.color || '#00FF66';
 
@@ -107,19 +133,19 @@ function ChakraCenterDisplay({ chakra }) {
             className="text-[11px] font-black tracking-widest text-amber-300 uppercase"
             style={{ fontFamily: "'Poppins', sans-serif" }}
           >
-            10th Minute • Supercharge
+            Solfeggio • Reflective Practice
           </span>
         </div>
         <span
           className="text-[11px] text-white/90 font-medium drop-shadow-sm"
           style={{ fontFamily: "'Poppins', sans-serif" }}
         >
-          Instant Online Spiritual Healing
+          Relaxation and reflection practice
         </span>
       </div>
 
       <div className="relative z-10 my-3 flex items-center justify-center min-h-[230px] w-full bg-transparent">
-        <SacredMandala color={color} />
+        <SacredMandala color={color} isPlaying={isPlaying} />
         <div
           className="relative flex items-center justify-center p-0 z-10"
           style={{ background: 'transparent' }}
@@ -155,12 +181,42 @@ function ChakraCenterDisplay({ chakra }) {
   );
 }
 
-function AudioVisualsCard({ chakra, isPlaying, onTogglePlay }) {
-  const bars = [40, 75, 55, 90, 60, 100, 70, 85, 45, 95, 65, 50];
+function AudioVisualsCard({
+  chakra,
+  isPlaying,
+  onTogglePlay,
+  volume,
+  onVolumeChange,
+  durationMin,
+  onDurationChange,
+  remainingSec,
+  pauseOnHidden,
+  onTogglePauseOnHidden,
+  stats,
+}) {
+  const [bars, setBars] = useState(() => Array.from({ length: 12 }, () => 25));
+
+  useEffect(() => {
+    if (!isPlaying) {
+      setBars(Array.from({ length: 12 }, () => 25));
+      return undefined;
+    }
+    let rafId = null;
+    const start = performance.now();
+    const tick = (now) => {
+      const phase = (now - start) / 1000;
+      setBars(getVisualizerLevels(12, phase));
+      rafId = requestAnimationFrame(tick);
+    };
+    rafId = requestAnimationFrame(tick);
+    return () => {
+      if (rafId) cancelAnimationFrame(rafId);
+    };
+  }, [isPlaying]);
 
   return (
-    <div className="w-full relative rounded-3xl overflow-hidden p-5 transition-all backdrop-blur-2xl border shadow-2xl bg-black/20 border-white/30">
-      <div className="relative z-10 flex items-center justify-between mb-4">
+    <div className="w-full relative rounded-3xl overflow-hidden p-5 transition-all backdrop-blur-2xl border shadow-2xl bg-black/20 border-white/30 flex flex-col gap-4">
+      <div className="relative z-10 flex items-center justify-between">
         <div className="flex items-center gap-2">
           <span className="w-2.5 h-2.5 rounded-full bg-white" />
           <span
@@ -171,6 +227,7 @@ function AudioVisualsCard({ chakra, isPlaying, onTogglePlay }) {
           </span>
         </div>
         <button
+          type="button"
           onClick={onTogglePlay}
           className="px-3.5 py-1.5 rounded-full text-xs font-extrabold bg-black/30 hover:bg-black/50 border border-white/30 text-white transition-all shadow-md cursor-pointer"
           style={{ fontFamily: "'Poppins', sans-serif" }}
@@ -179,14 +236,14 @@ function AudioVisualsCard({ chakra, isPlaying, onTogglePlay }) {
         </button>
       </div>
 
-      <div className="relative z-10 grid grid-cols-2 gap-3 mb-4">
-        <div className="flex flex-col items-center justify-center p-3.5 rounded-2xl bg-black/20 border border-white/20">
+      <div className="relative z-10 grid grid-cols-2 gap-3">
+        <div className="flex flex-col items-center justify-center p-3.5 rounded-2xl bg-black/20 border border-white/20 text-center">
           <span className="text-2xl mb-1">🎧</span>
           <span
             className="text-xs font-extrabold text-white"
             style={{ fontFamily: "'Poppins', sans-serif" }}
           >
-            Spatial Headphones
+            Best with Headphones
           </span>
           <span
             className="text-[10px] text-amber-300 font-bold mt-0.5"
@@ -195,30 +252,81 @@ function AudioVisualsCard({ chakra, isPlaying, onTogglePlay }) {
             {chakra?.frequency}
           </span>
         </div>
-        <div className="flex flex-col items-center justify-center p-3.5 rounded-2xl bg-black/20 border border-white/20">
-          <span className="text-2xl mb-1">👁️</span>
+        <div className="flex flex-col items-center justify-center p-3.5 rounded-2xl bg-black/20 border border-white/20 text-center">
+          <span className="text-2xl mb-1">⏱️</span>
           <span
-            className="text-xs font-extrabold text-white"
+            className="text-xs font-extrabold text-white font-mono"
             style={{ fontFamily: "'Poppins', sans-serif" }}
           >
-            Visual Aura
+            {formatCountdown(remainingSec)}
           </span>
           <span
             className="text-[10px] text-slate-100 mt-0.5"
             style={{ fontFamily: "'Poppins', sans-serif" }}
           >
-            Light Spectrum
+            {durationMin} min session
           </span>
         </div>
       </div>
 
+      {/* Timer presets & Volume */}
+      <div className="relative z-10 bg-black/30 rounded-2xl p-3.5 border border-white/20 flex flex-col gap-3">
+        <div className="flex items-center justify-between gap-2 flex-wrap">
+          <span className="text-[11px] font-bold text-white/90">Session Timer</span>
+          <div className="flex items-center gap-1.5">
+            {TIMER_PRESETS_MIN.map((m) => (
+              <button
+                key={m}
+                type="button"
+                disabled={isPlaying}
+                onClick={() => onDurationChange(m)}
+                className={`px-2.5 py-1 rounded-full text-[11px] font-bold transition-colors cursor-pointer disabled:opacity-50 ${
+                  durationMin === m
+                    ? 'bg-white text-black'
+                    : 'bg-white/10 text-white hover:bg-white/20'
+                }`}
+              >
+                {m}m
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="flex items-center justify-between gap-3">
+          <span className="text-[11px] font-bold text-white/90 shrink-0">
+            Volume {Math.round(volume * 100)}%
+          </span>
+          <input
+            aria-label="Tone volume"
+            type="range"
+            min="0.05"
+            max="1"
+            step="0.05"
+            value={volume}
+            onChange={(e) => onVolumeChange(Number(e.target.value))}
+            className="w-full accent-white cursor-pointer"
+          />
+        </div>
+
+        <label className="flex items-center justify-between text-[11px] text-white/80 cursor-pointer">
+          <span>Pause automatically when tab is hidden</span>
+          <input
+            type="checkbox"
+            checked={pauseOnHidden}
+            onChange={(e) => onTogglePauseOnHidden(e.target.checked)}
+            className="accent-emerald-400"
+          />
+        </label>
+      </div>
+
+      {/* Live AnalyserNode Visualizer */}
       <div className="relative z-10 bg-black/30 rounded-2xl p-3 border border-white/20">
         <div className="flex items-center justify-between mb-1.5">
           <span
             className="text-[11px] font-bold text-white"
             style={{ fontFamily: "'Poppins', sans-serif" }}
           >
-            Solfeggio Sound Therapy
+            Solfeggio Pure Sine Resonance
           </span>
           <span
             className="text-[11px] font-mono text-amber-300 font-bold"
@@ -231,59 +339,197 @@ function AudioVisualsCard({ chakra, isPlaying, onTogglePlay }) {
           {bars.map((val, idx) => (
             <div
               key={idx}
-              className="flex-1 rounded-full transition-all duration-300"
+              className="flex-1 rounded-full transition-all duration-75"
               style={{
-                height: isPlaying ? `${Math.max(20, val * (idx % 2 ? 0.9 : 0.6))}%` : '30%',
+                height: `${val}%`,
                 backgroundColor: '#FFFFFF',
-                boxShadow: '0 0 8px #FFFFFF',
+                boxShadow: isPlaying ? '0 0 8px #FFFFFF' : 'none',
+                opacity: isPlaying ? 0.95 : 0.45,
               }}
             />
           ))}
         </div>
       </div>
+
+      {/* Your practice strip */}
+      {stats && (
+        <div className="relative z-10 rounded-2xl bg-black/35 border border-white/15 px-4 py-3 flex items-center justify-between text-xs">
+          <div>
+            <div className="text-[10px] uppercase tracking-wider text-white/60 font-bold">
+              Your Practice
+            </div>
+            <div className="text-white/90 font-semibold mt-0.5">
+              {stats.streakDays}d streak · {stats.totalMinutes} min · {stats.completedSessions}{' '}
+              completed
+            </div>
+          </div>
+          <span className="text-[10px] text-amber-300 font-mono">
+            {stats.minutesByChakra?.[toApiChakraId(chakra?.id)] ?? 0}m here
+          </span>
+        </div>
+      )}
     </div>
   );
 }
 
 function HealingWorkspace({ currentChakra = 'heart', onChakraChange }) {
-  const [selectedId, setSelectedId] = useState(currentChakra);
+  const { isSignedIn } = useAppAuth();
+  const queryClient = useQueryClient();
+
+  const [selectedId, setSelectedId] = useState(() => getChakraById(currentChakra).id);
   const [isPlaying, setIsPlaying] = useState(false);
-  const [isHealing, setIsHealing] = useState(false);
   const [dropdownOpen, setDropdownOpen] = useState(false);
+  const [volume, setVolume] = useState(0.65);
+  const [durationMin, setDurationMin] = useState(5);
+  const [remainingSec, setRemainingSec] = useState(5 * 60);
+  const [pauseOnHidden, setPauseOnHidden] = useState(true);
+  const [statusNote, setStatusNote] = useState('');
+
+  const activeServerSessionIdRef = useRef(null);
+  const sessionStartMsRef = useRef(null);
 
   useEffect(() => {
-    if (currentChakra) setSelectedId(currentChakra);
+    if (currentChakra) {
+      setSelectedId(getChakraById(currentChakra).id);
+    }
   }, [currentChakra]);
+
+  const statsQuery = useQuery({
+    queryKey: ['healing', 'stats'],
+    queryFn: () => apiClient.getHealingStats(),
+    enabled: Boolean(isSignedIn),
+    staleTime: 30_000,
+  });
 
   const chakra = getChakraById(selectedId);
   const glowColor = CHAKRA_GLOW_COLORS[selectedId] || chakra?.color || '#00FF66';
   const radialBg = CHAKRA_RADIAL_BACKGROUNDS[selectedId] || CHAKRA_RADIAL_BACKGROUNDS.heart;
   const twGrad = CHAKRA_BG_GRADIENTS[selectedId] || CHAKRA_BG_GRADIENTS.heart;
 
-  useEffect(() => {
-    if (isPlaying) {
-      playSolfeggioTone(chakra.frequencyNumber || 528);
-    } else {
+  const finalizeActiveSession = useCallback(
+    async (completed) => {
       stopSolfeggioTone();
-    }
-    return () => stopSolfeggioTone();
-  }, [isPlaying, chakra]);
+      setIsPlaying(false);
+
+      const sessionId = activeServerSessionIdRef.current;
+      const startMs = sessionStartMsRef.current;
+      activeServerSessionIdRef.current = null;
+      sessionStartMsRef.current = null;
+
+      if (sessionId && isSignedIn) {
+        const elapsed = startMs ? Math.max(0, Math.round((Date.now() - startMs) / 1000)) : 0;
+        try {
+          const res = await apiClient.endHealingSession(sessionId, {
+            durationSeconds: elapsed,
+            completed,
+          });
+          if (completed && res.completedActionId) {
+            setStatusNote('Session complete — your open practice step was also checked off.');
+          } else if (completed) {
+            setStatusNote('Practice complete. Notice how your body feels before moving on.');
+          }
+          await queryClient.invalidateQueries({ queryKey: ['healing', 'stats'] });
+        } catch {
+          // non-blocking telemetry failure
+        }
+      } else if (completed) {
+        setStatusNote('Practice complete. Notice how your body feels before moving on.');
+      }
+    },
+    [isSignedIn, queryClient]
+  );
+
+  // Stop & disconnect cleanly on unmount
+  useEffect(() => {
+    return () => {
+      stopSolfeggioTone();
+      const sid = activeServerSessionIdRef.current;
+      if (sid && isSignedIn) {
+        const elapsed = sessionStartMsRef.current
+          ? Math.max(0, Math.round((Date.now() - sessionStartMsRef.current) / 1000))
+          : 0;
+        void apiClient.endHealingSession(sid, { durationSeconds: elapsed, completed: false }).catch(() => {});
+      }
+    };
+  }, [isSignedIn]);
+
+  // Countdown tick while playing
+  useEffect(() => {
+    if (!isPlaying) return undefined;
+    const interval = setInterval(() => {
+      setRemainingSec((prev) => {
+        if (prev <= 1) {
+          playCompletionChime();
+          void finalizeActiveSession(true);
+          return durationMin * 60;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+    return () => clearInterval(interval);
+  }, [isPlaying, durationMin, finalizeActiveSession]);
+
+  // Tab visibility auto-pause
+  useEffect(() => {
+    if (!isPlaying || !pauseOnHidden) return undefined;
+    const onVisibilityChange = () => {
+      if (document.hidden) {
+        void finalizeActiveSession(false);
+        setStatusNote('Paused automatically while tab was hidden.');
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    return () => document.removeEventListener('visibilitychange', onVisibilityChange);
+  }, [isPlaying, pauseOnHidden, finalizeActiveSession]);
 
   const handleSelectChakra = (id) => {
     setSelectedId(id);
     setDropdownOpen(false);
-    if (onChakraChange) onChakraChange(id);
+    if (onChakraChange) onChakraChange(toApiChakraId(id));
+    if (isPlaying) {
+      playSolfeggioTone(getChakraById(id).frequencyNumber || 639, volume);
+    }
   };
 
-  const handleToggleHealing = () => {
-    if (isPlaying || isHealing) {
-      setIsHealing(false);
-      setIsPlaying(false);
-      stopSolfeggioTone();
-    } else {
-      setIsHealing(true);
-      setIsPlaying(true);
+  const handleToggleHealing = async () => {
+    setStatusNote('');
+    if (isPlaying) {
+      await finalizeActiveSession(false);
+      setRemainingSec(durationMin * 60);
+      return;
     }
+
+    const started = playSolfeggioTone(chakra.frequencyNumber || 639, volume);
+    if (!started) {
+      setStatusNote('Web Audio is unavailable in this browser.');
+      return;
+    }
+
+    setRemainingSec(durationMin * 60);
+    sessionStartMsRef.current = Date.now();
+    setIsPlaying(true);
+
+    if (isSignedIn) {
+      try {
+        const res = await apiClient.startHealingSession({
+          chakra: toApiChakraId(chakra.id),
+          frequencyHz: chakra.frequencyNumber || 639,
+        });
+        activeServerSessionIdRef.current = res.session.id;
+      } catch {
+        // non-blocking
+      }
+    }
+  };
+
+  const handleVolumeChange = (nextVol) => {
+    setVolume(nextVol);
+    setSolfeggioVolume(nextVol);
+  };
+
+  const handleDurationChange = (mins) => {
+    setDurationMin(mins);
+    setRemainingSec(mins * 60);
   };
 
   return (
@@ -294,19 +540,20 @@ function HealingWorkspace({ currentChakra = 'heart', onChakraChange }) {
         boxShadow: isPlaying ? `inset 0 0 60px ${glowColor}88, 0 0 80px ${glowColor}33` : 'none',
       }}
     >
-      <div className="w-full flex items-center justify-between backdrop-blur-md bg-black/40 border border-white/20 p-3 px-5 rounded-2xl mb-8 shadow-xl relative z-[100]">
+      <div className="w-full flex items-center justify-between backdrop-blur-md bg-black/40 border border-white/20 p-3 px-5 rounded-2xl mb-8 shadow-xl relative z-[100] gap-3 flex-wrap">
         <div className="flex items-center gap-2.5 px-3.5 py-1.5 rounded-full bg-white/10 border border-white/15 backdrop-blur-md">
           <span
             className="w-2.5 h-2.5 rounded-full shadow-[0_0_8px_currentColor] animate-pulse"
             style={{ backgroundColor: glowColor }}
           />
           <span className="text-xs font-extrabold tracking-widest text-white uppercase font-['Poppins']">
-            ✦ SOLFEGGIO CHAKRA THERAPY
+            ✦ SOLFEGGIO PRACTICE
           </span>
         </div>
 
         <div className="relative z-[100]">
           <button
+            type="button"
             onClick={() => setDropdownOpen(!dropdownOpen)}
             className="flex items-center gap-2 px-5 py-2 rounded-full bg-black/50 hover:bg-black/70 border border-white/30 backdrop-blur-md shadow-lg text-xs font-extrabold text-white cursor-pointer font-['Poppins']"
           >
@@ -327,6 +574,7 @@ function HealingWorkspace({ currentChakra = 'heart', onChakraChange }) {
                 {CHAKRAS.map((c) => (
                   <button
                     key={c.id}
+                    type="button"
                     onClick={() => handleSelectChakra(c.id)}
                     className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-medium transition-colors cursor-pointer ${
                       c.id === chakra.id
@@ -354,51 +602,69 @@ function HealingWorkspace({ currentChakra = 'heart', onChakraChange }) {
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-10 items-center">
         <div className="flex flex-col items-center text-center space-y-6">
-          <ChakraCenterDisplay chakra={{ ...chakra, color: glowColor }} />
+          <ChakraCenterDisplay chakra={{ ...chakra, color: glowColor }} isPlaying={isPlaying} />
 
           <section className="space-y-2 max-w-md">
             <div className="text-xs font-extrabold tracking-widest text-purple-300 uppercase font-['Poppins']">
-              <span>Heal Me Quickly Solfeggio Therapy</span>
+              <span>Relaxation &amp; Reflection Sound Practice</span>
             </div>
             <h1 className="text-4xl font-black tracking-tight text-white drop-shadow-md font-['Poppins']">
               {chakra.name}
             </h1>
             <p className="text-xs font-extrabold uppercase tracking-wider text-amber-300 font-['Poppins']">
-              {chakra.sanskrit} • Solfeggio Resonance
+              {chakra.sanskrit} • {chakra.frequency} Solfeggio Resonance
             </p>
             <p className="text-sm text-gray-200 leading-relaxed pt-2 font-medium font-['Poppins']">
               {chakra.description}
             </p>
           </section>
 
+          {statusNote && (
+            <div className="w-full max-w-md rounded-xl bg-black/45 border border-white/20 px-4 py-2 text-xs text-cyan-200">
+              {statusNote}
+            </div>
+          )}
+
           <div className="w-full max-w-md flex flex-col gap-3 items-center">
             <div className="w-full relative">
               <button
-                onClick={handleToggleHealing}
+                type="button"
+                onClick={() => void handleToggleHealing()}
                 className={`relative w-full py-4 px-6 rounded-full flex items-center justify-center gap-3 text-white font-black text-base tracking-wide shadow-2xl transition-all duration-300 border backdrop-blur-xl cursor-pointer ${
-                  isHealing || isPlaying
+                  isPlaying
                     ? 'bg-red-950/70 hover:bg-red-900/80 border-red-500/80 text-red-100 shadow-[0_0_30px_rgba(239,68,68,0.5)]'
                     : 'bg-black/25 hover:bg-black/45 border-white/40 shadow-[0_0_20px_rgba(255,255,255,0.15)]'
                 }`}
                 style={{ fontFamily: "'Poppins', sans-serif" }}
               >
-                <span className="text-xl">{isHealing || isPlaying ? '⏹' : '▶'}</span>
+                <span className="text-xl">{isPlaying ? '⏹' : '▶'}</span>
                 <span
                   className="uppercase tracking-wider"
                   style={{ fontFamily: "'Poppins', sans-serif" }}
                 >
-                  {isHealing || isPlaying ? 'Stop Healing' : 'Begin Healing'}
+                  {isPlaying ? 'Stop Healing' : 'Begin Healing'}
                 </span>
               </button>
             </div>
+            <p className="text-[11px] text-white/60">
+              Relaxation and reflection practice — not a medical or clinical treatment.
+            </p>
           </div>
         </div>
 
         <div className="flex flex-col space-y-6">
           <AudioVisualsCard
             chakra={{ ...chakra, color: glowColor }}
-            isPlaying={isPlaying || isHealing}
-            onTogglePlay={handleToggleHealing}
+            isPlaying={isPlaying}
+            onTogglePlay={() => void handleToggleHealing()}
+            volume={volume}
+            onVolumeChange={handleVolumeChange}
+            durationMin={durationMin}
+            onDurationChange={handleDurationChange}
+            remainingSec={remainingSec}
+            pauseOnHidden={pauseOnHidden}
+            onTogglePauseOnHidden={setPauseOnHidden}
+            stats={statsQuery.data}
           />
         </div>
       </div>
@@ -407,13 +673,20 @@ function HealingWorkspace({ currentChakra = 'heart', onChakraChange }) {
 }
 
 export default function HealingPage() {
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const initialChakra = searchParams.get('chakra') || 'heart';
   const [chakra, setChakra] = useState(initialChakra);
 
+  const handleChakraChange = (nextApiChakraId) => {
+    setChakra(nextApiChakraId);
+    const next = new URLSearchParams(searchParams);
+    next.set('chakra', nextApiChakraId);
+    setSearchParams(next, { replace: true });
+  };
+
   return (
     <HealingBackdrop showFooter={false}>
-      <HealingWorkspace currentChakra={chakra} onChakraChange={setChakra} />
+      <HealingWorkspace currentChakra={chakra} onChakraChange={handleChakraChange} />
     </HealingBackdrop>
   );
 }
