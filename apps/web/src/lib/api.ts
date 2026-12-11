@@ -1,0 +1,190 @@
+import type { ConsentKind, Language, MemoryKind } from '@sai/shared';
+import { isSupabaseAuthConfigured, supabaseAuth } from './supabase.js';
+
+export interface ApiErrorPayload {
+  code: string;
+  message: string;
+  requestId?: string;
+}
+
+export class ApiClientError extends Error {
+  public readonly code: string;
+  public readonly status: number;
+  public readonly requestId?: string;
+  public readonly retryAfterSec?: number;
+
+  constructor(
+    code: string,
+    status: number,
+    message: string,
+    requestId?: string,
+    retryAfterSec?: number
+  ) {
+    super(message);
+    this.name = 'ApiClientError';
+    this.code = code;
+    this.status = status;
+    this.requestId = requestId;
+    this.retryAfterSec = retryAfterSec;
+  }
+}
+
+export const API_BASE_URL = (
+  import.meta.env.VITE_API_URL || 'http://localhost:8080'
+).replace(/\/+$/, '');
+
+let unauthorizedHandler: (() => void) | null = null;
+let mockTokenGetter: (() => string | null) | null = null;
+
+export function registerUnauthorizedHandler(handler: () => void): void {
+  unauthorizedHandler = handler;
+}
+
+export function registerMockTokenGetter(getter: (() => string | null) | null): void {
+  mockTokenGetter = getter;
+}
+
+export async function getAccessToken(): Promise<string | null> {
+  if (isSupabaseAuthConfigured && supabaseAuth) {
+    const { data } = await supabaseAuth.auth.getSession();
+    if (data.session?.access_token) {
+      return data.session.access_token;
+    }
+  }
+  if (import.meta.env.VITE_USE_MOCK_DATA === 'true' && !import.meta.env.PROD && mockTokenGetter) {
+    return mockTokenGetter();
+  }
+  return null;
+}
+
+export async function apiFetch<T>(
+  path: string,
+  options: RequestInit = {}
+): Promise<T> {
+  const token = await getAccessToken();
+  const headers = new Headers(options.headers);
+  if (!headers.has('Content-Type') && options.body && !(options.body instanceof FormData)) {
+    headers.set('Content-Type', 'application/json');
+  }
+  if (token) {
+    headers.set('Authorization', `Bearer ${token}`);
+  }
+
+  const normalizedPath = path.startsWith('/api/') ? path : `/api/v1${path.startsWith('/') ? path : `/${path}`}`;
+  const res = await fetch(`${API_BASE_URL}${normalizedPath}`, {
+    ...options,
+    headers,
+  });
+
+  if (res.status === 204) {
+    return undefined as T;
+  }
+
+  const retryAfterHeader = res.headers.get('Retry-After');
+  const retryAfterSec = retryAfterHeader ? Number(retryAfterHeader) : undefined;
+
+  let json: unknown = null;
+  try {
+    json = await res.json();
+  } catch {
+    json = null;
+  }
+
+  if (!res.ok) {
+    const errObj =
+      json && typeof json === 'object' && 'error' in json
+        ? (json as { error: ApiErrorPayload }).error
+        : null;
+    const code = errObj?.code || (res.status === 401 ? 'UNAUTHENTICATED' : 'INTERNAL');
+    const message =
+      errObj?.message || `Request failed with status ${res.status}`;
+
+    if (res.status === 401 && unauthorizedHandler) {
+      unauthorizedHandler();
+    }
+
+    throw new ApiClientError(
+      code,
+      res.status,
+      message,
+      errObj?.requestId,
+      Number.isFinite(retryAfterSec) ? retryAfterSec : undefined
+    );
+  }
+
+  return json as T;
+}
+
+export interface ProfileDto {
+  id: string;
+  email: string | null;
+  displayName: string;
+  timezone: string;
+  language: Language;
+  ageConfirmed18: boolean;
+  onboardingCompletedAt: string | null;
+  twinEnabled: boolean;
+}
+
+export interface ConsentDto {
+  id: string;
+  userId: string;
+  kind: ConsentKind;
+  version: string;
+  granted: boolean;
+  createdAt: string;
+}
+
+export interface MeResponse {
+  profile: ProfileDto;
+  consents: Partial<Record<ConsentKind, ConsentDto>>;
+}
+
+export interface MemoryItemDto {
+  id: string;
+  kind: MemoryKind;
+  content: string;
+  confidence: number;
+  active: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export const apiClient = {
+  getMe: () => apiFetch<MeResponse>('/me'),
+  patchMe: (patch: {
+    displayName?: string;
+    timezone?: string;
+    language?: Language;
+    ageConfirmed18?: boolean;
+    onboardingCompleted?: boolean;
+  }) =>
+    apiFetch<MeResponse>('/me', {
+      method: 'PATCH',
+      body: JSON.stringify(patch),
+    }),
+  deleteAccount: () =>
+    apiFetch<{ jobId: string; status: string }>('/me', {
+      method: 'DELETE',
+      body: JSON.stringify({ confirm: 'DELETE' }),
+    }),
+  getConsents: () =>
+    apiFetch<{
+      latest: Partial<Record<ConsentKind, ConsentDto>>;
+      history: ConsentDto[];
+    }>('/consents'),
+  recordConsent: (input: { kind: ConsentKind; version: string; granted: boolean }) =>
+    apiFetch<{ consent: ConsentDto }>('/consents', {
+      method: 'POST',
+      body: JSON.stringify(input),
+    }),
+  listMemory: () => apiFetch<{ items: MemoryItemDto[] }>('/memory'),
+  updateMemory: (id: string, patch: { content?: string; kind?: MemoryKind; active?: boolean }) =>
+    apiFetch<{ item: MemoryItemDto }>(`/memory/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      body: JSON.stringify(patch),
+    }),
+  deleteMemory: (id: string) =>
+    apiFetch<void>(`/memory/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+  forgetAllMemory: () => apiFetch<void>('/memory', { method: 'DELETE' }),
+};
