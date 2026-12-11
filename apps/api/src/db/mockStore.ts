@@ -186,6 +186,29 @@ export interface MockFaceDescriptor {
   createdAt: string;
 }
 
+export interface MockTwinSoulCard {
+  unlocked: boolean;
+  intuitiveAlignment: number | null;
+  neuralFocus: number | null;
+  lifeScore: number | null;
+  topChakra: string | null;
+  archetype: string | null;
+  tagline: string | null;
+  asOf: string | null;
+}
+
+export interface MockTwinProfile {
+  userId: string;
+  twinName: string;
+  avatarPath: string | null;
+  avatarDataUrl: string | null;
+  filter: 'none' | 'dramatic' | 'ethereal' | 'mystic';
+  auraIntensity: number;
+  soulCard: MockTwinSoulCard | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
 class InMemoryStore {
   public profiles = new Map<string, MockProfile>();
   public consents = new Map<string, MockConsent[]>();
@@ -201,6 +224,7 @@ class InMemoryStore {
   public healingSessions: MockHealingSession[] = [];
   public auraScans: MockAuraScan[] = [];
   public faceDescriptors: MockFaceDescriptor[] = [];
+  public twinProfiles = new Map<string, MockTwinProfile>();
   public deletedUsers = new Set<string>();
 
   getOrCreateProfile(userId: string): MockProfile {
@@ -240,6 +264,7 @@ class InMemoryStore {
     this.healingSessions = [];
     this.auraScans = [];
     this.faceDescriptors = [];
+    this.twinProfiles.clear();
     this.deletedUsers.clear();
   }
 }

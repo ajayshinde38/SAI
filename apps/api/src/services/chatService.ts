@@ -5,6 +5,7 @@ import { buildChatContext, type ContextMemoryItem } from '../ai/context/builder.
 import { createDeepSeekClient, type ChatMessageInput } from '../ai/deepseek.js';
 import { SAFETY_PROMPT_VERSION } from '../ai/prompts/safety.js';
 import { SAI_PROMPT_VERSION } from '../ai/prompts/sai.js';
+import { buildTwinPersonaPrompt, TWIN_PROMPT_VERSION } from '../ai/prompts/twin.js';
 import { crisisReply, precheckSafety, type SafetyLevel } from '../ai/safety/precheck.js';
 import {
   createInitialSessionState,
@@ -19,9 +20,11 @@ import { mockStore, type MockMessage, type MockSession } from '../db/mockStore.j
 import { createUserClient, getServiceClient } from '../db/supabase.js';
 import { enqueueJob } from '../jobs/queue.js';
 import { AppError } from '../middleware/error.js';
-import { listActions } from './insightService.js';
+import { hasConsent } from './consentService.js';
+import { listActions, listInsights } from './insightService.js';
 import { getMe } from './meService.js';
 import { listMemory } from './memoryService.js';
+import { getTwinState } from './twinService.js';
 import {
   acquireUserStreamLock,
   checkDailyMessageCap,
@@ -73,6 +76,7 @@ function buildFallbackTitle(message: string): string {
 
 interface SessionDetail {
   id: string;
+  kind: SessionKind;
   stage: SaiStage;
   title: string | null;
   summary: string | null;
@@ -80,6 +84,56 @@ interface SessionDetail {
   state: ReturnType<typeof createInitialSessionState>;
   safetyMode: boolean;
   messageCount: number;
+}
+
+async function resolveTwinPromptConfig(
+  env: AppEnv,
+  userId: string,
+  accessToken: string,
+  userName: string
+): Promise<{
+  promptVersion: string;
+  systemPromptOverride: string;
+  extraContextLines: string[];
+}> {
+  if (!env.FEATURE_TWIN) {
+    throw new AppError('NOT_FOUND', 404, 'Digital Twin feature is disabled');
+  }
+  const consented = await hasConsent(env, userId, 'twin', accessToken);
+  if (!consented) {
+    throw new AppError('CONSENT_REQUIRED', 403, 'Digital Twin consent is required.');
+  }
+
+  const [twinState, insights] = await Promise.all([
+    getTwinState(env, userId, accessToken),
+    listInsights(env, userId, accessToken),
+  ]);
+
+  const twinName = twinState.profile?.twinName || `${userName} 2.0`;
+  const extraContextLines: string[] = [];
+
+  if (insights.length > 0) {
+    extraContextLines.push(
+      `Recent SAI insights:\n${insights
+        .slice(0, 6)
+        .map((i) => `- ${i.insight}`)
+        .join('\n')}`
+    );
+  }
+
+  if (twinState.soulCard.unlocked) {
+    extraContextLines.push(
+      `Soul Card snapshot: Life Score ${twinState.soulCard.lifeScore ?? 50}/100, Intuitive Alignment ${twinState.soulCard.intuitiveAlignment ?? 50}%, Neural Focus ${twinState.soulCard.neuralFocus ?? 50}%, Top Chakra: ${twinState.soulCard.topChakra ?? 'Heart Chakra'}${twinState.soulCard.archetype ? `, Current Archetype: ${twinState.soulCard.archetype}` : ''}.`
+    );
+  } else {
+    extraContextLines.push('Soul Card status: Telemetry not yet unlocked.');
+  }
+
+  return {
+    promptVersion: TWIN_PROMPT_VERSION,
+    systemPromptOverride: buildTwinPersonaPrompt(twinName, userName),
+    extraContextLines,
+  };
 }
 
 async function loadOrCreateSession(
@@ -99,6 +153,7 @@ async function loadOrCreateSession(
       }
       return {
         id: existing.id,
+        kind: existing.kind,
         stage: (existing.stage as SaiStage) || 'exploration',
         title: existing.title,
         summary: existing.summary,
@@ -129,6 +184,7 @@ async function loadOrCreateSession(
     mockStore.messages.set(created.id, []);
     return {
       id: created.id,
+      kind: created.kind,
       stage: 'exploration',
       title: null,
       summary: null,
@@ -143,7 +199,7 @@ async function loadOrCreateSession(
   if (sessionId) {
     const { data, error } = await supabase
       .from('chat_sessions')
-      .select('id, stage, title, summary, summarized_until, state, safety_mode, message_count')
+      .select('id, kind, stage, title, summary, summarized_until, state, safety_mode, message_count')
       .eq('id', sessionId)
       .eq('user_id', userId)
       .maybeSingle();
@@ -151,6 +207,7 @@ async function loadOrCreateSession(
     if (!data) throw new AppError('NOT_FOUND', 404, 'Session not found');
     const row = data as {
       id: string;
+      kind: SessionKind;
       stage: SaiStage;
       title: string | null;
       summary: string | null;
@@ -161,6 +218,7 @@ async function loadOrCreateSession(
     };
     return {
       id: row.id,
+      kind: row.kind || kind,
       stage: row.stage || 'exploration',
       title: row.title,
       summary: row.summary,
@@ -181,6 +239,7 @@ async function loadOrCreateSession(
   const row = data as { id: string };
   return {
     id: row.id,
+    kind,
     stage: 'exploration',
     title: null,
     summary: null,
@@ -419,6 +478,16 @@ export async function handleChatStream(
   });
 
   try {
+    if (input.kind === 'twin') {
+      if (!env.FEATURE_TWIN) {
+        throw new AppError('NOT_FOUND', 404, 'Digital Twin feature is disabled');
+      }
+      const allowed = await hasConsent(env, userId, 'twin', accessToken);
+      if (!allowed) {
+        throw new AppError('CONSENT_REQUIRED', 403, 'Digital Twin consent is required.');
+      }
+    }
+
     // Load context in parallel with safety pre-check (Part 4.2 step 5)
     const [safety, meData, session, memories, openActions] = await Promise.all([
       precheckSafety(env, input.message, deepseek),
@@ -545,7 +614,17 @@ export async function handleChatStream(
       history: priorHistory,
       latestUserMessage: input.message,
       maxHistoryTokens: env.MAX_HISTORY_TOKENS,
+      ...(session.kind === 'twin'
+        ? await resolveTwinPromptConfig(
+            env,
+            userId,
+            accessToken,
+            meData.profile.displayName || 'Seeker'
+          )
+        : {}),
     });
+
+    const activePromptVersion = session.kind === 'twin' ? TWIN_PROMPT_VERSION : SAI_PROMPT_VERSION;
 
     const maxTokens = STAGE_MAX_TOKENS[activeStage] ?? STAGE_MAX_TOKENS.exploration;
     let fullText = '';
@@ -577,7 +656,7 @@ export async function handleChatStream(
             clientMsgId: null,
             safetyLevel: safety.level,
             model: env.USE_MOCK_LLM ? 'mock-llm' : env.DEEPSEEK_MODEL,
-            promptVersion: SAI_PROMPT_VERSION,
+            promptVersion: activePromptVersion,
             tokensIn: usage.in,
             tokensOut: usage.out,
           });
@@ -604,7 +683,7 @@ export async function handleChatStream(
       clientMsgId: null,
       safetyLevel: safety.level,
       model: env.USE_MOCK_LLM ? 'mock-llm' : env.DEEPSEEK_MODEL,
-      promptVersion: SAI_PROMPT_VERSION,
+      promptVersion: activePromptVersion,
       tokensIn: usage.in,
       tokensOut: usage.out,
     });
@@ -728,6 +807,17 @@ export async function handleChatRegenerate(
     const lastUser = [...history].reverse().find((m) => m.role === 'user');
     const priorWithoutLast = history.slice(0, -1);
 
+    const regenTwinConfig =
+      session.kind === 'twin'
+        ? await resolveTwinPromptConfig(
+            env,
+            userId,
+            accessToken,
+            meData.profile.displayName || 'Seeker'
+          )
+        : null;
+    const regenPromptVersion = regenTwinConfig?.promptVersion ?? SAI_PROMPT_VERSION;
+
     const messages = buildChatContext({
       userName: meData.profile.displayName || 'Seeker',
       language: meData.profile.language || 'en',
@@ -746,6 +836,7 @@ export async function handleChatRegenerate(
       history: priorWithoutLast,
       latestUserMessage: lastUser?.content || '',
       maxHistoryTokens: env.MAX_HISTORY_TOKENS,
+      ...(regenTwinConfig ?? {}),
     });
 
     heartbeat = initSseResponse(res);
@@ -780,7 +871,7 @@ export async function handleChatRegenerate(
             clientMsgId: null,
             safetyLevel: 'none',
             model: env.USE_MOCK_LLM ? 'mock-llm' : env.DEEPSEEK_MODEL,
-            promptVersion: SAI_PROMPT_VERSION,
+            promptVersion: regenPromptVersion,
             tokensIn: usage.in,
             tokensOut: usage.out,
           });
@@ -803,7 +894,7 @@ export async function handleChatRegenerate(
       clientMsgId: null,
       safetyLevel: 'none',
       model: env.USE_MOCK_LLM ? 'mock-llm' : env.DEEPSEEK_MODEL,
-      promptVersion: SAI_PROMPT_VERSION,
+      promptVersion: regenPromptVersion,
       tokensIn: usage.in,
       tokensOut: usage.out,
     });

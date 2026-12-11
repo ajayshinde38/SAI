@@ -19,6 +19,7 @@ import { createMeRouter } from './routes/me.js';
 import { createMemoryRouter } from './routes/memory.js';
 import { createSessionsRouter } from './routes/sessions.js';
 import { createAnalysisRouter, createTelemetryRouter } from './routes/telemetry.js';
+import { createTwinRouter } from './routes/twin.js';
 
 export function createApp(env: AppEnv): Express {
   const app = express();
@@ -50,7 +51,12 @@ export function createApp(env: AppEnv): Express {
       credentials: true,
     })
   );
-  app.use(express.json({ limit: BODY_LIMITS.default }));
+  app.use((req, res, next) => {
+    const parser = express.json({
+      limit: req.path === '/api/v1/twin/avatar' ? '3mb' : BODY_LIMITS.default,
+    });
+    parser(req, res, next);
+  });
 
   const v1 = express.Router();
   const requireAuth = createAuthMiddleware(env);
@@ -71,6 +77,7 @@ export function createApp(env: AppEnv): Express {
   v1.use('/telemetry', requireAuth, defaultRateLimit, createTelemetryRouter(env));
   v1.use('/healing', requireAuth, defaultRateLimit, createHealingRouter(env));
   v1.use('/aura', requireAuth, defaultRateLimit, createAuraRouter(env));
+  v1.use('/twin', requireAuth, createTwinRouter(env));
 
   app.use('/api/v1', v1);
   app.use(notFoundHandler);

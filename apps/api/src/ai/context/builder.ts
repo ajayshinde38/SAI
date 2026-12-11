@@ -30,6 +30,7 @@ export interface BuildContextInput {
   latestUserMessage: string;
   maxHistoryTokens: number;
   systemPromptOverride?: string;
+  extraContextLines?: string[];
 }
 
 export function estimateTokens(text: string): number {
@@ -73,6 +74,9 @@ export function buildChatContext(input: BuildContextInput): ChatMessageInput[] {
     contextLines.push(
       `Open reflection actions:\n${input.openActions.map((a) => `- ${a.description}`).join('\n')}`
     );
+  }
+  if (input.extraContextLines && input.extraContextLines.length > 0) {
+    contextLines.push(...input.extraContextLines);
   }
 
   contextLines.push(
