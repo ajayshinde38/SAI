@@ -123,4 +123,11 @@ describe('Face-scan removal regressions', () => {
     const policy = headers.find((h: { key: string; value: string }) => h.key === 'Permissions-Policy');
     expect(policy?.value).toBe('camera=(), microphone=(self)');
   });
+
+  it('provides a Sign In option on /register and redirects onboarded users', () => {
+    const registerSrc = fs.readFileSync(path.join(webRoot, 'src/pages/RegisterPage.jsx'), 'utf8');
+    expect(registerSrc).toContain("openAuthModal('signin')");
+    expect(registerSrc).toContain('Already have an account? Sign In');
+    expect(registerSrc).toContain('onboardingCompletedAt');
+  });
 });

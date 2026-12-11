@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import AuroraBackground from '../components/AuroraBackground';
 import { InputField, OtpInput, StepIndicator } from '../components/FormControls';
 import ToastBanner from '../components/ToastBanner';
@@ -37,8 +37,11 @@ function loadDraft() {
 
 export default function RegisterPage() {
   const navigate = useNavigate();
+  const location = useLocation();
   const { isSignedIn, user, profile, refreshProfile, openAuthModal } = useAppAuth();
   const draft = loadDraft();
+  const rawFrom = location.state?.from?.pathname;
+  const redirectTo = rawFrom && rawFrom !== '/register' ? rawFrom : '/soul-matrix';
 
   const [step, setStep] = useState(() => (typeof draft?.step === 'number' ? draft.step : 0));
   const [saving, setSaving] = useState(false);
@@ -104,6 +107,19 @@ export default function RegisterPage() {
       setForm((prev) => ({ ...prev, email: user.email }));
     }
   }, [user?.email, form.email]);
+
+  useEffect(() => {
+    if (isSignedIn && profile?.onboardingCompletedAt && step < 3) {
+      try {
+        if (typeof window !== 'undefined' && window.localStorage) {
+          window.localStorage.removeItem(DRAFT_KEY);
+        }
+      } catch {
+        // ignore
+      }
+      navigate(redirectTo, { replace: true });
+    }
+  }, [isSignedIn, profile?.onboardingCompletedAt, step, navigate, redirectTo]);
 
   const updateField = (key, val) => {
     setForm((prev) => ({ ...prev, [key]: val }));
@@ -360,6 +376,17 @@ export default function RegisterPage() {
             <button className="register-primary-btn" onClick={handleStep0Continue}>
               Continue →
             </button>
+            {!isSignedIn && (
+              <div style={{ marginTop: 14, textAlign: 'center' }}>
+                <button
+                  type="button"
+                  className="register-secondary-btn"
+                  onClick={() => openAuthModal('signin')}
+                >
+                  Already have an account? Sign In
+                </button>
+              </div>
+            )}
           </div>
         )}
 
@@ -481,16 +508,14 @@ export default function RegisterPage() {
                     </>
                   )}
 
-                  {!isSupabaseAuthConfigured && (
-                    <button
-                      type="button"
-                      className="register-secondary-btn"
-                      onClick={() => openAuthModal('signin')}
-                      style={{ marginTop: 12 }}
-                    >
-                      Open Sign-In Options
-                    </button>
-                  )}
+                  <button
+                    type="button"
+                    className="register-secondary-btn"
+                    onClick={() => openAuthModal('signin')}
+                    style={{ marginTop: 12 }}
+                  >
+                    Already have an account? Sign In
+                  </button>
                 </>
               )}
             </div>
