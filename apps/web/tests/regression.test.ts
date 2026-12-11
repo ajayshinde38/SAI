@@ -1,0 +1,126 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { describe, expect, it } from 'vitest';
+import type { TelemetryLatestResponse } from '@sai/shared';
+import { pickRecommendedChakra } from '../src/utils/healingPreselect.js';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const webRoot = path.resolve(__dirname, '..');
+
+function makeSnapshot(overrides: Partial<TelemetryLatestResponse['chakras']> = {}): TelemetryLatestResponse {
+  const base = { score: 65, confidence: 70 };
+  return {
+    asOf: '2026-12-11T10:00:00.000Z',
+    analysisVersion: '1.0',
+    formulaVersion: 'sum-v1',
+    overallConfidence: 70,
+    earlyEstimate: false,
+    lifeScore: 68,
+    world: { business: base, family: base, friend: base },
+    karma: { truth: base, consciousness: base, energy: base },
+    maslow8: {
+      physiological: base,
+      safety: base,
+      belonging_love: base,
+      esteem: base,
+      cognitive: base,
+      aesthetic: base,
+      self_actualization: base,
+      transcendence: base,
+    },
+    maslow5: {
+      physiological: base,
+      safety_order: base,
+      belonging: base,
+      self_esteem: base,
+      actualization: base,
+    },
+    chakras: {
+      root: base,
+      sacral: base,
+      solar_plexus: base,
+      heart: base,
+      throat: base,
+      third_eye: base,
+      crown: base,
+      weakChakras: [],
+      ...overrides,
+    },
+    growth: {
+      collectiveIntelligence: base,
+      globalConsciousness: base,
+      balancedThinking: base,
+    },
+    themes: { primary: [], secondary: [], blockages: [] },
+    sessionsAnalyzed: 1,
+  };
+}
+
+describe('Healing preselection fallback', () => {
+  it('prefers the first weakChakras entry when present', () => {
+    const snap = makeSnapshot({
+      weakChakras: ['throat', 'root'],
+      solar_plexus: { score: 20, confidence: 20 },
+    });
+    expect(pickRecommendedChakra(snap)).toBe('throat');
+  });
+
+  it('falls back to the lowest confident chakra (>= 40) when weakChakras is empty', () => {
+    const snap = makeSnapshot({
+      weakChakras: [],
+      root: { score: 25, confidence: 15 }, // low confidence -> ignored
+      sacral: { score: 48, confidence: 55 },
+      heart: { score: 60, confidence: 70 },
+    });
+    expect(pickRecommendedChakra(snap)).toBe('sacral');
+  });
+
+  it('defaults to heart when no confident chakra or no snapshot exists', () => {
+    expect(pickRecommendedChakra(null)).toBe('heart');
+    const lowConf = makeSnapshot({
+      weakChakras: [],
+      root: { score: 30, confidence: 10 },
+      sacral: { score: 30, confidence: 10 },
+      solar_plexus: { score: 30, confidence: 10 },
+      heart: { score: 30, confidence: 10 },
+      throat: { score: 30, confidence: 10 },
+      third_eye: { score: 30, confidence: 10 },
+      crown: { score: 30, confidence: 10 },
+    });
+    expect(pickRecommendedChakra(lowConf)).toBe('heart');
+  });
+});
+
+describe('Face-scan removal regressions', () => {
+  it('redirects /scan and /aura to /soul-matrix and removes ScanPage', () => {
+    const appSrc = fs.readFileSync(path.join(webRoot, 'src/App.jsx'), 'utf8');
+    expect(appSrc).toContain('<Route path="/scan" element={<Navigate to="/soul-matrix" replace />} />');
+    expect(appSrc).toContain('<Route path="/aura" element={<Navigate to="/soul-matrix" replace />} />');
+    expect(appSrc).not.toContain('ScanPage');
+    expect(fs.existsSync(path.join(webRoot, 'src/pages/ScanPage.jsx'))).toBe(false);
+    expect(fs.existsSync(path.join(webRoot, 'public/models'))).toBe(false);
+  });
+
+  it('does not call getUserMedia anywhere in apps/web/src', () => {
+    const srcDir = path.join(webRoot, 'src');
+    const walk = (dir: string): string[] =>
+      fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+        const full = path.join(dir, entry.name);
+        return entry.isDirectory() ? walk(full) : [full];
+      });
+
+    for (const file of walk(srcDir)) {
+      const content = fs.readFileSync(file, 'utf8');
+      expect(content.toLowerCase()).not.toContain('getusermedia');
+      expect(content.toLowerCase()).not.toContain('face-api');
+    }
+  });
+
+  it('sets Permissions-Policy blocking camera while allowing self microphone', () => {
+    const vercel = JSON.parse(fs.readFileSync(path.join(webRoot, 'vercel.json'), 'utf8'));
+    const headers = vercel.headers?.[0]?.headers ?? [];
+    const policy = headers.find((h: { key: string; value: string }) => h.key === 'Permissions-Policy');
+    expect(policy?.value).toBe('camera=(), microphone=(self)');
+  });
+});

@@ -90,7 +90,7 @@ describe('Phase 7: Digital Twin profile, Soul Card, avatar upload, and Twin chat
       .send({ kind: 'twin', version: 'v1', granted: true })
       .expect(201);
 
-    // Seed telemetry + aura scan -> Soul Card unlocks with deterministic metrics
+    // Seed telemetry -> Soul Card unlocks with deterministic metrics computed purely from telemetry
     const validated = validateAndCapTelemetry(
       {
         analysis_version: '1.0',
@@ -169,25 +169,6 @@ describe('Phase 7: Digital Twin profile, Soul Card, avatar upload, and Twin chat
       lifeScore: derived.lifeScore,
       updatedAt: '2026-12-11T10:00:00.000Z',
     });
-    mockStore.auraScans.push({
-      id: crypto.randomUUID(),
-      userId,
-      emotions: {
-        happy: 0.7,
-        neutral: 0.2,
-        sad: 0.02,
-        angry: 0.01,
-        fearful: 0.02,
-        disgusted: 0.01,
-        surprised: 0.04,
-      },
-      dominantEmotion: 'happy',
-      energyBand: 'high',
-      archetype: 'Radiant Creator',
-      chakra: 'heart',
-      frequencyHz: 639,
-      createdAt: '2026-12-11T10:05:00.000Z',
-    });
 
     const saved = await request(app)
       .put('/api/v1/twin')
@@ -200,7 +181,7 @@ describe('Phase 7: Digital Twin profile, Soul Card, avatar upload, and Twin chat
     expect(saved.body.soulCard.intuitiveAlignment).toBe(76);
     expect(saved.body.soulCard.neuralFocus).toBe(73);
     expect(saved.body.soulCard.topChakra).toBe('Third Eye Chakra');
-    expect(saved.body.soulCard.archetype).toBe('Radiant Creator');
+    expect(saved.body.soulCard.archetype).toBeUndefined();
     expect(saved.body.soulCard.tagline.split(/\s+/).length).toBeLessThanOrEqual(18);
 
     // Invalid magic bytes rejected

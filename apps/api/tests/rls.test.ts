@@ -94,19 +94,6 @@ describe.skipIf(!hasSupabaseCreds)('Supabase RLS isolation (User A vs User B)', 
       chakra: 'heart',
       frequency_hz: 639,
     });
-    await clientA.from('aura_scans').insert({
-      user_id: userAId,
-      emotions: { happy: 0.9 },
-      dominant_emotion: 'happy',
-      energy_band: 'high',
-      archetype: 'Radiant Creator',
-      chakra: 'heart',
-      frequency_hz: 639,
-    });
-    await clientA.from('face_descriptors').insert({
-      user_id: userAId,
-      embedding: `[${new Array(128).fill(0.01).join(',')}]`,
-    });
     await clientA.from('twin_profiles').insert({
       user_id: userAId,
       twin_name: 'A Twin',
@@ -153,8 +140,6 @@ describe.skipIf(!hasSupabaseCreds)('Supabase RLS isolation (User A vs User B)', 
     'user_insights',
     'user_actions',
     'healing_sessions',
-    'aura_scans',
-    'face_descriptors',
     'twin_profiles',
     'session_analysis',
     'telemetry_snapshots',

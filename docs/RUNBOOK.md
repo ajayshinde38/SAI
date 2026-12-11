@@ -53,13 +53,11 @@
 Set in API environment and restart API + Worker:
 - `FEATURE_TWIN=false`: Immediately returns `404` for `/api/v1/twin*` and `kind='twin'` chat requests.
 - `FEATURE_HEALING=false`: Disables `/api/v1/healing/*` session tracking endpoints.
-- `FEATURE_AURA=false`: Disables `/api/v1/aura/*` scan storage (`DELETE /api/v1/aura/face-data` remains accessible for user erasure rights).
-- `FEATURE_FACE_VERIFY=false`: Disables 1:1 `face_descriptors` enrollment and verification.
 
 ---
 
 ## 6. Handling User Export & Hard Deletion Requests
-- **Self-service Export**: Users click Settings → *Export My Data (JSON)* (`POST /api/v1/me/export`), or support can enqueue `build_export`. Never include `face_descriptors` vectors unless explicitly requested in a biometric extract.
+- **Self-service Export**: Users click Settings → *Export My Data (JSON)* (`POST /api/v1/me/export`), or support can enqueue `build_export`.
 - **Self-service Deletion**: Users enter `DELETE` in Settings (`DELETE /api/v1/me`), which queues `delete_account`:
   1. Removes user avatar objects from private bucket `twin-avatars`.
   2. Calls `supabase.auth.admin.deleteUser(userId)` which cascades across `profiles` and all user tables.

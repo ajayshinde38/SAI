@@ -15,7 +15,6 @@
 | Build Tool | Vite | `vite` `^6.2.0`, `@vitejs/plugin-react` `^4.3.4` |
 | Package Manager | npm (`package-lock.json`) | Node ESM (`"type": "module"`) |
 | Auth / DB Clients (current) | `@clerk/clerk-react` (`^5.25.0`) with local modal fallback; `@supabase/supabase-js` (`^2.49.1`) direct browser queries | Clerk inactive without `VITE_CLERK_PUBLISHABLE_KEY` |
-| Face / Emotion AI | `@vladmandic/face-api` (`^1.7.14`) | Local models in `public/models/` + CDN fallbacks |
 | Audio | Web Audio API (`AudioContext`, `OscillatorNode`, `GainNode`) | `src/services/audioService.js` |
 | Markdown | `marked` (`^15.0.7`) | Rendered via `dangerouslySetInnerHTML` without HTML sanitizer |
 
@@ -33,7 +32,7 @@ npm run preview   # Preview production build
 
 ### 2.1 `SplashScreen` (`src/components/SplashScreen.jsx`, rendered in `src/App.jsx`)
 - **Interactive elements**: Full-screen clickable/tappable container (`onClick`, `onTouchEnd`, `role="button"`, auto-dismisses at `2200ms`/`3200ms`).
-- **Should do**: Show on initial load, then route based on auth + onboarding status (Part 4.1: unauthenticated → auth/register; authenticated without `onboarding_completed_at` → onboarding; completed → `/chat` or `/scan`).
+- **Should do**: Show on initial load, then route based on auth + onboarding status (Part 4.1: unauthenticated → auth/register; authenticated without `onboarding_completed_at` → onboarding; completed → `/chat` or `/soul-matrix`).
 - **API needed**: `GET /api/v1/me` (after auth check).
 - **State needed**: `authLoaded`, `session`, `profile.onboardingCompletedAt`.
 - **Missing states**: Auth-loading gate before routing so protected screens don't flash before redirect.
@@ -41,24 +40,23 @@ npm run preview   # Preview production build
 ### 2.2 `Navbar` + Slide-out Navigation Drawer (`src/components/Navbar.jsx`)
 Hidden on `/twin-chat` and `/chat`. Visible when `user` is truthy or on `/digital-twin` / `/soul-matrix`.
 - **Interactive elements**:
-  - Brand logo/title click → navigates to `/soul-matrix` (if `user`) or `/scan`.
+  - Brand logo/title click → navigates to `/soul-matrix` (if `user`) or `/register`.
   - Hamburger menu toggle (`aria-label="Toggle navigation menu"`) → opens/closes right drawer.
   - Drawer Close button (`✕`) & backdrop click → closes drawer.
   - `NAV_ITEMS` buttons:
     - `💬 Chat-SAI` (`/chat`) → currently redirects externally via `window.location.href = getChatAppUrl(...)`. **Needs wiring** to in-app SAI Chat (or confirmed external redirect).
     - `🤖 Chat-TWIN` (`/twin-chat`, `requiresUser: true`) → opens Twin chat if `twin_enabled` & `FEATURE_TWIN=true`, else `/digital-twin` setup.
-    - `✨ Act-Scan` (`/scan`)
     - `🔮 Act-Heal Me` (`/healing`)
     - `👤 Edit-Digital Twin` (`/digital-twin`, `requiresUser: true`)
     - `🌌 View-Life on DashBoard` (`/soul-matrix`)
-  - `🚪 Sign Out & Reset Session` button → currently clears all `localStorage` and writes a guest object `'Kaal'`. **Should do**: call auth sign-out, clear client query cache, redirect to `/scan` or login.
+  - `🚪 Sign Out & Reset Session` button → currently clears all `localStorage` and writes a guest object `'Kaal'`. **Should do**: call auth sign-out, clear client query cache, redirect to `/register` or login.
 - **API needed**: `GET /api/v1/me`, `GET /api/v1/twin` (or profile `twin_enabled`).
 - **Missing states**: Link/entry to **Settings / Privacy ("What SAI remembers", Export, Delete Account)** and **Methodology / Legal** pages (Part 4.1, 4.10).
 
 ### 2.3 `AuthProvider` / `AuthWrapper` (`src/context/AuthWrapper.jsx`) & `ProtectedRoute` (`src/components/ProtectedRoute.jsx`)
 - **Interactive elements (LocalAuthProvider fallback modal)**:
   - Close (`X`) button, overlay click.
-  - Sign Up mode: First Name, Last Name, Email Address, Password inputs, `Create Account & Unlock Scan` submit button.
+  - Sign Up mode: First Name, Last Name, Email Address, Password inputs, `Create Account` submit button.
   - Sign In mode: Email Address, Password inputs, `Sign In` submit button.
   - `Quick Continue as Demo User (kaal@kaalquant.com)` button (**must be gated behind `USE_MOCK_DATA=true` / non-production**).
   - `Sign In` / `Sign Up` mode-switch links.
@@ -69,25 +67,7 @@ Hidden on `/twin-chat` and `/chat`. Visible when `user` is truthy or on `/digita
 
 ## 3. Screen-by-Screen & Interactive Element Wiring Map
 
-### 3.1 `/scan` — Aura Scanner (`src/pages/ScanPage.jsx`)
-- **Interactive elements**:
-  1. `Enable Webcam` button (overlay) & `Allow Camera Access` button (Camera Modal) + Modal close.
-  2. `Rescan Aura` button (after scan completes).
-  3. `Sign In` (`AppSignInButton`) / `Sign Up` (`AppSignUpButton`) / `AppUserButton` in Account Authentication card.
-  4. `Continue to Chat` bottom CTA button (currently navigates externally to `getChatAppUrl()`).
-  5. `Aura Sticker Studio` modal (defined in state `studioOpen`, though no trigger button currently opens it in JSX): theme selector buttons (`AURA_THEMES`), `Download PNG Sticker` button (currently only shows a toast!), `Instagram Story` button (currently only shows a toast!).
-- **What it should do (Part 4.8)**:
-  - Show explicit **biometric consent (`face_scan`)** modal before accessing camera, with "Not now" decline option.
-  - Lazy-load `@vladmandic/face-api` models **only** from `/public/models` (remove CDN fallbacks in `faceRecognitionService.js`).
-  - Average expression probabilities over ~3 seconds of frames; compute dominant emotion + `energy_band` (`high`/`low`) + deterministic 14-archetype + Chakra/Hz mapping (`auraService`).
-  - Send **only** emotion vector, dominant emotion, energy band, archetype, chakra, frequency to `POST /api/v1/aura/scans` (**never store images/video frames**).
-  - Optional 128-D face descriptor storage/1:1 verify only under explicit `face_descriptor` consent and `FEATURE_FACE_VERIFY=true`.
-  - "Start healing" / suggested chakra action linking to `/healing?chakra=...`; `Continue to Chat` navigates to in-app `/chat`.
-- **API endpoints needed**: `POST /api/v1/consents`, `POST /api/v1/aura/scans`, `GET /api/v1/aura/scans`, `POST /api/v1/aura/descriptor` (flagged), `POST /api/v1/aura/verify` (flagged).
-- **State needed**: `cameraPermission`, `faceConsentGranted`, `modelsState` (`idle|loading|ready|error`), `scanProgress`, `scanResult`, `error`.
-- **Missing states**: Explicit camera-denied error card with retry/skip; no-face / multiple-faces / poor-lighting recovery prompts; model-load failure state; loading spinner while saving scan; explicit `face_scan` consent prompt with decline path.
-
-### 3.2 `/register` — Onboarding / Registration Wizard (`src/pages/RegisterPage.jsx`)
+### 3.1 `/register` — Onboarding / Registration Wizard (`src/pages/RegisterPage.jsx`)
 - **Interactive elements**:
   - Step 0: `First Name`, `Last Name`, `Age`, `GenderPicker` (`Male`, `Female`, `Non-Binary`, `Other`), `Profession`, `Continue →`.
   - Step 1: `Phone Number`, `Send OTP` / `Resend OTP`, `OtpInput` (6 digits), `Verify ✓`, `← Back`.
@@ -148,7 +128,7 @@ Hidden on `/twin-chat` and `/chat`. Visible when `user` is truthy or on `/digita
 ### 3.6 `/travel` (`src/pages/TravelPage.jsx`)
 - **Interactive elements**:
   - `← Back` (`/healing`), `Proceed to Register →` (`/register`).
-  - 3 active channel toggles (`Spatial Solfeggio Audio`, `Cosmic Aura Light Spectrum`, `Earth Grounding Pulse 7.83 Hz`).
+  - 3 active channel toggles (`Spatial Solfeggio Audio`, `Cosmic Light Spectrum`, `Earth Grounding Pulse 7.83 Hz`).
   - Session duration selector (`15m`, `30m`, `45m`, `60m`, `90m`).
   - Solfeggio frequency grid (`396–963 Hz`).
   - Play/Pause toggle button (`playSolfeggioTone` / `stopSolfeggioTone`).
@@ -156,13 +136,13 @@ Hidden on `/twin-chat` and `/chat`. Visible when `user` is truthy or on `/digita
 
 ### 3.7 `/digital-twin` — Twin Setup & Soul Card (`src/pages/DigitalTwinPage.jsx`)
 - **Interactive elements**:
-  - Step 1 (`TwinSetupStep`): `Upload Photo` button (`<input type="file">`), B&W Filter buttons (`Dramatic`, `Ethereal`, `Noir`), Sacred Ring buttons (`Halo`, `Grid`, `Matrix`), `Aura Glow Intensity` range slider (`20–100`), `Synthesize & View Soul Card` button.
+  - Step 1 (`TwinSetupStep`): `Upload Photo` button (`<input type="file">`), B&W Filter buttons (`Dramatic`, `Ethereal`, `Noir`), Sacred Ring buttons (`Halo`, `Grid`, `Matrix`), `Ring Glow Intensity` range slider (`20–100`), `Synthesize & View Soul Card` button.
   - Step 2 (`SoulMatrixCardStep`): `Chat With Digital Twin 🤖` (`navigate('/twin-chat')`), `Share Soul Card` (currently only sets `copied=true` without copying or generating an image!), `Workspace` toggle (`showWorkspace`), `Edit Twin Name & Photo`.
 - **What it should do (Part 4.9)**:
   - Check `twin` consent before saving/synthesizing; allow editing twin name (default `{firstName} 2.0`).
   - Upload photo to backend (`POST /api/v1/twin/avatar` → Supabase Storage `twin-avatars`, max 2 MB jpeg/png/webp, signed URL); save settings (`PUT /api/v1/twin`).
-  - `POST /api/v1/twin/synthesize` computes real Soul Card from telemetry snapshots (`Intuitive Alignment`, `Neural Focus`, Life Score, top chakra, latest aura archetype, LLM tagline max 18 words) — **if telemetry missing, show "Chat with SAI first to unlock your Soul Card"** instead of hardcoded `98.4%` / `99.1%`.
-  - `Share Soul Card`: generate client-side image (Twin name, archetype, 2 scores — no personal text) + Web Share API / PNG download.
+  - `POST /api/v1/twin/synthesize` computes real Soul Card from telemetry snapshots (`Intuitive Alignment`, `Neural Focus`, Life Score, top chakra, LLM tagline max 18 words) — **if telemetry missing, show "Chat with SAI first to unlock your Soul Card"** instead of hardcoded `98.4%` / `99.1%`.
+  - `Share Soul Card`: generate client-side image (Twin name, 2 scores — no personal text) + Web Share API / PNG download.
   - Gated behind `FEATURE_TWIN` env flag.
 - **API endpoints needed**: `GET /api/v1/twin`, `PUT /api/v1/twin`, `POST /api/v1/twin/avatar`, `POST /api/v1/twin/synthesize`, `POST /api/v1/consents`.
 - **Missing states**: Consent prompt, loading state on avatar upload & synthesis, empty/locked Soul Card state when no telemetry exists, image upload validation/error toast (size/type), twin-name input field in Step 1 (currently read-only display).
@@ -188,7 +168,7 @@ Hidden on `/twin-chat` and `/chat`. Visible when `user` is truthy or on `/digita
 
 ### 3.10 Missing Screens Required by `agent.md`
 1. **In-App SAI Chat (`/chat` and `/chat/:sessionId`)** — Part 4.2.
-2. **Settings & Privacy (`/settings`)** — Profile edit (name, timezone, language), Consents list/revoke, "What SAI remembers" (`GET/PATCH/DELETE /api/v1/memory`), "Delete my face data" (`DELETE /api/v1/aura`), Export Data (`POST /api/v1/me/export`), Delete Account (`DELETE /api/v1`, typed `"DELETE"` confirmation), Sign out everywhere — Part 4.1, 4.4, 4.10.
+2. **Settings & Privacy (`/settings`)** — Profile edit (name, timezone, language), Consents list/revoke, "What SAI remembers" (`GET/PATCH/DELETE /api/v1/memory`), Export Data (`POST /api/v1/me/export`), Delete Account (`DELETE /api/v1`, typed `"DELETE"` confirmation), Sign out everywhere — Part 4.1, 4.4, 4.10.
 3. **Legal / Methodology / Crisis Pages (`/methodology`, `/terms`, `/privacy`, `/crisis`)** — Product-defined score formulas, non-medical disclaimers, draft legal docs, Tele-MANAS / 112 crisis resources — Part 2.2, 4.7, 4.10, 5.
 
 ---
@@ -202,10 +182,8 @@ Hidden on `/twin-chat` and `/chat`. Visible when `user` is truthy or on `/digita
 | `src/pages/DigitalTwinPage.jsx` (L568–635, L649–651) | Hard-coded Soul Card scores `Intuitive Alignment: 98.4%`, `Neural Focus: 99.1%`, static `"SYNC STATUS: ONLINE"`, fake `showWorkspace` text | Compute from `GET /api/v1/twin` / `POST /api/v1/twin/synthesize`; show unlock prompt if telemetry is empty |
 | `src/pages/TwinChatPage.jsx` (L1020–1064, L1277–1296, L1350–1361) | Fake 4-step progress ticker (`python_workspace_sandbox`, hardcoded `# Digital Twin workspace execution sandbox` Python snippet) & fake `WorksSummaryCard` fallback | Replace with real SSE stream (`POST /api/v1/chat/stream` with `kind: 'twin'`) |
 | `src/pages/TwinChatPage.jsx` (L1532–1533) | Hard-coded `Pro Plan • Active` & `{userName} User` | Derive from real profile/plan or remove static tier label |
-| `src/pages/ScanPage.jsx` (L475–487) | Fallback `94.2% Valence`, `Serene Equilibrium` shown before any scan | Show neutral empty/pre-scan prompt until scan completes |
-| `src/services/auraPredictor.js` (L1–215) | Random/seed-hashed valence `61.2–99.6`, 14 archetypes mismatched with `agent.md` 4.8 table | Replace with deterministic 7-emotion × 2-energy-band 14-archetype + arousal-formula config (`packages/shared`) |
 | `src/services/otpService.js` (L3–36) | Mock OTP `123456`, `777777`, `999999` | Replace with real Supabase Auth / server auth flow |
-| `src/services/supabaseService.js` (L150, L300–319) | Hardcoded fallback UUID `'a0a0a0a0-8888-4444-9999-000000000001'`, hardcoded `micro_tasks` defaults, direct unauthenticated DB/Storage calls | Move all DB/Storage writes behind Express API + RLS |
+| `src/services/supabaseService.js` (L300–319) | Hardcoded `micro_tasks` defaults, direct unauthenticated DB/Storage calls | Move all DB/Storage writes behind Express API + RLS |
 | `src/utils/env.js` (L6, L54, L77–82) & `src/utils/jwt.js` | Hard-coded Railway URL `compiledchat-production.up.railway.app`, external `chat.sai.nextarcher.com`, and **client-side JWT signing secret `'twin-local-test-secret-key-32-chars-long'`** | Remove `jwt.js` & `VITE_TWIN_JWT_SECRET` entirely; use `VITE_API_URL` + auth bearer token |
 | `src/context/AuthWrapper.jsx` (L160–169) | Local demo user (`kaal@kaalquant.com`) & local mock modal | Replace with real Auth provider; gate mock user behind `USE_MOCK_DATA` |
 | `src/pages/HealingPage.jsx` (L159, L235–240) | Hardcoded audio visualizer bar heights `[40, 75, 55, ...]` | Drive dynamically via Web Audio `AnalyserNode` |
@@ -222,11 +200,10 @@ Hidden on `/twin-chat` and `/chat`. Visible when `user` is truthy or on `/digita
    - `lib/supabase.ts`: Auth-only Supabase client (no direct `supabase.from(...)` table mutations from browser).
    - Add `@tanstack/react-query` for server state (`me`, `sessions`, `telemetry`, `memory`, `healingStats`, `twin`) and a small Zustand store for UI-only state (drawer open, active session, audio state).
 3. **Extract Props & Shared Constants**:
-   - Move `CHAKRAS` (`src/data/chakras.js`), archetype table, Maslow 8→5 mapping, and Zod API/telemetry schemas into `packages/shared` so frontend and backend share one source of truth.
-   - Refactor `SoulMatrixPage`, `DigitalTwinPage`, `HealingPage`, `ScanPage`, and `TwinChatPage` to accept data + loading/empty/error states via props/hooks instead of reading `INITIAL_MATRIX_DATA` or `localStorage` directly inside render/effects.
+   - Move `CHAKRAS` (`src/data/chakras.js`), Maslow 8→5 mapping, and Zod API/telemetry schemas into `packages/shared` so frontend and backend share one source of truth.
+   - Refactor `SoulMatrixPage`, `DigitalTwinPage`, `HealingPage`, and `TwinChatPage` to accept data + loading/empty/error states via props/hooks instead of reading `INITIAL_MATRIX_DATA` or `localStorage` directly inside render/effects.
    - Replace `chat.sai` external redirect with an in-app `SaiChatPage` sharing the exact `TwinChatPage` layout/CSS classes.
    - Add DOMPurify sanitization inside `src/utils/markdown.js` before any `dangerouslySetInnerHTML`.
-   - Load `@vladmandic/face-api` models strictly from `/models` (removing CDN URLs) and lazy-load only on `/scan`.
 
 ---
 
@@ -234,7 +211,6 @@ Hidden on `/twin-chat` and `/chat`. Visible when `user` is truthy or on `/digita
 
 Captured at **1440×900** (desktop) and **390×844** (mobile) in `docs/baseline/`:
 - `splash_1440x900.png` / `splash_390x844.png`
-- `scan_1440x900.png` / `scan_390x844.png`
 - `register_1440x900.png` / `register_390x844.png`
 - `heal-me_1440x900.png` / `heal-me_390x844.png`
 - `healing_1440x900.png` / `healing_390x844.png`

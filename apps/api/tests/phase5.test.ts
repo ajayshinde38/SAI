@@ -5,6 +5,8 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { computeDerivedMetrics } from '../src/ai/analysis/compute.js';
 import { mergeTelemetrySnapshots } from '../src/ai/analysis/merge.js';
 import { validateAndCapTelemetry } from '../src/ai/analysis/validate.js';
+import { analyzeSessionTranscript } from '../src/ai/analysis/analyze.js';
+import { buildTelemetryPrompt, TELEMETRY_PROMPT_VERSION } from '../src/ai/prompts/telemetry.js';
 import { createApp } from '../src/app.js';
 import { parseEnv } from '../src/config/env.js';
 import { mockStore } from '../src/db/mockStore.js';
@@ -377,5 +379,26 @@ describe('Phase 5: Telemetry engine, snapshot merging, jobs, and endpoints', () 
     expect(mockStore.jobs.some((j) => j.kind === 'session_analysis' && j.sessionId === sessId)).toBe(
       true
     );
+  });
+
+  it('analyzes transcripts without aura input and uses telemetry-v1.1 prompt', async () => {
+    expect(TELEMETRY_PROMPT_VERSION).toBe('telemetry-v1.1');
+    const prompt = buildTelemetryPrompt();
+    expect(prompt.toLowerCase()).not.toContain('aura');
+    expect(prompt.toLowerCase()).not.toContain('sensor data');
+
+    const env = makeTestEnv();
+    const result = await analyzeSessionTranscript(env, {
+      sessionId: crypto.randomUUID(),
+      summary: null,
+      messages: [
+        { role: 'user', content: 'Work deadlines are making me stressed.' },
+        { role: 'assistant', content: 'Tell me more about what feels heaviest.' },
+        { role: 'user', content: 'I worry about failing expectations.' },
+        { role: 'user', content: 'Taking small breaks helps me feel calmer.' },
+      ],
+    });
+    expect(result.validated.analysis_status).toBe('complete');
+    expect(result.derived.lifeScore).toBeGreaterThan(0);
   });
 });

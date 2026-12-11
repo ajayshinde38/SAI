@@ -20,8 +20,6 @@ function makeTestEnv(overrides: Record<string, string> = {}) {
     USE_MOCK_LLM: 'true',
     USE_MOCK_DATA: 'true',
     FEATURE_HEALING: 'true',
-    FEATURE_AURA: 'true',
-    FEATURE_FACE_VERIFY: 'true',
     FEATURE_TWIN: 'true',
     ...overrides,
   });
@@ -41,13 +39,13 @@ describe('Phase 8: Data export, hard deletion verification, and spend monitoring
     mockStore.reset();
   });
 
-  it('exports complete user data across all domains without exposing biometric embeddings', async () => {
+  it('exports complete user data across all domains with no aura or biometric fields', async () => {
     const env = makeTestEnv();
     const app = createApp(env);
     const userId = crypto.randomUUID();
     const token = await signJwt(userId);
 
-    // Seed profile, consent, chat, memory, healing, aura, face descriptor, twin, telemetry
+    // Seed profile, consent, chat, memory, healing, twin, telemetry
     await request(app)
       .post('/api/v1/consents')
       .set('Authorization', `Bearer ${token}`)
@@ -77,13 +75,6 @@ describe('Phase 8: Data export, hard deletion verification, and spend monitoring
       .send({ twinName: 'Seeker 2.0', filter: 'dramatic', auraIntensity: 80 })
       .expect(200);
 
-    mockStore.faceDescriptors.push({
-      id: crypto.randomUUID(),
-      userId,
-      embedding: Array.from({ length: 128 }, () => 0.1),
-      createdAt: new Date().toISOString(),
-    });
-
     const exportRes = await request(app)
       .post('/api/v1/me/export')
       .set('Authorization', `Bearer ${token}`);
@@ -96,6 +87,7 @@ describe('Phase 8: Data export, hard deletion verification, and spend monitoring
     expect(exportRes.body.messages.length).toBeGreaterThanOrEqual(2);
     expect(exportRes.body.healingSessions).toHaveLength(1);
     expect(exportRes.body.twinProfile.twinName).toBe('Seeker 2.0');
+    expect(exportRes.body.auraScans).toBeUndefined();
     expect(exportRes.body.faceDescriptors).toBeUndefined();
   });
 
@@ -234,23 +226,6 @@ describe('Phase 8: Data export, hard deletion verification, and spend monitoring
       completed: true,
       startedAt: new Date().toISOString(),
     });
-    mockStore.auraScans.push({
-      id: crypto.randomUUID(),
-      userId,
-      emotions: { happy: 1, neutral: 0, sad: 0, angry: 0, fearful: 0, disgusted: 0, surprised: 0 },
-      dominantEmotion: 'happy',
-      energyBand: 'high',
-      archetype: 'Radiant Creator',
-      chakra: 'heart',
-      frequencyHz: 639,
-      createdAt: new Date().toISOString(),
-    });
-    mockStore.faceDescriptors.push({
-      id: crypto.randomUUID(),
-      userId,
-      embedding: Array.from({ length: 128 }, () => 0.25),
-      createdAt: new Date().toISOString(),
-    });
     mockStore.twinProfiles.set(userId, {
       userId,
       twinName: 'Seeker 2.0',
@@ -290,8 +265,6 @@ describe('Phase 8: Data export, hard deletion verification, and spend monitoring
     expect(mockStore.sessionAnalyses.filter((a) => a.userId === userId)).toHaveLength(0);
     expect(mockStore.telemetrySnapshots.filter((s) => s.userId === userId)).toHaveLength(0);
     expect(mockStore.healingSessions.filter((h) => h.userId === userId)).toHaveLength(0);
-    expect(mockStore.auraScans.filter((a) => a.userId === userId)).toHaveLength(0);
-    expect(mockStore.faceDescriptors.filter((d) => d.userId === userId)).toHaveLength(0);
     expect(mockStore.twinProfiles.has(userId)).toBe(false);
 
     // Subsequent authenticated request sees account rejected (401/403)
