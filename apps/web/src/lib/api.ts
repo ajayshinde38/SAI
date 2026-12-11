@@ -1,4 +1,4 @@
-import type { ConsentKind, Language, MemoryKind, SessionKind } from '@sai/shared';
+import type { ActionStatus, ConsentKind, Language, MemoryKind, SessionKind } from '@sai/shared';
 import { isSupabaseAuthConfigured, supabaseAuth } from './supabase.js';
 
 export interface ApiErrorPayload {
@@ -173,7 +173,23 @@ export interface ChatMessageDto {
   createdAt: string;
 }
 
+export interface ActionDto {
+  id: string;
+  insightId: string | null;
+  description: string;
+  status: ActionStatus;
+  createdAt: string;
+  checkedInAt: string | null;
+}
+
 export const apiClient = {
+  getWelcome: () =>
+    apiFetch<{ line: string | null; openActions: ActionDto[] }>('/me/welcome'),
+  patchAction: (id: string, status: ActionStatus) =>
+    apiFetch<{ action: ActionDto }>(`/actions/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ status }),
+    }),
   getMe: () => apiFetch<MeResponse>('/me'),
   patchMe: (patch: {
     displayName?: string;

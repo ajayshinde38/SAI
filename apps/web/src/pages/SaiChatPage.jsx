@@ -59,6 +59,8 @@ export default function SaiChatPage() {
   const [messages, setMessages] = useState([
     { id: 'local-greeting', role: 'assistant', content: LOCAL_SAI_GREETING, status: 'complete' },
   ]);
+  const [welcomeActions, setWelcomeActions] = useState([]);
+  const [crisisActive, setCrisisActive] = useState(false);
   const [sessions, setSessions] = useState([]);
   const [nextCursor, setNextCursor] = useState(null);
   const [sessionsLoading, setSessionsLoading] = useState(true);
@@ -187,6 +189,26 @@ export default function SaiChatPage() {
     }
   }, [routeSessionId, sessionId, loadSession]);
 
+  useEffect(() => {
+    if (routeSessionId || sessionId) return;
+    let active = true;
+    apiClient
+      .getWelcome()
+      .then((res) => {
+        if (!active) return;
+        if (res.openActions?.length) setWelcomeActions(res.openActions);
+        if (res.line) {
+          setMessages([
+            { id: 'welcome-back', role: 'assistant', content: res.line, status: 'complete' },
+          ]);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [routeSessionId, sessionId]);
+
   const stars = useMemo(
     () =>
       Array.from({ length: 90 }, (_, idx) => ({
@@ -259,6 +281,11 @@ export default function SaiChatPage() {
             setSessionId(sid);
             if (routeSessionId !== sid) {
               navigate(`/chat/${sid}`, { replace: true });
+            }
+          },
+          onSafety: ({ level }) => {
+            if (level === 'crisis') {
+              setCrisisActive(true);
             }
           },
           onToken: ({ t }) => {
@@ -742,6 +769,23 @@ export default function SaiChatPage() {
           </div>
         )}
 
+        {crisisActive && (
+          <div
+            role="alert"
+            style={{
+              background: 'rgba(168, 85, 247, 0.18)',
+              borderBottom: '1px solid rgba(192, 132, 252, 0.45)',
+              color: '#f3e8ff',
+              fontSize: 12,
+              padding: '10px 16px',
+              textAlign: 'center',
+            }}
+          >
+            Immediate support (India): <strong>Tele-MANAS 14416</strong> (1-800-891-4416) •{' '}
+            <strong>Emergency 112</strong> • Outside India: <strong>findahelpline.com</strong>
+          </div>
+        )}
+
         <main
           className="messages-scroll-area"
           ref={scrollAreaRef}
@@ -792,7 +836,52 @@ export default function SaiChatPage() {
                     </div>
                   )}
 
-                  {isAi && msg.content && msg.id !== 'local-greeting' && !isStreaming && (
+                  {msg.id === 'welcome-back' && welcomeActions.length > 0 && (
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 10 }}>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          const target = welcomeActions[0];
+                          await apiClient.patchAction(target.id, 'done');
+                          setWelcomeActions((prev) => prev.slice(1));
+                          showToast('Marked action as done 🙏');
+                        }}
+                        style={{
+                          padding: '5px 10px',
+                          borderRadius: 999,
+                          background: 'rgba(16, 185, 129, 0.2)',
+                          border: '1px solid rgba(16, 185, 129, 0.45)',
+                          color: '#6ee7b7',
+                          fontSize: 11,
+                          cursor: 'pointer',
+                        }}
+                      >
+                        ✓ Done
+                      </button>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          const target = welcomeActions[0];
+                          await apiClient.patchAction(target.id, 'not_acted');
+                          setWelcomeActions((prev) => prev.slice(1));
+                          showToast('No pressure — noted for reflection.');
+                        }}
+                        style={{
+                          padding: '5px 10px',
+                          borderRadius: 999,
+                          background: 'rgba(255, 255, 255, 0.08)',
+                          border: '1px solid rgba(255, 255, 255, 0.2)',
+                          color: '#e5e7eb',
+                          fontSize: 11,
+                          cursor: 'pointer',
+                        }}
+                      >
+                        Not yet
+                      </button>
+                    </div>
+                  )}
+
+                  {isAi && msg.content && msg.id !== 'local-greeting' && msg.id !== 'welcome-back' && !isStreaming && (
                     <div style={{ display: 'flex', gap: 10, marginTop: 8, opacity: 0.75 }}>
                       <button
                         type="button"
