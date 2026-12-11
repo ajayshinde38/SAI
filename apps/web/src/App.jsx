@@ -12,6 +12,7 @@ import SaiChatPage from './pages/SaiChatPage';
 import ScanPage from './pages/ScanPage';
 import SettingsPage from './pages/SettingsPage';
 import SoulMatrixPage from './pages/SoulMatrixPage';
+import MethodologyPage from './pages/MethodologyPage';
 import SuperchargePage from './pages/SuperchargePage';
 import TravelPage from './pages/TravelPage';
 import TwinChatPage from './pages/TwinChatPage';
@@ -79,6 +80,7 @@ function AppRoutes() {
         <Route path="/healing" element={<HealingPage />} />
         <Route path="/travel" element={<TravelPage />} />
         <Route path="/supercharge" element={<SuperchargePage />} />
+        <Route path="/methodology" element={<MethodologyPage />} />
         <Route path="*" element={<Navigate to="/scan" replace />} />
       </Routes>
     </>

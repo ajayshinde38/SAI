@@ -1,4 +1,11 @@
-import type { ActionStatus, ConsentKind, Language, MemoryKind, SessionKind } from '@sai/shared';
+import type {
+  ActionStatus,
+  ConsentKind,
+  Language,
+  MemoryKind,
+  SessionKind,
+  TelemetryLatestResponse,
+} from '@sai/shared';
 import { isSupabaseAuthConfigured, supabaseAuth } from './supabase.js';
 
 export interface ApiErrorPayload {
@@ -182,6 +189,31 @@ export interface ActionDto {
   checkedInAt: string | null;
 }
 
+export type TelemetryRange = '7d' | '30d' | '90d';
+
+export interface TelemetryStatusDto {
+  status: 'idle' | 'queued' | 'running' | 'done' | 'failed';
+  jobId: string | null;
+  delayed: boolean;
+  error: string | null;
+  updatedAt: string | null;
+}
+
+export interface TelemetryHistoryPoint {
+  date: string;
+  lifeScore: number;
+  energy: number;
+  truth: number;
+  consciousness: number;
+  confidence: number;
+}
+
+export interface InstantAnalysisResponse {
+  status: 'queued' | 'insufficient_data';
+  jobId: string | null;
+  sessionId: string | null;
+}
+
 export const apiClient = {
   getWelcome: () =>
     apiFetch<{ line: string | null; openActions: ActionDto[] }>('/me/welcome'),
@@ -252,5 +284,17 @@ export const apiClient = {
     apiFetch<{ status: 'ended' | 'insufficient_data'; jobId: string | null }>(
       `/sessions/${encodeURIComponent(id)}/end`,
       { method: 'POST' }
+    ),
+  triggerInstantAnalysis: (sessionId?: string) =>
+    apiFetch<InstantAnalysisResponse>('/analysis/instant', {
+      method: 'POST',
+      body: JSON.stringify(sessionId ? { sessionId } : {}),
+    }),
+  getTelemetryStatus: () => apiFetch<TelemetryStatusDto>('/telemetry/status'),
+  getTelemetryLatest: () =>
+    apiFetch<{ empty: boolean; snapshot: TelemetryLatestResponse | null }>('/telemetry/latest'),
+  getTelemetryHistory: (range: TelemetryRange = '30d') =>
+    apiFetch<{ range: TelemetryRange; points: TelemetryHistoryPoint[] }>(
+      `/telemetry/history?range=${encodeURIComponent(range)}`
     ),
 };
