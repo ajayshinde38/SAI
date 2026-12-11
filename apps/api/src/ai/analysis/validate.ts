@@ -3,9 +3,12 @@ import {
   clampInt,
   maxConfidenceForUserTurns,
   TelemetryOutputSchema,
+  MASLOW_LEVEL_DEFINITIONS,
+  maslowFactorKey,
   type MetricScore,
   type TelemetryOutput,
 } from '@sai/shared';
+import { scoreMaslowFactors } from './maslow.js';
 
 function clampMetricCandidate(value: unknown): MetricScore {
   const obj = typeof value === 'object' && value !== null ? (value as Record<string, unknown>) : {};
@@ -31,6 +34,13 @@ function clampStringList(value: unknown, maxItems: number, maxLen: number): stri
 export function sanitizeTelemetryCandidate(raw: unknown): unknown {
   if (typeof raw !== 'object' || raw === null) return raw;
   const obj = raw as Record<string, unknown>;
+  const factorGroups = obj.maslow_factors as Record<string, Record<string, unknown>> | undefined;
+  const factorMetrics = factorGroups && Object.fromEntries(MASLOW_LEVEL_DEFINITIONS.map((level) => [
+    level.key, Object.fromEntries(level.factors.map((label) => {
+      const key = maslowFactorKey(label);
+      return [key, clampMetricCandidate(factorGroups[level.key]?.[key])];
+    })),
+  ]));
   const maslow = (typeof obj.maslow === 'object' && obj.maslow !== null
     ? obj.maslow
     : {}) as Record<string, unknown>;
@@ -70,7 +80,8 @@ export function sanitizeTelemetryCandidate(raw: unknown): unknown {
     : [];
 
   return {
-    analysis_version: '1.0',
+    analysis_version: obj.analysis_version === '1.1' ? '1.1' : '1.0',
+    ...(factorMetrics ? { maslow_factors: factorMetrics } : {}),
     analysis_status: obj.analysis_status === 'insufficient_data' ? 'insufficient_data' : 'complete',
     maslow: {
       physiological: clampMetricCandidate(maslow.physiological),
@@ -129,11 +140,13 @@ export function sanitizeTelemetryCandidate(raw: unknown): unknown {
 export function validateAndCapTelemetry(raw: unknown, userTurns: number): TelemetryOutput {
   const parsed = TelemetryOutputSchema.parse(sanitizeTelemetryCandidate(raw));
   const confCap = maxConfidenceForUserTurns(userTurns);
+  const factors = parsed.maslow_factors ? scoreMaslowFactors(parsed.maslow_factors, userTurns) : null;
 
   return {
-    analysis_version: '1.0',
+    analysis_version: parsed.analysis_version,
     analysis_status: userTurns < 3 ? 'insufficient_data' : parsed.analysis_status,
-    maslow: {
+    ...(factors ? { maslow_factors: factors.factors } : {}),
+    maslow: factors?.levels ?? {
       physiological: capMetricByEvidence(parsed.maslow.physiological, userTurns),
       safety: capMetricByEvidence(parsed.maslow.safety, userTurns),
       belonging_love: capMetricByEvidence(parsed.maslow.belonging_love, userTurns),

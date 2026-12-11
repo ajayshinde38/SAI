@@ -1,8 +1,14 @@
-export const TELEMETRY_PROMPT_VERSION = 'telemetry-v1.1';
+import { MASLOW_LEVEL_DEFINITIONS, maslowFactorKey } from '@sai/shared';
+
+export const TELEMETRY_PROMPT_VERSION = 'telemetry-v1.2-factors';
+const factorSchema = JSON.stringify(Object.fromEntries(MASLOW_LEVEL_DEFINITIONS.map((level) => [
+  level.key, Object.fromEntries(level.factors.map((label) => [maslowFactorKey(label), { score: 50, confidence: 0 }])),
+])));
 
 export const TELEMETRY_OUTPUT_SCHEMA_TEMPLATE = `{
-  "analysis_version": "1.0",
+  "analysis_version": "1.1",
   "analysis_status": "complete",
+  "maslow_factors": ${factorSchema},
   "maslow": {
     "physiological": {"score":0,"confidence":0}, "safety": {"score":0,"confidence":0},
     "belonging_love": {"score":0,"confidence":0}, "esteem": {"score":0,"confidence":0},
@@ -41,6 +47,7 @@ RULES
 
 DEFINITIONS (all product-defined)
 Maslow (8): physiological, safety, belonging_love, esteem, cognitive (knowledge/curiosity), aesthetic (beauty/order), self_actualization (growth/potential), transcendence (meaning beyond self). Score = how well the need appears currently met or supported in the user's described life (50 = unknown/neutral; lower = unmet/strained; higher = well met).
+Score every factor in maslow_factors separately using only evidence the user provided about THAT factor. The schema lists the exact factor ids for each of the eight levels. Return all listed factors; unmentioned factors must have score 50 and confidence 0. Never copy a level's score into its factors. For example, poor sleep supports a Rest estimate, not guesses about food, shelter, or intimate life; work uncertainty supports Employment or Stability, not every Safety factor. Respect the same confidence caps for each factor. The server derives each level's score from supported factors using their confidence as weights; confidence for the whole level accounts for factors not discussed. Maslow is a reflective framework, not a rigid ladder: do not assume higher needs are absent when lower needs are strained.
 Truth (T): Ti = inner truth: honesty with oneself, clarity about own feelings, motives and patterns. Tw = world truth: grounding in reality, realistic perception of circumstances, facts and others. Tk = knowledge truth: accuracy and soundness of the user's beliefs and information.
 Consciousness (C): Ci = introspective awareness: noticing own thoughts/emotions/patterns. Cm = integration: emotional regulation, balance between thought, feeling and action. Cx = expansive awareness: perspective-taking, purpose, connection to others and meaning.
 World balance: business (work, career, money, learning, ambition), family (home, relatives, close bonds), friend (friendships, community, social belonging): how balanced and supported each area appears.

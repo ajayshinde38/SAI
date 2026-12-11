@@ -34,6 +34,17 @@ npm test
 npm run build
 ```
 
+For local development without a configured Supabase schema, run `npm run dev:api:local`
+instead of `dev:api`. This uses the Clerk and DeepSeek keys from `.env`, saves local
+data to the ignored `.sai-local/data.json`, and runs the job worker inside the API
+process so it shares the local queue. No separate worker is needed in this mode.
+
+With Chat Analysis consent enabled in Settings, Soul Matrix analyzes a conversation
+after 3 user messages and refreshes after each additional 3 messages. Instant Analyze
+can also request an update. Scores are AI reflection estimates derived from the
+conversation, with confidence limits for short conversations; they are not clinical
+measurements. Without consent or enough conversation data, the dashboard stays empty.
+
 ## Key Documentation
 
 - [Methodology](docs/METHODOLOGY.md) — Product-defined Truth / Consciousness / Energy, Maslow, and Chakra formulas

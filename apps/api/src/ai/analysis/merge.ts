@@ -9,6 +9,7 @@ import {
 } from '@sai/shared';
 import type { AppEnv } from '../../config/env.js';
 import { computeOverallConfidence } from './compute.js';
+import { mergeMaslowFactors, scoreMaslowFactors } from './maslow.js';
 
 function dedupeStrings(incoming: string[], previous: string[], limit = 5): string[] {
   const seen = new Set<string>();
@@ -59,6 +60,9 @@ export function mergeTelemetrySnapshots(
     ),
     transcendence: mergeMetric(previous.maslow8.transcendence, incoming.maslow8.transcendence),
   };
+
+  const maslowFactors = mergeMaslowFactors(previous.maslowFactors, incoming.maslowFactors);
+  if (maslowFactors) Object.assign(maslow8, scoreMaslowFactors(maslowFactors).levels);
 
   const chakraScores = {
     root: mergeMetric(previous.chakras.root, incoming.chakras.root),
@@ -117,6 +121,7 @@ export function mergeTelemetrySnapshots(
     world,
     karma: { truth, consciousness, energy },
     maslow8,
+    ...(maslowFactors ? { maslowFactors } : {}),
     maslow5,
     chakras: {
       ...chakraScores,

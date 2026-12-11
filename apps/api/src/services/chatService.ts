@@ -21,6 +21,7 @@ import { createUserClient, getServiceClient } from '../db/supabase.js';
 import { enqueueJob } from '../jobs/queue.js';
 import { AppError } from '../middleware/error.js';
 import { hasConsent } from './consentService.js';
+import { triggerInstantAnalysis } from './telemetryService.js';
 import { listActions, listInsights } from './insightService.js';
 import { getMe } from './meService.js';
 import { listMemory } from './memoryService.js';
@@ -705,6 +706,10 @@ export async function handleChatStream(
     if (!aborted) {
       const stageChanged = activeStage !== session.stage;
       const jobs: Array<Promise<unknown>> = [];
+      if (userTurnCount >= 3 && userTurnCount % 3 === 0 &&
+          await hasConsent(env, userId, 'chat_analysis', accessToken)) {
+        jobs.push(triggerInstantAnalysis(env, userId, accessToken, session.id));
+      }
       if (!session.safetyMode) {
         jobs.push(enqueueJob(env, { kind: 'update_state', userId, sessionId: session.id }));
       }

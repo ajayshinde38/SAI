@@ -1,4 +1,11 @@
-import { CHAKRA_IDS, type ChakraId, type TelemetryLatestResponse } from '@sai/shared';
+import { CHAKRA_IDS, selectWeakChakras, type ChakraId, type TelemetryLatestResponse } from '@sai/shared';
+
+/** A focus highlight requires a low score supported by conversational evidence. */
+export function pickFocusChakra(
+  snapshot: TelemetryLatestResponse | null | undefined
+): ChakraId | null {
+  return snapshot?.chakras ? selectWeakChakras(snapshot.chakras)[0] ?? null : null;
+}
 
 /**
  * Selects the weakest confident chakra from the latest telemetry snapshot,

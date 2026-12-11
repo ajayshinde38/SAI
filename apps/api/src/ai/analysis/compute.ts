@@ -91,6 +91,7 @@ export function computeDerivedMetrics(
       energy,
     },
     maslow8: validated.maslow,
+    ...(validated.maslow_factors ? { maslowFactors: validated.maslow_factors } : {}),
     maslow5,
     chakras: {
       ...chakraScores,

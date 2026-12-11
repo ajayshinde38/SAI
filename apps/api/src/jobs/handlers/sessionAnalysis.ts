@@ -1,17 +1,17 @@
 import crypto from 'node:crypto';
-import type { TelemetryLatestResponse } from '@sai/shared';
+import type { TelemetryLatestResponse, TelemetryOutput } from '@sai/shared';
 import {
   analyzeSessionTranscript,
   type TranscriptMessage,
 } from '../../ai/analysis/analyze.js';
 import { computeDerivedMetrics } from '../../ai/analysis/compute.js';
-import { mergeTelemetrySnapshots } from '../../ai/analysis/merge.js';
 import type { AppEnv } from '../../config/env.js';
 import { mockStore } from '../../db/mockStore.js';
 import { getServiceClient } from '../../db/supabase.js';
 import { hasConsent } from '../../services/consentService.js';
 import { recordUsageEvent } from '../../services/usageService.js';
 import type { ClaimedJob } from '../queue.js';
+import { handleRecomputeSnapshotsJob } from './recomputeSnapshots.js';
 
 export function formatSnapshotDate(isoTimestamp: string, timezone = 'Asia/Kolkata'): string {
   const date = new Date(isoTimestamp);
@@ -38,6 +38,11 @@ export async function handleSessionAnalysisJob(env: AppEnv, job: ClaimedJob): Pr
   if (env.USE_MOCK_DATA && !env.SUPABASE_URL) {
     const sess = mockStore.sessions.get(job.sessionId);
     if (!sess || sess.userId !== job.userId) return;
+    const previousAnalysis = mockStore.sessionAnalyses.filter((row) => row.sessionId === job.sessionId && row.userId === job.userId)
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
+    if (sess.analyzedAt && sess.analyzedAt >= sess.lastMessageAt &&
+        previousAnalysis && (env.USE_MOCK_LLM || previousAnalysis.result.maslow_factors)) return;
+    const analyzedThrough = sess.lastMessageAt;
 
     const msgs = mockStore.messages.get(job.sessionId) ?? [];
     const transcript: TranscriptMessage[] = msgs.map((m) => ({
@@ -67,34 +72,9 @@ export async function handleSessionAnalysisJob(env: AppEnv, job: ClaimedJob): Pr
       weakChakras: analysisResult.derived.chakras.weakChakras,
       createdAt: nowIso,
     });
-    sess.analyzedAt = nowIso;
+    sess.analyzedAt = analyzedThrough;
 
-    const profile = mockStore.getOrCreateProfile(job.userId);
-    const snapshotDate = formatSnapshotDate(nowIso, profile.timezone);
-    const userSnapshots = mockStore.telemetrySnapshots
-      .filter((s) => s.userId === job.userId)
-      .sort((a, b) => b.snapshotDate.localeCompare(a.snapshotDate));
-
-    const previousSnapshot = userSnapshots[0]?.data ?? null;
-    const merged = mergeTelemetrySnapshots(previousSnapshot, analysisResult.derived, env);
-
-    const existingForDay = mockStore.telemetrySnapshots.find(
-      (s) => s.userId === job.userId && s.snapshotDate === snapshotDate
-    );
-    if (existingForDay) {
-      existingForDay.data = merged;
-      existingForDay.lifeScore = merged.lifeScore;
-      existingForDay.updatedAt = nowIso;
-    } else {
-      mockStore.telemetrySnapshots.push({
-        id: crypto.randomUUID(),
-        userId: job.userId,
-        snapshotDate,
-        data: merged,
-        lifeScore: merged.lifeScore,
-        updatedAt: nowIso,
-      });
-    }
+    await handleRecomputeSnapshotsJob(env, job);
 
     // Dedupe insights & suggested actions into user store
     const userInsights = mockStore.insights.get(job.userId) ?? [];
@@ -148,12 +128,18 @@ export async function handleSessionAnalysisJob(env: AppEnv, job: ClaimedJob): Pr
 
   const { data: sess } = await service
     .from('chat_sessions')
-    .select('id, user_id, summary')
+    .select('id, user_id, summary, last_message_at, analyzed_at')
     .eq('id', job.sessionId)
     .eq('user_id', job.userId)
     .maybeSingle();
 
   if (!sess) return;
+  const sessionState = sess as { last_message_at: string; analyzed_at: string | null };
+  if (sessionState.analyzed_at && sessionState.analyzed_at >= sessionState.last_message_at) {
+    const { data: previousAnalysis } = await service.from('session_analysis').select('result')
+      .eq('session_id', job.sessionId).eq('user_id', job.userId).order('created_at', { ascending: false }).limit(1).maybeSingle();
+    if ((previousAnalysis as { result?: TelemetryOutput } | null)?.result?.maslow_factors) return;
+  }
 
   const { data: msgs } = await service
     .from('chat_messages')
@@ -193,44 +179,11 @@ export async function handleSessionAnalysisJob(env: AppEnv, job: ClaimedJob): Pr
 
   await service
     .from('chat_sessions')
-    .update({ analyzed_at: nowIso })
+    .update({ analyzed_at: sessionState.last_message_at })
     .eq('id', job.sessionId)
     .eq('user_id', job.userId);
 
-  const { data: profileRow } = await service
-    .from('profiles')
-    .select('timezone')
-    .eq('id', job.userId)
-    .maybeSingle();
-  const timezone = (profileRow as { timezone?: string } | null)?.timezone ?? 'Asia/Kolkata';
-  const snapshotDate = formatSnapshotDate(nowIso, timezone);
-
-  const { data: prevSnapRow } = await service
-    .from('telemetry_snapshots')
-    .select('data')
-    .eq('user_id', job.userId)
-    .order('snapshot_date', { ascending: false })
-    .limit(1)
-    .maybeSingle();
-
-  const previousSnapshot =
-    (prevSnapRow as { data?: TelemetryLatestResponse } | null)?.data ?? null;
-  const merged = mergeTelemetrySnapshots(previousSnapshot, analysisResult.derived, env);
-
-  const { error: snapErr } = await service.from('telemetry_snapshots').upsert(
-    {
-      user_id: job.userId,
-      snapshot_date: snapshotDate,
-      data: merged,
-      life_score: merged.lifeScore,
-      updated_at: nowIso,
-    },
-    { onConflict: 'user_id,snapshot_date' }
-  );
-
-  if (snapErr) {
-    throw new Error(`Failed to upsert telemetry snapshot: ${snapErr.message}`);
-  }
+  await handleRecomputeSnapshotsJob(env, job);
 
   // Dedupe & save insights/actions
   const { data: existingInsights } = await service

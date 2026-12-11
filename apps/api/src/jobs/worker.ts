@@ -57,32 +57,41 @@ export async function pollAndRunOne(env: AppEnv): Promise<boolean> {
   return true;
 }
 
-const isMainModule =
-  typeof process !== 'undefined' &&
-  Array.isArray(process.argv) &&
-  process.argv[1]?.includes('worker');
-
-if (isMainModule) {
-  const env = parseEnv(process.env);
+export function startWorker(env: AppEnv, intervalMs = 2_500): () => Promise<void> {
   const logger = createLogger(env);
   let stopping = false;
+  let active: Promise<void> | null = null;
 
   logger.info({ nodeEnv: env.NODE_ENV }, 'SAI background worker started');
 
   const timer = setInterval(() => {
-    if (stopping) return;
-    void pollAndRunOne(env).catch((err) => {
+    if (stopping || active) return;
+    active = (async () => {
+      // Drain the shared queue serially; never overlap analysis jobs on timer ticks.
+      while (!stopping && await pollAndRunOne(env)) { /* drain ready jobs */ }
+    })().catch((err) => {
       logger.error({ err }, 'Worker tick error');
-    });
-  }, 2_500);
+    }).finally(() => { active = null; });
+  }, intervalMs);
 
   const stopScheduler = startScheduler(env, logger);
 
-  const shutdown = (signal: string) => {
+  return async () => {
     stopping = true;
     clearInterval(timer);
     stopScheduler();
+    await active;
+  };
+}
+
+const isMainModule = process.argv[1]?.includes('worker');
+if (isMainModule) {
+  const env = parseEnv(process.env);
+  const logger = createLogger(env);
+  const stopWorker = startWorker(env);
+  const shutdown = async (signal: string) => {
     logger.info({ signal }, 'Shutting down worker gracefully');
+    await stopWorker();
     process.exit(0);
   };
 

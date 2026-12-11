@@ -3,7 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import type { TelemetryLatestResponse } from '@sai/shared';
-import { pickRecommendedChakra } from '../src/utils/healingPreselect.js';
+import { pickFocusChakra, pickRecommendedChakra } from '../src/utils/healingPreselect.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const webRoot = path.resolve(__dirname, '..');
@@ -58,6 +58,30 @@ function makeSnapshot(overrides: Partial<TelemetryLatestResponse['chakras']> = {
 }
 
 describe('Healing preselection fallback', () => {
+  it('highlights only the lowest supported weak chakra, ignoring lower scores with weak evidence', () => {
+    const snap = makeSnapshot({
+      root: { score: 31, confidence: 60 },
+      solar_plexus: { score: 27, confidence: 55 },
+      heart: { score: 10, confidence: 15 },
+      weakChakras: ['root', 'heart'],
+    });
+    expect(pickFocusChakra(snap)).toBe('solar_plexus');
+  });
+
+  it('does not invent a deficiency when evidence is missing or scores are healthy', () => {
+    expect(pickFocusChakra(null)).toBeNull();
+    expect(pickFocusChakra(makeSnapshot())).toBeNull();
+    expect(pickFocusChakra(makeSnapshot({ root: { score: 20, confidence: 39 } }))).toBeNull();
+  });
+
+  it('updates the focus when new analysis changes which chakra needs attention', () => {
+    const first = makeSnapshot({ root: { score: 44, confidence: 40 } });
+    expect(pickFocusChakra(first)).toBe('root');
+    const next = makeSnapshot({ root: { score: 70, confidence: 60 }, throat: { score: 30, confidence: 55 } });
+    expect(pickFocusChakra(next)).toBe('throat');
+    expect(pickFocusChakra(makeSnapshot({ root: { score: 45, confidence: 40 } }))).toBeNull();
+  });
+
   it('prefers the first weakChakras entry when present', () => {
     const snap = makeSnapshot({
       weakChakras: ['throat', 'root'],

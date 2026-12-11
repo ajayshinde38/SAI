@@ -6,6 +6,7 @@
   "main": "./dist/server.js",
   "scripts": {
     "dev": "tsx watch src/server.ts",
+    "dev:local": "tsx watch src/local.ts",
     "dev:worker": "tsx watch src/jobs/worker.ts",
     "build": "tsc",
     "start": "node dist/server.js",

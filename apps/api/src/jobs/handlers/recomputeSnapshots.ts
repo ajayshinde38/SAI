@@ -8,14 +8,25 @@ import { getServiceClient } from '../../db/supabase.js';
 import type { ClaimedJob } from '../queue.js';
 import { formatSnapshotDate } from './sessionAnalysis.js';
 
+// Re-running analysis of a conversation must not count the same evidence twice.
+export function latestDailyAnalyses<T extends { sessionId: string; createdAt: string }>(
+  rows: T[], timezone: string
+): T[] {
+  const latest = new Map<string, T>();
+  for (const row of [...rows].sort((a, b) => a.createdAt.localeCompare(b.createdAt))) {
+    latest.set(`${row.sessionId}:${formatSnapshotDate(row.createdAt, timezone)}`, row);
+  }
+  return [...latest.values()].sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+}
+
 export async function handleRecomputeSnapshotsJob(env: AppEnv, job: ClaimedJob): Promise<void> {
   const userId = job.userId;
 
   if (env.USE_MOCK_DATA && !env.SUPABASE_URL) {
     const profile = mockStore.getOrCreateProfile(userId);
-    const analyses = mockStore.sessionAnalyses
-      .filter((a) => a.userId === userId)
-      .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+    const analyses = latestDailyAnalyses(
+      mockStore.sessionAnalyses.filter((a) => a.userId === userId), profile.timezone
+    );
 
     mockStore.telemetrySnapshots = mockStore.telemetrySnapshots.filter((s) => s.userId !== userId);
 
@@ -54,7 +65,7 @@ export async function handleRecomputeSnapshotsJob(env: AppEnv, job: ClaimedJob):
 
   const { data: analyses, error } = await service
     .from('session_analysis')
-    .select('result, created_at')
+    .select('session_id, result, created_at')
     .eq('user_id', userId)
     .order('created_at', { ascending: true });
 
@@ -64,17 +75,20 @@ export async function handleRecomputeSnapshotsJob(env: AppEnv, job: ClaimedJob):
 
   await service.from('telemetry_snapshots').delete().eq('user_id', userId);
 
-  const rows = (analyses ?? []) as Array<{ result: TelemetryOutput; created_at: string }>;
+  const stored = (analyses ?? []) as Array<{ session_id: string; result: TelemetryOutput; created_at: string }>;
+  const rows = latestDailyAnalyses(stored.map((row) => ({
+    sessionId: row.session_id, createdAt: row.created_at, result: row.result,
+  })), timezone);
   if (rows.length === 0) return;
 
   let running: TelemetryLatestResponse | null = null;
   const byDate = new Map<string, { data: TelemetryLatestResponse; updatedAt: string }>();
 
   for (const row of rows) {
-    const incoming = computeDerivedMetrics(row.result, env, row.created_at, 1);
+    const incoming = computeDerivedMetrics(row.result, env, row.createdAt, 1);
     running = mergeTelemetrySnapshots(running, incoming, env);
-    const snapshotDate = formatSnapshotDate(row.created_at, timezone);
-    byDate.set(snapshotDate, { data: running, updatedAt: row.created_at });
+    const snapshotDate = formatSnapshotDate(row.createdAt, timezone);
+    byDate.set(snapshotDate, { data: running, updatedAt: row.createdAt });
   }
 
   const upsertRows = [...byDate.entries()].map(([snapshotDate, entry]) => ({

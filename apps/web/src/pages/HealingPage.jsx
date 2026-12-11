@@ -647,8 +647,11 @@ function HealingWorkspace({ currentChakra = 'heart', onChakraChange }) {
                 </span>
               </button>
             </div>
-            <p className="text-[11px] text-white/60">
-              Relaxation and reflection practice — not a medical or clinical treatment.
+            <p className="text-[11px] text-white/60 leading-relaxed text-center">
+              Drawing on research such as Lightening the Mind (Scientific Reports, 2024), Optimal
+              Sound-Color Matching (Complementary Therapies in Medicine, 2026), and NIMHANS&apos;s
+              Nada Yoga research (2023), we bring the best of spirituality via technology,
+              personalised for you, every moment.
             </p>
           </div>
         </div>

@@ -55,7 +55,7 @@ export default function SaiChatPage() {
   const { sessionId: routeSessionId } = useParams();
   const { user, profile } = useAppAuth();
 
-  const [sessionId, setSessionId] = useState(routeSessionId || null);
+  const [sessionId, setSessionId] = useState(null);
   const [messages, setMessages] = useState([
     { id: 'local-greeting', role: 'assistant', content: LOCAL_SAI_GREETING, status: 'complete' },
   ]);
@@ -177,6 +177,16 @@ export default function SaiChatPage() {
           navigate(`/chat/${id}`, { replace: true });
         }
       } catch (err) {
+        if (err?.status === 404) {
+          setSessionId(null);
+          setSessions((prev) => prev.filter((session) => session.id !== id));
+          setMessages([
+            { id: 'local-greeting', role: 'assistant', content: LOCAL_SAI_GREETING, status: 'complete' },
+          ]);
+          setChatError('This conversation is no longer available. Send a message to start a new chat.');
+          navigate('/chat', { replace: true });
+          return;
+        }
         setChatError(err?.message || 'Could not load conversation.');
       }
     },

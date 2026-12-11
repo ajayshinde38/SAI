@@ -1,4 +1,5 @@
-import type { TelemetryLatestResponse } from '@sai/shared';
+import type { TelemetryLatestResponse, TelemetryOutput } from '@sai/shared';
+import { buildTelemetryTimeline, type AnalysisReading } from '../ai/analysis/history.js';
 import type { AppEnv } from '../config/env.js';
 import { mockStore } from '../db/mockStore.js';
 import { createUserClient, getServiceClient } from '../db/supabase.js';
@@ -259,8 +260,17 @@ export async function getTelemetryHistory(
 ): Promise<TelemetryHistoryPoint[]> {
   const days = rangeDays(range);
   const sinceDate = new Date(Date.now() - days * 86_400_000).toISOString().slice(0, 10);
+  const fromReadings = (rows: AnalysisReading[], timezone: string) =>
+    buildTelemetryTimeline(rows, env, timezone).filter((point) => point.date >= sinceDate)
+      .map(({ date, snapshot }) => ({
+        date, lifeScore: snapshot.lifeScore, energy: snapshot.karma.energy.score,
+        truth: snapshot.karma.truth.score, consciousness: snapshot.karma.consciousness.score,
+        confidence: snapshot.overallConfidence,
+      }));
 
   if (env.USE_MOCK_DATA && !env.SUPABASE_URL) {
+    const readings = mockStore.sessionAnalyses.filter((row) => row.userId === userId);
+    if (readings.length) return fromReadings(readings, mockStore.profiles.get(userId)?.timezone || 'Asia/Kolkata');
     return mockStore.telemetrySnapshots
       .filter((s) => s.userId === userId && s.snapshotDate >= sinceDate)
       .sort((a, b) => a.snapshotDate.localeCompare(b.snapshotDate))
@@ -275,6 +285,20 @@ export async function getTelemetryHistory(
   }
 
   const supabase = createUserClient(env, accessToken);
+  const rows: AnalysisReading[] = [];
+  for (let offset = 0; ; offset += 500) {
+    const { data: readings, error: readingError } = await supabase.from('session_analysis')
+      .select('session_id, created_at, result').eq('user_id', userId)
+      .order('created_at', { ascending: true }).order('id', { ascending: true }).range(offset, offset + 499);
+    if (readingError) throw new AppError('INTERNAL', 500, 'Failed to load analysis history');
+    const batch = (readings ?? []) as Array<{ session_id: string; created_at: string; result: TelemetryOutput }>;
+    rows.push(...batch.map((row) => ({ sessionId: row.session_id, createdAt: row.created_at, result: row.result })));
+    if (batch.length < 500) break;
+  }
+  if (rows.length) {
+    const { data: profile } = await supabase.from('profiles').select('timezone').eq('id', userId).maybeSingle();
+    return fromReadings(rows, (profile as { timezone?: string } | null)?.timezone || 'Asia/Kolkata');
+  }
   const { data, error } = await supabase
     .from('telemetry_snapshots')
     .select('snapshot_date, data')

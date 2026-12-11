@@ -5,46 +5,10 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { CHAKRA_DEFINITIONS } from '@sai/shared';
 import soulMatrixImg from '../assets/soulmatrix.png';
 import AuroraBackground from '../components/AuroraBackground';
+import MaslowMatrixCard from '../components/MaslowMatrixCard';
+import TelemetryTrendCard from '../components/TelemetryTrendCard';
 import { ApiClientError, apiClient } from '../lib/api';
-import { pickRecommendedChakra } from '../utils/healingPreselect';
-
-const MASLOW_LEVELS = [
-  {
-    key: 'physiological',
-    label: 'Physiological',
-    shortLabel: 'Physiological',
-    subKeys: [{ key: 'physiological', label: 'Physiological' }],
-  },
-  {
-    key: 'safety_order',
-    label: 'Safety & Order',
-    shortLabel: 'Safety & Order',
-    subKeys: [{ key: 'safety', label: 'Safety' }],
-  },
-  {
-    key: 'belonging',
-    label: 'Belonging',
-    shortLabel: 'Belonging',
-    subKeys: [{ key: 'belonging_love', label: 'Belonging & Love' }],
-  },
-  {
-    key: 'self_esteem',
-    label: 'Self-Esteem',
-    shortLabel: 'Self-Esteem',
-    subKeys: [{ key: 'esteem', label: 'Esteem' }],
-  },
-  {
-    key: 'actualization',
-    label: 'Actualization',
-    shortLabel: 'Actualization',
-    subKeys: [
-      { key: 'cognitive', label: 'Cognitive' },
-      { key: 'aesthetic', label: 'Aesthetic' },
-      { key: 'self_actualization', label: 'Self-Actualization' },
-      { key: 'transcendence', label: 'Transcendence' },
-    ],
-  },
-];
+import { pickFocusChakra } from '../utils/healingPreselect';
 
 const CHAKRA_NODE_LAYOUT = [
   { key: 'crown', cyPercent: 21 },
@@ -77,157 +41,10 @@ function formatAsOf(iso) {
   }
 }
 
-function MaslowPyramidCard({ maslow5, maslow8 }) {
-  const [selectedKey, setSelectedKey] = useState(null);
-
-  const rows = useMemo(() => {
-    return MASLOW_LEVELS.map((item) => {
-      const metric = maslow5?.[item.key];
-      const value = metric ? Math.max(0, Math.min(100, metric.score)) : 0;
-      const confidence = metric ? metric.confidence : 0;
-      return { ...item, value, confidence };
-    });
-  }, [maslow5]);
-
-  const selectedRow = rows.find((r) => r.key === selectedKey) ?? null;
-
-  return (
-    <div className="flex flex-col items-center w-full pt-4 gap-3">
-      <div
-        className="relative w-full rounded-2xl p-4 sm:p-5 flex flex-col items-center justify-between"
-        style={{
-          background: 'linear-gradient(160deg, rgba(16,10,36,0.95) 0%, rgba(10,6,26,0.98) 100%)',
-          border: '1px solid rgba(255,255,255,0.08)',
-          boxShadow: '0 10px 30px rgba(0, 0, 0, 0.4)',
-          backdropFilter: 'blur(16px)',
-        }}
-      >
-        <div className="relative w-full aspect-[1.75/1] -mt-5">
-          <svg
-            viewBox="0 0 200 150"
-            className="w-full h-full overflow-visible"
-            xmlns="http://www.w3.org/2000/svg"
-            aria-label="Consciousness Awareness Pyramid"
-          >
-            <defs>
-              <linearGradient id="aesthetic-bar-fill" x1="0" y1="0" x2="1" y2="0">
-                <stop offset="0%" stopColor="#9333ea" stopOpacity="0.85" />
-                <stop offset="100%" stopColor="#c084fc" stopOpacity="0.9" />
-              </linearGradient>
-            </defs>
-            <polygon
-              points="100,4 178,138 22,138"
-              fill="rgba(18, 12, 40, 0.4)"
-              stroke="rgba(167, 139, 250, 0.35)"
-              strokeWidth="1.5"
-              strokeLinejoin="round"
-            />
-            <line
-              x1="100"
-              y1="4"
-              x2="100"
-              y2="138"
-              stroke="rgba(255,255,255,0.08)"
-              strokeWidth="0.8"
-              strokeDasharray="2 3"
-            />
-            {rows.map((row, idx) => {
-              const y = 115 - idx * 24;
-              const halfW = 68 * (1 - idx * 0.17);
-              const x = 100 - halfW;
-              const fullW = halfW * 2;
-              const fillW = (row.value / 100) * fullW;
-              const isSelected = selectedKey === row.key;
-
-              return (
-                <g
-                  key={row.key}
-                  role="button"
-                  tabIndex={0}
-                  aria-label={`${row.label}: ${row.value}%`}
-                  onClick={() => setSelectedKey((prev) => (prev === row.key ? null : row.key))}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      e.preventDefault();
-                      setSelectedKey((prev) => (prev === row.key ? null : row.key));
-                    }
-                  }}
-                  className="cursor-pointer outline-none"
-                >
-                  <rect
-                    x={x}
-                    y={y}
-                    width={fullW}
-                    height={16}
-                    rx={3}
-                    fill="rgba(255, 255, 255, 0.05)"
-                    stroke={isSelected ? 'rgba(34, 211, 238, 0.85)' : 'rgba(255, 255, 255, 0.08)'}
-                    strokeWidth={isSelected ? '1.1' : '0.6'}
-                  />
-                  <motion.rect
-                    x={x}
-                    y={y}
-                    width={fillW}
-                    height={16}
-                    rx={3}
-                    fill="url(#aesthetic-bar-fill)"
-                    initial={{ width: 0 }}
-                    animate={{ width: fillW }}
-                    transition={{ duration: 0.7, delay: (4 - idx) * 0.08, ease: 'easeOut' }}
-                  />
-                  <text
-                    x={100}
-                    y={y + 11}
-                    textAnchor="middle"
-                    fontSize={fullW < 60 ? '7.5' : '8.5'}
-                    fontWeight="600"
-                    fill="rgba(240, 245, 255, 0.92)"
-                    fontFamily="Inter, sans-serif"
-                    style={{ pointerEvents: 'none' }}
-                  >
-                    {row.shortLabel} · {row.value}%
-                  </text>
-                </g>
-              );
-            })}
-          </svg>
-        </div>
-        <p className="text-[11px] text-white/55 mt-1">Tap a pyramid level to inspect details</p>
-      </div>
-
-      {selectedRow && (
-        <div className="w-full rounded-2xl bg-black/45 border border-purple-400/25 p-4 text-xs flex flex-col gap-2">
-          <div className="flex items-center justify-between">
-            <span className="font-bold text-white">{selectedRow.label}</span>
-            <span className="text-purple-300 font-mono">
-              {selectedRow.value}% · conf {selectedRow.confidence}%
-            </span>
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
-            {selectedRow.subKeys.map((sub) => {
-              const m = maslow8?.[sub.key];
-              return (
-                <div
-                  key={sub.key}
-                  className="flex items-center justify-between px-3 py-1.5 rounded-xl bg-white/5 border border-white/5"
-                >
-                  <span className="text-white/80">{sub.label}</span>
-                  <span className="font-mono text-cyan-300">
-                    {m ? `${m.score}% (c:${m.confidence}%)` : '--'}
-                  </span>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      )}
-    </div>
-  );
-}
-
-function UniversalEnergyCard({ chakras, onHealChakra }) {
+export function UniversalEnergyCard({ chakras, focusChakraId, onHealChakra }) {
   const [selectedChakraId, setSelectedChakraId] = useState(null);
-  const weakSet = useMemo(() => new Set(chakras?.weakChakras ?? []), [chakras?.weakChakras]);
+  const focusDef = focusChakraId ? CHAKRA_DEFINITIONS[focusChakraId] : null;
+  const focusMetric = focusChakraId ? chakras?.[focusChakraId] : null;
 
   const selectedDef = selectedChakraId ? CHAKRA_DEFINITIONS[selectedChakraId] : null;
   const selectedMetric = selectedChakraId ? chakras?.[selectedChakraId] : null;
@@ -245,7 +62,7 @@ function UniversalEnergyCard({ chakras, onHealChakra }) {
           <img
             src={soulMatrixImg}
             alt="Soul Matrix Energy Figure"
-            className="w-full h-full object-contain object-center transition-transform duration-700 ease-out group-hover:scale-105"
+            className="w-full h-full object-contain object-center"
           />
           <div
             className="absolute inset-0 pointer-events-none"
@@ -273,7 +90,7 @@ function UniversalEnergyCard({ chakras, onHealChakra }) {
               const def = CHAKRA_DEFINITIONS[node.key];
               const metric = chakras?.[node.key];
               const score = metric?.score ?? 50;
-              const isWeak = weakSet.has(node.key);
+              const isFocus = focusChakraId === node.key;
               const isSelected = selectedChakraId === node.key;
               const ratio = Math.max(0, Math.min(100, Number(score) || 0)) / 100;
               const radius = Number(3.5 + ratio * 2) || 3.5;
@@ -283,44 +100,53 @@ function UniversalEnergyCard({ chakras, onHealChakra }) {
               return (
                 <g
                   key={node.key}
-                  role="button"
+                  role={isFocus ? 'link' : 'button'}
                   tabIndex={0}
-                  aria-label={`${def.name}: ${score}%${isWeak ? ' (focus)' : ''}`}
-                  onClick={() =>
-                    setSelectedChakraId((prev) => (prev === node.key ? null : node.key))
-                  }
+                  aria-label={isFocus ? `Open ${def.name} healing, recommended focus, score ${score}%` : `${def.name}: ${score}%`}
+                  onClick={() => isFocus
+                    ? onHealChakra(node.key)
+                    : setSelectedChakraId((prev) => (prev === node.key ? null : node.key))}
                   onKeyDown={(e) => {
                     if (e.key === 'Enter' || e.key === ' ') {
                       e.preventDefault();
-                      setSelectedChakraId((prev) => (prev === node.key ? null : node.key));
+                      if (isFocus) onHealChakra(node.key);
+                      else setSelectedChakraId((prev) => (prev === node.key ? null : node.key));
                     }
                   }}
-                  className="pointer-events-auto cursor-pointer outline-none"
+                  className="pointer-events-auto cursor-pointer focus-visible:[&>.chakra-focus-ring]:stroke-white focus-visible:[&>.chakra-focus-ring]:stroke-[2] outline-none"
                 >
                   <motion.circle
+                    className="chakra-focus-ring"
                     cx={100}
                     cy={cy}
-                    r={String(radius + (isWeak ? 4.5 : 3))}
+                    r={String(radius + (isFocus ? 5 : 2))}
                     fill="transparent"
-                    stroke={isWeak ? '#f43f5e' : def.glowColor}
-                    strokeWidth={isWeak ? 1.8 : 1.1}
-                    strokeOpacity={isWeak ? 0.85 : opacity * 0.55}
-                    animate={{
+                    stroke={isFocus ? '#fef3c7' : def.glowColor}
+                    strokeWidth={isFocus ? 1.5 : 0.6}
+                    strokeOpacity={isFocus ? 0.95 : opacity * 0.3}
+                    animate={isFocus ? {
                       r: [
                         String(radius + 2),
-                        String(radius + (isWeak ? 8.5 : 5.5)),
+                        String(radius + 8),
                         String(radius + 2),
                       ],
-                      strokeOpacity: isWeak
-                        ? [0.45, 0.95, 0.45]
-                        : [opacity * 0.3, opacity * 0.75, opacity * 0.3],
-                    }}
+                      strokeOpacity: [0.45, 1, 0.45],
+                    } : { r: radius + 2, strokeOpacity: opacity * 0.3 }}
                     transition={{
-                      duration: isWeak ? 1.4 : 2.3 + (1 - ratio) * 0.7,
-                      repeat: Infinity,
+                      duration: isFocus ? 1.8 : 0.3,
+                      repeat: isFocus ? Infinity : 0,
                       ease: 'easeInOut',
                     }}
                   />
+                  {isFocus && (
+                    <g aria-hidden="true">
+                      <line x1={111} y1={cy} x2={122} y2={cy} stroke="#fef3c7" strokeWidth={0.5} />
+                      <rect x={122} y={cy - 5.5} width={63} height={11} rx={5.5} fill="#160e25" stroke="#fef3c7" strokeWidth={0.4} />
+                      <text x={153.5} y={cy + 1.2} textAnchor="middle" fill="#fef3c7" fontSize={3.4} fontWeight="700">
+                        {def.name.replace(' Chakra', '')} · HEAL →
+                      </text>
+                    </g>
+                  )}
                   {isSelected && (
                     <circle
                       cx={100}
@@ -348,9 +174,27 @@ function UniversalEnergyCard({ chakras, onHealChakra }) {
         </div>
 
         <p className="py-3 text-center text-xs font-semibold tracking-[0.3em] text-cyan-400/90 uppercase border-t border-white/5 w-full bg-black/40 backdrop-blur-md">
-          UNIVERSAL ENERGY
+          {focusDef ? 'Tap the glowing chakra to begin' : 'UNIVERSAL ENERGY'}
         </p>
       </div>
+
+      {focusDef ? (
+        <button
+          type="button"
+          onClick={() => onHealChakra(focusDef.id)}
+          className="w-full rounded-2xl border border-amber-200/35 bg-amber-100/5 p-4 text-left flex items-center gap-3 cursor-pointer hover:bg-amber-100/10 focus-visible:outline-2 focus-visible:outline-amber-200 transition-colors"
+        >
+          <span className="w-3 h-3 rounded-full shrink-0" style={{ backgroundColor: focusDef.glowColor, boxShadow: `0 0 18px ${focusDef.glowColor}` }} />
+          <span className="flex-1">
+            <span className="block text-[10px] font-bold uppercase tracking-widest text-amber-200">Recommended focus</span>
+            <span className="block font-bold text-white text-sm mt-1">{focusDef.name}</span>
+            <span className="block text-xs text-white/60 mt-1">{focusMetric.score}% score · {focusMetric.confidence}% confidence · Based on your conversation</span>
+          </span>
+          <span className="text-sm font-semibold text-amber-100">Heal →</span>
+        </button>
+      ) : (
+        <p className="text-xs text-white/60 text-center">No clear chakra focus yet. Keep reflecting with SAI to build a clearer picture.</p>
+      )}
 
       {selectedDef && (
         <div className="w-full rounded-2xl bg-black/50 border border-white/15 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
@@ -363,7 +207,7 @@ function UniversalEnergyCard({ chakras, onHealChakra }) {
               <span className="font-bold text-white text-sm">
                 {selectedDef.name} ({selectedDef.sanskrit})
               </span>
-              {weakSet.has(selectedDef.id) && (
+              {focusChakraId === selectedDef.id && (
                 <span className="px-2 py-0.5 rounded-full bg-rose-500/20 text-rose-200 border border-rose-400/30 text-[10px] font-semibold">
                   Focus area
                 </span>
@@ -500,116 +344,6 @@ function KarmaRatingsCard({ karma, growth }) {
   );
 }
 
-function TelemetryTrendCard({ range, onRangeChange, points, loading }) {
-  const pathData = useMemo(() => {
-    if (!points || points.length === 0) return null;
-    const width = 260;
-    const height = 74;
-    const padX = 8;
-    const padY = 8;
-    const innerW = width - padX * 2;
-    const innerH = height - padY * 2;
-
-    const toCoords = (selector) =>
-      points.map((pt, idx) => {
-        const x =
-          points.length === 1 ? width / 2 : padX + (idx / (points.length - 1)) * innerW;
-        const val = Math.max(0, Math.min(100, selector(pt)));
-        const y = padY + innerH - (val / 100) * innerH;
-        return { x, y, val, date: pt.date };
-      });
-
-    const lifePts = toCoords((p) => p.lifeScore);
-    const energyPts = toCoords((p) => p.energy);
-    const toPath = (coords) =>
-      coords.map((c, i) => `${i === 0 ? 'M' : 'L'} ${c.x.toFixed(1)} ${c.y.toFixed(1)}`).join(' ');
-
-    return {
-      width,
-      height,
-      lifePts,
-      lifePath: toPath(lifePts),
-      energyPath: toPath(energyPts),
-    };
-  }, [points]);
-
-  return (
-    <div className="bg-[#0D0A21]/80 backdrop-blur-2xl p-6 rounded-3xl border border-white/10 shadow-xl flex flex-col gap-3">
-      <div className="flex items-center justify-between border-b border-white/10 pb-2">
-        <h3 className="text-xs font-extrabold text-white uppercase tracking-widest font-['Poppins'] flex items-center gap-2">
-          <span>📈</span> Trend
-        </h3>
-        <div className="flex items-center gap-1 bg-black/40 p-0.5 rounded-full border border-white/10">
-          {(['7d', '30d', '90d']).map((r) => (
-            <button
-              key={r}
-              type="button"
-              onClick={() => onRangeChange(r)}
-              className={`px-2.5 py-0.5 text-[10px] font-bold rounded-full uppercase cursor-pointer transition-colors ${
-                range === r ? 'bg-purple-600 text-white' : 'text-white/60 hover:text-white'
-              }`}
-            >
-              {r}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {loading ? (
-        <div className="h-20 rounded-xl bg-white/5 animate-pulse" />
-      ) : !pathData ? (
-        <p className="text-xs text-white/55 py-4 text-center">
-          No trend snapshots yet in this window.
-        </p>
-      ) : (
-        <div className="flex flex-col gap-2">
-          <svg
-            viewBox={`0 0 ${pathData.width} ${pathData.height}`}
-            className="w-full h-20 overflow-visible"
-            aria-label="Life Score and Energy trend chart"
-          >
-            <line
-              x1="8"
-              y1="37"
-              x2="252"
-              y2="37"
-              stroke="rgba(255,255,255,0.08)"
-              strokeDasharray="3 3"
-            />
-            {points.length > 1 && (
-              <>
-                <path
-                  d={pathData.energyPath}
-                  fill="none"
-                  stroke="#38bdf8"
-                  strokeWidth="1.6"
-                  strokeOpacity="0.7"
-                />
-                <path d={pathData.lifePath} fill="none" stroke="#fbbf24" strokeWidth="2.2" />
-              </>
-            )}
-            {pathData.lifePts.map((pt) => (
-              <circle key={pt.date} cx={pt.x} cy={pt.y} r="3" fill="#fbbf24" />
-            ))}
-          </svg>
-          <div className="flex items-center justify-between text-[10px] text-white/55">
-            <span>{points[0]?.date}</span>
-            <span className="flex items-center gap-3">
-              <span className="flex items-center gap-1">
-                <span className="w-2 h-0.5 bg-amber-400 inline-block" /> Life Score
-              </span>
-              <span className="flex items-center gap-1">
-                <span className="w-2 h-0.5 bg-sky-400 inline-block" /> Energy
-              </span>
-            </span>
-            <span>{points[points.length - 1]?.date}</span>
-          </div>
-        </div>
-      )}
-    </div>
-  );
-}
-
 export default function SoulMatrixPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -636,11 +370,14 @@ export default function SoulMatrixPage() {
   const latestQuery = useQuery({
     queryKey: ['telemetry', 'latest'],
     queryFn: () => apiClient.getTelemetryLatest(),
+    refetchOnMount: 'always',
+    refetchOnWindowFocus: true,
   });
 
   const historyQuery = useQuery({
     queryKey: ['telemetry', 'history', historyRange],
     queryFn: () => apiClient.getTelemetryHistory(historyRange),
+    refetchOnMount: 'always',
   });
 
   const statusQuery = useQuery({
@@ -651,13 +388,10 @@ export default function SoulMatrixPage() {
       const isPending = status === 'queued' || status === 'running';
       if (!isPending) {
         pollStartedAtRef.current = null;
-        return false;
+        return 5_000;
       }
       if (!pollStartedAtRef.current) {
         pollStartedAtRef.current = Date.now();
-      }
-      if (Date.now() - pollStartedAtRef.current >= 60_000) {
-        return false;
       }
       return 3_000;
     },
@@ -667,16 +401,16 @@ export default function SoulMatrixPage() {
   const isAnalyzing = jobStatus === 'queued' || jobStatus === 'running';
   const isDelayed = Boolean(statusQuery.data?.delayed) || jobStatus === 'failed';
 
-  const prevJobStatusRef = useRef(jobStatus);
+  const completedJobRef = useRef(null);
   useEffect(() => {
-    const prev = prevJobStatusRef.current;
-    prevJobStatusRef.current = jobStatus;
-    if ((prev === 'queued' || prev === 'running') && jobStatus === 'done') {
+    const completion = `${statusQuery.data?.jobId}:${statusQuery.data?.updatedAt}`;
+    if (jobStatus === 'done' && completedJobRef.current !== completion) {
+      completedJobRef.current = completion;
       setPollExpired(false);
       void queryClient.invalidateQueries({ queryKey: ['telemetry', 'latest'] });
       void queryClient.invalidateQueries({ queryKey: ['telemetry', 'history'] });
     }
-  }, [jobStatus, queryClient]);
+  }, [jobStatus, statusQuery.data?.jobId, statusQuery.data?.updatedAt, queryClient]);
 
   useEffect(() => {
     if (!isAnalyzing) {
@@ -734,7 +468,7 @@ export default function SoulMatrixPage() {
 
   const userName = meQuery.data?.profile?.displayName || 'Seeker';
   const snapshot = latestQuery.data?.snapshot ?? null;
-  const recommendedChakra = useMemo(() => pickRecommendedChakra(snapshot), [snapshot]);
+  const recommendedChakra = useMemo(() => pickFocusChakra(snapshot), [snapshot]);
 
   const statusPill = (() => {
     if (isAnalyzing && !pollExpired) {
@@ -849,7 +583,7 @@ export default function SoulMatrixPage() {
                         Your Life Dashboard is ready
                       </h2>
                       <p className="text-xs sm:text-sm text-white/75 max-w-md">
-                        Chat a little, then end a session to see your first insights.
+                        Share at least 3 messages in one conversation. With Chat Analysis enabled in Settings, your scores update automatically as you reflect.
                       </p>
                       <button
                         type="button"
@@ -864,11 +598,12 @@ export default function SoulMatrixPage() {
                       {activeTab === 'chakra' ? (
                         <UniversalEnergyCard
                           chakras={snapshot.chakras}
+                          focusChakraId={recommendedChakra}
                           onHealChakra={(chakraId) => navigate(`/healing?chakra=${chakraId}`)}
                         />
                       ) : (
-                        <MaslowPyramidCard
-                          maslow5={snapshot.maslow5}
+                        <MaslowMatrixCard
+                          maslowFactors={snapshot.maslowFactors}
                           maslow8={snapshot.maslow8}
                         />
                       )}
@@ -879,7 +614,7 @@ export default function SoulMatrixPage() {
                 <div className="mt-6 flex flex-col sm:flex-row gap-3 justify-center">
                   <button
                     type="button"
-                    onClick={() => navigate(`/healing?chakra=${recommendedChakra}`)}
+                    onClick={() => navigate(recommendedChakra ? `/healing?chakra=${recommendedChakra}` : '/heal-me')}
                     className="flex-1 py-4 px-6 rounded-2xl bg-gradient-to-r from-purple-600 via-indigo-600 to-cyan-500 hover:from-purple-500 hover:to-cyan-400 text-white font-extrabold text-sm sm:text-base tracking-wider uppercase shadow-[0_0_25px_rgba(168,85,247,0.4)] transition-all transform hover:scale-[1.02] cursor-pointer flex items-center justify-center gap-2 border border-white/20 font-['Poppins']"
                   >
                     <span>✨ HEAL MY CHAKRA →</span>
@@ -931,6 +666,7 @@ export default function SoulMatrixPage() {
                           <p className="text-[11px] text-white/55 mt-0.5">
                             Confidence {snapshot.overallConfidence}% · {snapshot.sessionsAnalyzed}{' '}
                             {snapshot.sessionsAnalyzed === 1 ? 'session' : 'sessions'}
+                            {' · AI reflection estimates, not clinical measurements'}
                           </p>
                         )}
                       </div>
@@ -955,6 +691,8 @@ export default function SoulMatrixPage() {
                     range={historyRange}
                     onRangeChange={setHistoryRange}
                     points={historyQuery.data?.points ?? []}
+                    error={historyQuery.isError}
+                    onRetry={() => void historyQuery.refetch()}
                     loading={historyQuery.isLoading}
                   />
                 </>

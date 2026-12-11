@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { CHAKRA_IDS } from '../constants/chakras.js';
+import { MASLOW_8_KEYS } from '../constants/maslow.js';
 
 export const MetricScoreSchema = z
   .object({
@@ -9,11 +10,14 @@ export const MetricScoreSchema = z
   .strict();
 
 export type MetricScore = z.infer<typeof MetricScoreSchema>;
+export const MaslowFactorsSchema = z.record(z.enum(MASLOW_8_KEYS), z.record(MetricScoreSchema));
+export type MaslowFactors = z.infer<typeof MaslowFactorsSchema>;
 
 export const TelemetryOutputSchema = z
   .object({
-    analysis_version: z.literal('1.0'),
+    analysis_version: z.enum(['1.0', '1.1']),
     analysis_status: z.enum(['complete', 'insufficient_data']),
+    maslow_factors: MaslowFactorsSchema.optional(),
     maslow: z
       .object({
         physiological: MetricScoreSchema,
@@ -115,6 +119,7 @@ export const TelemetryLatestResponseSchema = z
       energy: MetricScoreSchema,
     }),
     maslow8: TelemetryOutputSchema.shape.maslow,
+    maslowFactors: MaslowFactorsSchema.optional(),
     maslow5: z.object({
       physiological: MetricScoreSchema,
       safety_order: MetricScoreSchema,

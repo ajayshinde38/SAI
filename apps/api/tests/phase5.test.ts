@@ -381,8 +381,8 @@ describe('Phase 5: Telemetry engine, snapshot merging, jobs, and endpoints', () 
     );
   });
 
-  it('analyzes transcripts without aura input and uses telemetry-v1.1 prompt', async () => {
-    expect(TELEMETRY_PROMPT_VERSION).toBe('telemetry-v1.1');
+  it('analyzes transcripts without aura input and includes the factor scoring prompt', async () => {
+    expect(TELEMETRY_PROMPT_VERSION).toBe('telemetry-v1.2-factors');
     const prompt = buildTelemetryPrompt();
     expect(prompt.toLowerCase()).not.toContain('aura');
     expect(prompt.toLowerCase()).not.toContain('sensor data');
