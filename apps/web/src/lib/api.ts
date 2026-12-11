@@ -244,6 +244,33 @@ export interface AuraScanDto {
   createdAt: string;
 }
 
+export type TwinFilter = 'none' | 'dramatic' | 'ethereal' | 'mystic';
+
+export interface SoulCardDto {
+  unlocked: boolean;
+  intuitiveAlignment: number | null;
+  neuralFocus: number | null;
+  lifeScore: number | null;
+  topChakra: string | null;
+  archetype: string | null;
+  tagline: string | null;
+  asOf: string | null;
+}
+
+export interface TwinProfileDto {
+  twinName: string;
+  avatarUrl: string | null;
+  filter: TwinFilter;
+  auraIntensity: number;
+  updatedAt: string;
+}
+
+export interface TwinStateResponse {
+  consented: boolean;
+  profile: TwinProfileDto | null;
+  soulCard: SoulCardDto;
+}
+
 export const apiClient = {
   getWelcome: () =>
     apiFetch<{ line: string | null; openActions: ActionDto[] }>('/me/welcome'),
@@ -371,4 +398,15 @@ export const apiClient = {
       }
     ),
   deleteFaceData: () => apiFetch<void>('/aura/face-data', { method: 'DELETE' }),
+  getTwin: () => apiFetch<TwinStateResponse>('/twin'),
+  upsertTwin: (input: { twinName: string; filter: TwinFilter; auraIntensity: number }) =>
+    apiFetch<TwinStateResponse>('/twin', {
+      method: 'PUT',
+      body: JSON.stringify(input),
+    }),
+  uploadTwinAvatar: (input: { mimeType: 'image/jpeg' | 'image/png' | 'image/webp'; base64: string }) =>
+    apiFetch<{ avatarUrl: string; avatarPath: string }>('/twin/avatar', {
+      method: 'POST',
+      body: JSON.stringify(input),
+    }),
 };

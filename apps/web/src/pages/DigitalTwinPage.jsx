@@ -1,8 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import confetti from 'canvas-confetti';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AnimatePresence, motion, useMotionValue, useTransform } from 'framer-motion';
 import {
-  Activity,
   ArrowRight,
   Battery,
   CircleCheck,
@@ -16,20 +16,24 @@ import {
   Upload,
   Wifi,
 } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import AuroraBackground from '../components/AuroraBackground';
+import { useAppAuth } from '../context/AuthWrapper';
+import { ApiClientError, apiClient } from '../lib/api';
 import { playHapticTone } from '../services/audioService';
-import { getUserData } from '../services/storageService';
+import { shareSoulCardImage } from '../utils/soulCardShare';
 
-const TWIN_STORAGE_KEY = '@spiritual_digital_twin_profile';
+const MAX_AVATAR_BYTES = 2 * 1024 * 1024;
+const ALLOWED_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
 
 function ParticleGridCanvas({ intensity = 1 }) {
   const canvasRef = useRef(null);
 
   useEffect(() => {
     const canvas = canvasRef.current;
-    if (!canvas) return;
+    if (!canvas) return undefined;
     const ctx = canvas.getContext('2d');
+    if (!ctx) return undefined;
     let rafId;
 
     const resize = () => {
@@ -84,7 +88,7 @@ function ParticleGridCanvas({ intensity = 1 }) {
         ctx.stroke();
       }
 
-      for (let i = 0; i < particles.length; i++) {
+      for (let i = 0; i < particles.length; i += 1) {
         const p = particles[i];
         p.x += p.speedX;
         p.y += p.speedY;
@@ -99,52 +103,38 @@ function ParticleGridCanvas({ intensity = 1 }) {
         ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
         ctx.fillStyle = `rgba(255, 255, 255, ${Math.max(0.05, Math.min(1, alpha))})`;
         ctx.fill();
-
-        for (let j = i + 1; j < particles.length; j++) {
-          const other = particles[j];
-          const dx = p.x - other.x;
-          const dy = p.y - other.y;
-          const dist = Math.sqrt(dx * dx + dy * dy);
-          if (dist < 110) {
-            ctx.beginPath();
-            ctx.moveTo(p.x, p.y);
-            ctx.lineTo(other.x, other.y);
-            const lineAlpha = (1 - dist / 110) * 0.08 * alpha;
-            ctx.strokeStyle = `rgba(255, 255, 255, ${lineAlpha})`;
-            ctx.stroke();
-          }
-        }
       }
 
       rafId = requestAnimationFrame(render);
     };
 
     render();
-
     return () => {
-      window.removeEventListener('resize', resize);
       cancelAnimationFrame(rafId);
+      window.removeEventListener('resize', resize);
     };
   }, [intensity]);
 
   return (
     <canvas
       ref={canvasRef}
-      className="fixed inset-0 pointer-events-none z-0 opacity-80"
+      className="fixed inset-0 w-full h-full pointer-events-none z-0"
+      aria-hidden="true"
     />
   );
 }
 
-function FrameContainer({ isMobileFrame, children, currentStep, setCurrentStep }) {
-  const timeLabel = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-
-  if (!isMobileFrame) {
-    return (
-      <div className="w-full min-h-[calc(100vh-65px)] flex flex-col items-center justify-start py-6 px-4">
-        <div className="w-full max-w-lg mx-auto">{children}</div>
-      </div>
-    );
-  }
+function FrameContainer({ children, currentStep, setCurrentStep }) {
+  const [timeLabel, setTimeLabel] = useState('');
+  useEffect(() => {
+    const update = () => {
+      const now = new Date();
+      setTimeLabel(now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }));
+    };
+    update();
+    const timer = setInterval(update, 30_000);
+    return () => clearInterval(timer);
+  }, []);
 
   return (
     <div className="w-full min-h-[calc(100vh-65px)] flex flex-col items-center justify-center py-4 px-2">
@@ -175,6 +165,7 @@ function FrameContainer({ isMobileFrame, children, currentStep, setCurrentStep }
         <span>View {currentStep} of 2</span>
         <span>•</span>
         <button
+          type="button"
           onClick={() => setCurrentStep(1)}
           disabled={currentStep === 1}
           className="hover:text-white disabled:opacity-30 underline cursor-pointer"
@@ -183,6 +174,7 @@ function FrameContainer({ isMobileFrame, children, currentStep, setCurrentStep }
         </button>
         <span>/</span>
         <button
+          type="button"
           onClick={() => setCurrentStep(2)}
           disabled={currentStep === 2}
           className="hover:text-white disabled:opacity-30 underline cursor-pointer"
@@ -203,14 +195,49 @@ const getFilterClass = (filterMode) => {
     case 'mystic':
       return 'filter-bw-mystic';
     default:
-      return 'grayscale(100%)';
+      return 'grayscale';
   }
 };
 
+async function cropAndPrepareAvatar(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('Could not read file'));
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => reject(new Error('Invalid image file'));
+      img.onload = () => {
+        const size = 512;
+        const canvas = document.createElement('canvas');
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          reject(new Error('Canvas unavailable'));
+          return;
+        }
+        const minDim = Math.min(img.width, img.height);
+        const sx = (img.width - minDim) / 2;
+        const sy = (img.height - minDim) / 2;
+        ctx.drawImage(img, sx, sy, minDim, minDim, 0, 0, size, size);
+
+        const mimeType = file.type === 'image/png' ? 'image/png' : 'image/jpeg';
+        const dataUrl = canvas.toDataURL(mimeType, 0.88);
+        const base64 = dataUrl.split(',')[1] || '';
+        resolve({ mimeType, base64, previewUrl: dataUrl });
+      };
+      img.src = String(reader.result);
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
 function TwinSetupStep({
   twinName,
-  avatarImage,
-  setAvatarImage,
+  setTwinName,
+  avatarUrl,
+  onUploadAvatar,
+  uploadingAvatar,
   filterMode,
   setFilterMode,
   overlayPattern,
@@ -218,6 +245,8 @@ function TwinSetupStep({
   auraIntensity,
   setAuraIntensity,
   onUnlock,
+  savingTwin,
+  errorNotice,
   playHaptic,
 }) {
   const fileInputRef = useRef(null);
@@ -226,11 +255,7 @@ function TwinSetupStep({
     const file = e.target.files?.[0];
     if (file) {
       playHaptic();
-      const reader = new FileReader();
-      reader.onload = (ev) => {
-        setAvatarImage(ev.target.result);
-      };
-      reader.readAsDataURL(file);
+      void onUploadAvatar(file);
     }
   };
 
@@ -261,52 +286,64 @@ function TwinSetupStep({
           />
         </div>
         <h1 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight leading-tight">
-          Congratulations!
+          Reflective Twin
         </h1>
-        <h2 className="text-base sm:text-lg font-bold text-white/90 tracking-wide mt-1">
-          You Have Unlocked Your Digital Twin
-        </h2>
-        <p className="text-xs sm:text-sm text-spiritual-200 font-normal max-w-sm mx-auto leading-relaxed mt-1.5">
-          Upload a gallery photo to synthesize your monochrome soul card for{' '}
-          <span className="font-bold text-white">{twinName || 'Kaal_2.0'}</span>.
+        <p className="text-xs sm:text-sm text-spiritual-200 font-normal max-w-sm mx-auto leading-relaxed">
+          Customize your monochrome mirror card for{' '}
+          <span className="font-bold text-white">{twinName || 'Your Twin'}</span>.
         </p>
       </div>
 
-      <div className="glass-panel p-3.5 rounded-xl border border-white/20 bg-black/60 backdrop-blur-xl shadow-lg relative overflow-hidden">
-        <div className="relative z-10">
-          <span className="text-[10px] uppercase tracking-wider font-semibold text-spiritual-400 block mb-0.5">
-            Synthesized Digital Twin Name
-          </span>
-          <span className="text-lg font-extrabold text-white tracking-wide font-sans">
-            {twinName || 'Kaal_2.0'}
-          </span>
+      {errorNotice && (
+        <div className="rounded-xl bg-rose-500/15 border border-rose-400/30 px-3 py-2 text-[11px] text-rose-200">
+          {errorNotice}
         </div>
+      )}
+
+      <div className="glass-panel p-3.5 rounded-xl border border-white/20 bg-black/60 backdrop-blur-xl shadow-lg space-y-1.5">
+        <label
+          htmlFor="twin-name-input"
+          className="text-[10px] uppercase tracking-wider font-semibold text-spiritual-400 block"
+        >
+          Digital Twin Name
+        </label>
+        <input
+          id="twin-name-input"
+          type="text"
+          maxLength={80}
+          value={twinName}
+          onChange={(e) => setTwinName(e.target.value)}
+          className="w-full bg-white/5 border border-white/15 rounded-lg px-3 py-2 text-sm font-bold text-white outline-none focus:border-purple-400"
+          placeholder="Seeker 2.0"
+        />
       </div>
 
       <div className="glass-panel p-3 rounded-xl border border-white/15 space-y-2.5">
         <div className="flex items-center justify-between">
           <div>
-            <h3 className="text-[11px] font-semibold text-white">Add Pic From User Gallery</h3>
+            <h3 className="text-[11px] font-semibold text-white">Avatar Portrait</h3>
             <p className="text-[10px] text-spiritual-400 font-light">
-              Upload photo &amp; select effects
+              JPEG/PNG/WebP · max 2 MB · private storage
             </p>
           </div>
           <button
+            type="button"
+            disabled={uploadingAvatar}
             onClick={() => {
               playHaptic();
               fileInputRef.current?.click();
             }}
-            className="py-1.5 px-2.5 rounded-lg bg-white text-black font-semibold text-[10px] flex items-center space-x-1 hover:bg-spiritual-100 transition-all cursor-pointer shadow"
+            className="py-1.5 px-2.5 rounded-lg bg-white text-black font-semibold text-[10px] flex items-center space-x-1 hover:bg-spiritual-100 transition-all cursor-pointer shadow disabled:opacity-60"
           >
             <Upload className="w-3 h-3" />
-            <span>Upload Photo</span>
+            <span>{uploadingAvatar ? 'Uploading…' : 'Upload Photo'}</span>
           </button>
         </div>
 
         <input
           type="file"
           ref={fileInputRef}
-          accept="image/*"
+          accept="image/jpeg,image/png,image/webp"
           onChange={handleFileChange}
           className="hidden"
         />
@@ -314,7 +351,7 @@ function TwinSetupStep({
         <div className="flex items-center space-x-3 pt-0.5">
           <div className="relative w-16 h-16 rounded-full border-2 border-white/40 flex items-center justify-center bg-black flex-shrink-0 group overflow-hidden shadow-[0_0_15px_rgba(255,255,255,0.15)]">
             <div
-              className="absolute inset-0 border border-white/40 rounded-full animate-pulse-slow pointer-events-none z-20"
+              className="absolute inset-0 border border-white/40 rounded-full pointer-events-none z-20"
               style={{ opacity: auraIntensity / 100 }}
             />
             <svg
@@ -357,9 +394,9 @@ function TwinSetupStep({
                 </>
               )}
             </svg>
-            {avatarImage ? (
+            {avatarUrl ? (
               <img
-                src={avatarImage}
+                src={avatarUrl}
                 alt="Digital Twin Avatar"
                 className={`w-full h-full object-cover ${getFilterClass(filterMode)}`}
               />
@@ -384,11 +421,12 @@ function TwinSetupStep({
                 ].map((opt) => (
                   <button
                     key={opt.id}
+                    type="button"
                     onClick={() => {
                       playHaptic();
                       setFilterMode(opt.id);
                     }}
-                    className={`flex-1 py-0.5 px-1 rounded text-[9px] font-medium border transition-all ${
+                    className={`flex-1 py-0.5 px-1 rounded text-[9px] font-medium border transition-all cursor-pointer ${
                       filterMode === opt.id
                         ? 'bg-white text-black border-white font-bold'
                         : 'border-white/10 text-spiritual-300 hover:text-white'
@@ -412,11 +450,12 @@ function TwinSetupStep({
                 ].map((opt) => (
                   <button
                     key={opt.id}
+                    type="button"
                     onClick={() => {
                       playHaptic();
                       setOverlayPattern(opt.id);
                     }}
-                    className={`flex-1 py-0.5 px-1 rounded text-[9px] font-medium border transition-all ${
+                    className={`flex-1 py-0.5 px-1 rounded text-[9px] font-medium border transition-all cursor-pointer ${
                       overlayPattern === opt.id
                         ? 'bg-white text-black border-white font-bold'
                         : 'border-white/10 text-spiritual-300 hover:text-white'
@@ -447,15 +486,17 @@ function TwinSetupStep({
       </div>
 
       <motion.button
+        type="button"
+        disabled={savingTwin || !twinName.trim()}
         whileHover={{ scale: 1.01, boxShadow: '0 0 20px rgba(255,255,255,0.3)' }}
         whileTap={{ scale: 0.99 }}
         onClick={() => {
           playHaptic();
-          onUnlock();
+          void onUnlock();
         }}
-        className="w-full py-3 px-4 rounded-xl bg-white text-black font-bold text-xs tracking-wider uppercase shadow-[0_0_20px_rgba(255,255,255,0.25)] flex items-center justify-center space-x-2 group cursor-pointer hover:bg-spiritual-100 transition-colors mt-1"
+        className="w-full py-3 px-4 rounded-xl bg-white text-black font-bold text-xs tracking-wider uppercase shadow-[0_0_20px_rgba(255,255,255,0.25)] flex items-center justify-center space-x-2 group cursor-pointer hover:bg-spiritual-100 transition-colors mt-1 disabled:opacity-60"
       >
-        <span>Synthesize &amp; View Soul Card</span>
+        <span>{savingTwin ? 'Saving Twin…' : 'Synthesize & View Soul Card'}</span>
         <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" />
       </motion.button>
     </motion.div>
@@ -464,64 +505,36 @@ function TwinSetupStep({
 
 function SoulMatrixCardStep({
   twinName,
-  avatarImage,
+  avatarUrl,
   filterMode,
   auraIntensity,
+  soulCard,
   onReset,
   playHaptic,
 }) {
   const navigate = useNavigate();
-  const [copied, setCopied] = useState(false);
-  const [showWorkspace, setShowWorkspace] = useState(false);
+  const [shareLabel, setShareLabel] = useState('Share Soul Card');
 
   const mouseX = useMotionValue(0);
   const mouseY = useMotionValue(0);
   const rotateX = useTransform(mouseY, [-100, 100], [10, -10]);
   const rotateY = useTransform(mouseX, [-100, 100], [-10, 10]);
 
-  const handleMouseMove = (e) => {
-    const rect = e.currentTarget.getBoundingClientRect();
-    const cx = rect.left + rect.width / 2;
-    const cy = rect.top + rect.height / 2;
-    mouseX.set(e.clientX - cx);
-    mouseY.set(e.clientY - cy);
-  };
-
-  const handleMouseLeave = () => {
-    mouseX.set(0);
-    mouseY.set(0);
-  };
-
   useEffect(() => {
+    if (!soulCard?.unlocked) return;
     try {
       confetti({
-        particleCount: 50,
-        spread: 60,
+        particleCount: 40,
+        spread: 55,
         origin: { y: 0.6 },
-        colors: ['#ffffff', '#a1a1aa', '#52525b', '#e4e4e7'],
+        colors: ['#ffffff', '#a1a1aa', '#c084fc', '#38bdf8'],
       });
     } catch {
       // ignore confetti errors
     }
-  }, []);
+  }, [soulCard?.unlocked]);
 
-  const [userData, setUserData] = useState(null);
-  useEffect(() => {
-    (async () => {
-      const data = await getUserData();
-      if (data) setUserData(data);
-    })();
-  }, []);
-
-  const displayName =
-    (twinName && twinName.trim()) ||
-    userData?.fullName ||
-    (userData?.firstName && userData?.lastName
-      ? `${userData.firstName} ${userData.lastName}`
-      : null) ||
-    userData?.firstName ||
-    'My Digital Twin';
-
+  const displayName = (twinName && twinName.trim()) || 'Digital Twin';
   const initials =
     displayName
       .split(' ')
@@ -531,39 +544,51 @@ function SoulMatrixCardStep({
       .substring(0, 2)
       .toUpperCase() || 'DT';
 
-  const handleShare = () => {
+  const handleShare = async () => {
     playHaptic();
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2500);
+    const res = await shareSoulCardImage({
+      twinName: displayName,
+      archetype: soulCard?.archetype || null,
+      intuitiveAlignment: soulCard?.intuitiveAlignment ?? null,
+      neuralFocus: soulCard?.neuralFocus ?? null,
+    });
+    setShareLabel(res === 'shared' ? 'Shared Card!' : 'Card Saved (PNG)');
+    setTimeout(() => setShareLabel('Share Soul Card'), 2600);
   };
 
   return (
     <motion.div
       initial={{ opacity: 0, scale: 0.95 }}
       animate={{ opacity: 1, scale: 1 }}
-      transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
+      transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
       className="w-full max-w-xl mx-auto flex flex-col justify-between text-left px-4 py-4 min-h-[580px] space-y-4"
     >
       <div className="text-center space-y-1">
         <div className="inline-flex items-center space-x-1.5 px-3 py-1 rounded-full border border-white/30 bg-white/10 text-[11px] font-medium text-white uppercase">
           <CircleCheck className="w-3.5 h-3.5 text-white" />
-          <span>DIGITAL TWIN ACTIVATED</span>
+          <span>{soulCard?.unlocked ? 'SOUL CARD ACTIVE' : 'TWIN READY'}</span>
         </div>
         <h2 className="text-xl font-bold text-white tracking-wide">Your Soul Matrix Card</h2>
       </div>
 
       <div
         className="my-2 flex justify-center perspective-1000"
-        onMouseMove={handleMouseMove}
-        onMouseLeave={handleMouseLeave}
+        onMouseMove={(e) => {
+          const rect = e.currentTarget.getBoundingClientRect();
+          mouseX.set(e.clientX - (rect.left + rect.width / 2));
+          mouseY.set(e.clientY - (rect.top + rect.height / 2));
+        }}
+        onMouseLeave={() => {
+          mouseX.set(0);
+          mouseY.set(0);
+        }}
       >
         <motion.div
           style={{ rotateX, rotateY }}
           whileHover={{ scale: 1.02 }}
           transition={{ type: 'spring', stiffness: 300, damping: 20 }}
-          className="relative w-full max-w-[340px] rounded-3xl p-5 border border-white/30 bg-gradient-to-b from-spiritual-850 via-black to-spiritual-950 shadow-[0_0_50px_rgba(255,255,255,0.12)] overflow-hidden cursor-grab active:cursor-grabbing"
+          className="relative w-full max-w-[340px] rounded-3xl p-5 border border-white/30 bg-gradient-to-b from-spiritual-850 via-black to-spiritual-950 shadow-[0_0_50px_rgba(255,255,255,0.12)] overflow-hidden"
         >
-          <div className="absolute inset-0 bg-gradient-to-tr from-transparent via-white/5 to-transparent pointer-events-none animate-shimmer" />
           <div className="flex items-center justify-between border-b border-white/10 pb-3 mb-4">
             <div className="flex items-center space-x-2">
               <img src="/logo.png" alt="Kaal Quant" className="w-6 h-auto" />
@@ -572,15 +597,15 @@ function SoulMatrixCardStep({
               </span>
             </div>
             <span className="text-[10px] font-medium px-2 py-0.5 rounded border border-white/20 text-spiritual-300">
-              UNLOCKED
+              {soulCard?.unlocked ? `LIFE ${soulCard.lifeScore}/100` : 'LOCKED'}
             </span>
           </div>
 
           <div className="flex items-center space-x-4 mb-4">
             <div className="relative w-20 h-20 rounded-2xl overflow-hidden border border-white/40 bg-black flex-shrink-0 shadow-lg">
-              {avatarImage ? (
+              {avatarUrl ? (
                 <img
-                  src={avatarImage}
+                  src={avatarUrl}
                   alt={displayName}
                   className={`w-full h-full object-cover ${getFilterClass(filterMode)}`}
                 />
@@ -594,96 +619,113 @@ function SoulMatrixCardStep({
                 style={{ opacity: auraIntensity / 100 }}
               />
             </div>
-            <div>
+            <div className="min-w-0">
               <div className="text-[10px] text-spiritual-400 uppercase tracking-wider">
-                Digital Twin Name:
+                Digital Twin:
               </div>
               <div className="text-lg font-bold text-white tracking-wide truncate max-w-[180px]">
                 {displayName}
               </div>
-              <div className="text-[11px] text-spiritual-300 flex items-center space-x-1 mt-1">
-                <ShieldCheck className="w-3.5 h-3.5 text-white" />
-                <span>Kaal Quant Sync Active</span>
+              <div className="text-[11px] text-cyan-300 flex items-center space-x-1 mt-0.5 truncate">
+                <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
+                <span className="truncate">
+                  {soulCard?.archetype || soulCard?.topChakra || 'Reflective Mirror'}
+                </span>
               </div>
             </div>
           </div>
 
-          <div className="space-y-2 border-t border-b border-white/10 py-3 my-2 text-[11px]">
-            <div>
-              <div className="flex justify-between text-spiritual-300 mb-1">
-                <span>Intuitive Alignment</span>
-                <span className="text-white font-bold">98.4%</span>
-              </div>
-              <div className="w-full h-1 bg-spiritual-800 rounded-full overflow-hidden">
-                <div className="h-full bg-white rounded-full w-[98%]" />
-              </div>
+          {!soulCard?.unlocked ? (
+            <div className="border-t border-b border-white/10 py-4 my-2 text-center space-y-2.5">
+              <p className="text-xs text-white/80">
+                Chat with SAI first to unlock your Soul Card metrics.
+              </p>
+              <button
+                type="button"
+                onClick={() => navigate('/chat')}
+                className="px-4 py-1.5 rounded-full bg-purple-600/80 hover:bg-purple-500 text-white text-[11px] font-bold cursor-pointer"
+              >
+                Open SAI Chat →
+              </button>
             </div>
-            <div>
-              <div className="flex justify-between text-spiritual-300 mb-1">
-                <span>Neural Focus</span>
-                <span className="text-white font-bold">99.1%</span>
+          ) : (
+            <div className="space-y-2.5 border-t border-b border-white/10 py-3 my-2 text-[11px]">
+              <div>
+                <div className="flex justify-between text-spiritual-300 mb-1">
+                  <span>Intuitive Alignment</span>
+                  <span className="text-white font-bold">{soulCard.intuitiveAlignment}%</span>
+                </div>
+                <div className="w-full h-1.5 bg-white/10 rounded-full overflow-hidden">
+                  <div
+                    className="h-full bg-purple-400 rounded-full transition-all"
+                    style={{ width: `${soulCard.intuitiveAlignment}%` }}
+                  />
+                </div>
               </div>
-              <div className="w-full h-1 bg-spiritual-800 rounded-full overflow-hidden">
-                <div className="h-full bg-white rounded-full w-[99%]" />
+              <div>
+                <div className="flex justify-between text-spiritual-300 mb-1">
+                  <span>Neural Focus</span>
+                  <span className="text-white font-bold">{soulCard.neuralFocus}%</span>
+                </div>
+                <div className="w-full h-1.5 bg-white/10 rounded-full overflow-hidden">
+                  <div
+                    className="h-full bg-cyan-400 rounded-full transition-all"
+                    style={{ width: `${soulCard.neuralFocus}%` }}
+                  />
+                </div>
               </div>
+              {soulCard.tagline && (
+                <p className="text-[11px] text-white/80 italic pt-1 leading-snug">
+                  &ldquo;{soulCard.tagline}&rdquo;
+                </p>
+              )}
             </div>
-          </div>
+          )}
 
           <div className="flex items-center justify-between pt-1">
-            <div className="text-[10px] text-spiritual-500 font-mono">SYNC STATUS: ONLINE</div>
+            <Link
+              to="/methodology"
+              className="text-[10px] text-cyan-300/80 hover:text-cyan-200 underline underline-offset-2"
+            >
+              Methodology
+            </Link>
             <Sparkles className="w-3.5 h-3.5 text-white animate-pulse" />
           </div>
         </motion.div>
       </div>
 
-      {showWorkspace && (
-        <motion.div
-          initial={{ opacity: 0, height: 0 }}
-          animate={{ opacity: 1, height: 'auto' }}
-          className="glass-panel p-3 rounded-xl border border-white/20 text-xs text-spiritual-200 space-y-1 my-1"
-        >
-          <div className="flex items-center space-x-2 text-white font-semibold">
-            <Activity className="w-4 h-4 text-emerald-400 animate-spin" />
-            <span>Digital Twin Neural Stream:</span>
-          </div>
-          <p className="text-[11px] text-spiritual-300 font-light italic">
-            &quot;{displayName} is online and active. Synchronization complete.&quot;
-          </p>
-        </motion.div>
-      )}
-
       <div className="space-y-2.5 pt-1">
         <button
+          type="button"
           onClick={() => {
-            if (playHaptic) playHaptic();
+            playHaptic();
             navigate('/twin-chat');
           }}
           className="w-full py-3.5 px-4 rounded-xl bg-gradient-to-r from-purple-600 via-indigo-600 to-cyan-500 hover:from-purple-500 hover:to-cyan-400 text-white font-bold text-xs tracking-wider uppercase shadow-[0_0_25px_rgba(168,85,247,0.4)] flex items-center justify-center space-x-2 cursor-pointer transition-all hover:scale-[1.02] active:scale-[0.98]"
         >
-          <span>Chat With Digital Twin 🤖</span>
+          <span>Chat With Digital Twin</span>
           <ArrowRight className="w-4 h-4" />
         </button>
 
         <div className="flex space-x-2">
           <button
-            onClick={handleShare}
-            className="flex-1 py-3 px-4 rounded-xl border border-white/30 bg-white/10 hover:bg-white/20 text-white text-xs font-semibold flex items-center justify-center space-x-2 transition-all cursor-pointer shadow-md"
+            type="button"
+            disabled={!soulCard?.unlocked}
+            onClick={() => void handleShare()}
+            className="flex-1 py-3 px-4 rounded-xl border border-white/30 bg-white/10 hover:bg-white/20 disabled:opacity-40 text-white text-xs font-semibold flex items-center justify-center space-x-2 transition-all cursor-pointer shadow-md"
           >
-            {copied ? (
-              <CircleCheck className="w-4 h-4 text-emerald-400" />
-            ) : (
-              <Share2 className="w-4 h-4" />
-            )}
-            <span>{copied ? 'Card Link Copied!' : 'Share Soul Card'}</span>
+            <Share2 className="w-4 h-4" />
+            <span>{shareLabel}</span>
           </button>
 
           <button
+            type="button"
             onClick={() => {
               playHaptic();
-              setShowWorkspace(!showWorkspace);
+              navigate('/soul-matrix');
             }}
             className="py-3 px-4 rounded-xl border border-white/30 bg-spiritual-900 text-white text-xs flex items-center justify-center space-x-1 hover:border-white cursor-pointer"
-            title="Toggle Neural Workspace"
+            title="Open Life Dashboard"
           >
             <Cpu className="w-4 h-4" />
             <span className="hidden sm:inline">Workspace</span>
@@ -691,6 +733,7 @@ function SoulMatrixCardStep({
         </div>
 
         <button
+          type="button"
           onClick={() => {
             playHaptic();
             onReset();
@@ -706,135 +749,193 @@ function SoulMatrixCardStep({
 }
 
 export default function DigitalTwinPage() {
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const { profile: authProfile, refreshProfile } = useAppAuth();
+
   const [step, setStep] = useState(1);
-  const [twinName, setTwinName] = useState('Kaal_2.0');
-  const [avatarImage, setAvatarImage] = useState(null);
+  const [twinName, setTwinName] = useState('');
+  const [avatarUrl, setAvatarUrl] = useState(null);
   const [filterMode, setFilterMode] = useState('dramatic');
   const [overlayPattern, setOverlayPattern] = useState('halo');
   const [auraIntensity, setAuraIntensity] = useState(85);
-  const [soundEnabled] = useState(true);
-  const [isMobileFrame] = useState(false);
+  const [errorNotice, setErrorNotice] = useState('');
+  const [uploadingAvatar, setUploadingAvatar] = useState(false);
+
+  const twinQuery = useQuery({
+    queryKey: ['twin'],
+    queryFn: () => apiClient.getTwin(),
+    retry: (count, err) => {
+      if (err instanceof ApiClientError && err.status === 404) return false;
+      return count < 1;
+    },
+  });
 
   useEffect(() => {
-    (async () => {
-      try {
-        if (typeof window !== 'undefined' && window.localStorage) {
-          const raw = window.localStorage.getItem(TWIN_STORAGE_KEY);
-          if (raw) {
-            const parsed = JSON.parse(raw);
-            if (parsed.avatarImage) setAvatarImage(parsed.avatarImage);
-            if (parsed.filterMode) setFilterMode(parsed.filterMode);
-            if (parsed.overlayPattern) setOverlayPattern(parsed.overlayPattern);
-            if (parsed.auraIntensity) setAuraIntensity(parsed.auraIntensity);
-          }
-        }
+    const serverTwin = twinQuery.data?.profile;
+    const defaultName = `${(authProfile?.displayName || 'Seeker').split(' ')[0]} 2.0`;
+    if (serverTwin) {
+      setTwinName(serverTwin.twinName);
+      setAvatarUrl(serverTwin.avatarUrl);
+      setFilterMode(serverTwin.filter || 'dramatic');
+      setAuraIntensity(serverTwin.auraIntensity ?? 85);
+      setStep(2);
+    } else if (!twinName) {
+      setTwinName(defaultName);
+    }
+  }, [twinQuery.data, authProfile?.displayName, twinName]);
 
-        const user = await getUserData();
-        if (user && user.email) {
-          const first =
-            user.firstName ||
-            user.first_name ||
-            (user.full_name ? user.full_name.split(' ')[0] : 'User');
-          const synthesized = `${first} 2.0`;
-          setTwinName(synthesized);
-          if (typeof window !== 'undefined' && window.localStorage) {
-            const raw = window.localStorage.getItem(TWIN_STORAGE_KEY);
-            const parsed = raw ? JSON.parse(raw) : {};
-            parsed.twinName = synthesized;
-            window.localStorage.setItem(TWIN_STORAGE_KEY, JSON.stringify(parsed));
-          }
-        }
-      } catch {
-        // ignore
-      }
-    })();
-  }, []);
+  const grantConsentMutation = useMutation({
+    mutationFn: () => apiClient.recordConsent({ kind: 'twin', version: 'v1', granted: true }),
+    onSuccess: async () => {
+      await refreshProfile();
+      await queryClient.invalidateQueries({ queryKey: ['twin'] });
+    },
+  });
 
-  const persistTwin = async (img, flt, pat, intensity, name) => {
+  const saveTwinMutation = useMutation({
+    mutationFn: () =>
+      apiClient.upsertTwin({
+        twinName: twinName.trim(),
+        filter: filterMode,
+        auraIntensity,
+      }),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ['twin'] });
+      setStep(2);
+    },
+    onError: (err) => {
+      setErrorNotice(err instanceof Error ? err.message : 'Unable to save Digital Twin profile.');
+    },
+  });
+
+  const handleUploadAvatar = async (file) => {
+    setErrorNotice('');
+    if (!ALLOWED_TYPES.has(file.type)) {
+      setErrorNotice('Please upload a JPEG, PNG, or WebP image.');
+      return;
+    }
+    if (file.size > MAX_AVATAR_BYTES * 2) {
+      setErrorNotice('Original file is too large; choose an image under 4 MB.');
+      return;
+    }
+    setUploadingAvatar(true);
     try {
-      const payload = {
-        avatarImage: img !== undefined ? img : avatarImage,
-        filterMode: flt || filterMode,
-        overlayPattern: pat || overlayPattern,
-        auraIntensity: intensity !== undefined ? intensity : auraIntensity,
-        twinName: name || twinName,
-      };
-      if (typeof window !== 'undefined' && window.localStorage) {
-        window.localStorage.setItem(TWIN_STORAGE_KEY, JSON.stringify(payload));
-      }
-    } catch {
-      // ignore
+      const prepared = await cropAndPrepareAvatar(file);
+      const uploaded = await apiClient.uploadTwinAvatar({
+        mimeType: prepared.mimeType,
+        base64: prepared.base64,
+      });
+      setAvatarUrl(uploaded.avatarUrl || prepared.previewUrl);
+      await queryClient.invalidateQueries({ queryKey: ['twin'] });
+    } catch (err) {
+      setErrorNotice(err instanceof Error ? err.message : 'Avatar upload failed.');
+    } finally {
+      setUploadingAvatar(false);
     }
   };
 
-  const playHaptic = () => {
-    if (soundEnabled) playHapticTone();
-  };
+  const playHaptic = () => playHapticTone();
+
+  const featureDisabled =
+    twinQuery.error instanceof ApiClientError && twinQuery.error.status === 404;
+
+  const isConsented = Boolean(twinQuery.data?.consented);
 
   return (
     <AuroraBackground>
       <div className="relative min-h-screen w-full text-white font-sans overflow-x-hidden flex flex-col items-center justify-center py-6 px-4">
-        <ParticleGridCanvas intensity={isMobileFrame ? 0.7 : 1.2} />
+        <ParticleGridCanvas intensity={1.1} />
         <main className="relative z-10 w-full max-w-md mx-auto my-auto flex flex-col items-center justify-center">
-          <FrameContainer
-            isMobileFrame={isMobileFrame}
-            currentStep={step}
-            setCurrentStep={setStep}
-          >
-            <AnimatePresence mode="wait">
-              {step === 1 && (
-                <TwinSetupStep
-                  key="step1"
-                  twinName={twinName}
-                  setTwinName={(val) => {
-                    setTwinName(val);
-                    persistTwin(undefined, undefined, undefined, undefined, val);
-                  }}
-                  avatarImage={avatarImage}
-                  setAvatarImage={(val) => {
-                    setAvatarImage(val);
-                    persistTwin(val);
-                  }}
-                  filterMode={filterMode}
-                  setFilterMode={(val) => {
-                    setFilterMode(val);
-                    persistTwin(undefined, val);
-                  }}
-                  overlayPattern={overlayPattern}
-                  setOverlayPattern={(val) => {
-                    setOverlayPattern(val);
-                    persistTwin(undefined, undefined, val);
-                  }}
-                  auraIntensity={auraIntensity}
-                  setAuraIntensity={(val) => {
-                    setAuraIntensity(val);
-                    persistTwin(undefined, undefined, undefined, val);
-                  }}
-                  onUnlock={() => {
-                    playHaptic();
-                    setStep(2);
-                  }}
-                  playHaptic={playHaptic}
-                />
-              )}
+          {featureDisabled ? (
+            <div className="glass-panel p-6 rounded-2xl border border-white/15 bg-black/70 text-center space-y-4">
+              <h1 className="text-lg font-bold text-white">Digital Twin Disabled</h1>
+              <p className="text-xs text-white/75">
+                Digital Twin mode is currently turned off in environment configuration.
+              </p>
+              <button
+                type="button"
+                onClick={() => navigate('/chat')}
+                className="px-5 py-2.5 rounded-full bg-white text-black text-xs font-bold cursor-pointer"
+              >
+                Open SAI Chat
+              </button>
+            </div>
+          ) : twinQuery.isLoading ? (
+            <div className="w-[380px] h-[680px] rounded-[44px] bg-white/5 border border-white/10 animate-pulse" />
+          ) : !isConsented ? (
+            <FrameContainer currentStep={1} setCurrentStep={() => {}}>
+              <div className="px-6 py-10 flex flex-col items-center text-center space-y-5 my-auto">
+                <div className="w-12 h-12 rounded-full bg-purple-600/25 border border-purple-400/40 flex items-center justify-center">
+                  <Sparkles className="w-6 h-6 text-purple-300" />
+                </div>
+                <h1 className="text-xl font-bold text-white">Activate Digital Twin</h1>
+                <p className="text-xs text-white/75 leading-relaxed">
+                  Your Digital Twin acts as a calm, reflective mirror of your best-aligned self,
+                  drawing strictly on memories, insights, and Soul Card telemetry you have chosen to
+                  share. It never predicts the future or replaces human/clinical support.
+                </p>
+                <div className="w-full space-y-2.5 pt-2">
+                  <button
+                    type="button"
+                    disabled={grantConsentMutation.isPending}
+                    onClick={() => grantConsentMutation.mutate()}
+                    className="w-full py-3 rounded-xl bg-white text-black font-bold text-xs uppercase cursor-pointer"
+                  >
+                    {grantConsentMutation.isPending ? 'Enabling…' : 'Enable Digital Twin'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => navigate('/chat')}
+                    className="w-full py-2.5 rounded-xl border border-white/15 text-white/70 text-xs cursor-pointer"
+                  >
+                    Not Now
+                  </button>
+                </div>
+              </div>
+            </FrameContainer>
+          ) : (
+            <FrameContainer currentStep={step} setCurrentStep={setStep}>
+              <AnimatePresence mode="wait">
+                {step === 1 && (
+                  <TwinSetupStep
+                    key="step1"
+                    twinName={twinName}
+                    setTwinName={setTwinName}
+                    avatarUrl={avatarUrl}
+                    onUploadAvatar={handleUploadAvatar}
+                    uploadingAvatar={uploadingAvatar}
+                    filterMode={filterMode}
+                    setFilterMode={setFilterMode}
+                    overlayPattern={overlayPattern}
+                    setOverlayPattern={setOverlayPattern}
+                    auraIntensity={auraIntensity}
+                    setAuraIntensity={setAuraIntensity}
+                    onUnlock={() => saveTwinMutation.mutate()}
+                    savingTwin={saveTwinMutation.isPending}
+                    errorNotice={errorNotice}
+                    playHaptic={playHaptic}
+                  />
+                )}
 
-              {step === 2 && (
-                <SoulMatrixCardStep
-                  key="step2"
-                  twinName={twinName}
-                  avatarImage={avatarImage}
-                  filterMode={filterMode}
-                  overlayPattern={overlayPattern}
-                  auraIntensity={auraIntensity}
-                  onReset={() => {
-                    playHaptic();
-                    setStep(1);
-                  }}
-                  playHaptic={playHaptic}
-                />
-              )}
-            </AnimatePresence>
-          </FrameContainer>
+                {step === 2 && (
+                  <SoulMatrixCardStep
+                    key="step2"
+                    twinName={twinName}
+                    avatarUrl={avatarUrl}
+                    filterMode={filterMode}
+                    auraIntensity={auraIntensity}
+                    soulCard={twinQuery.data?.soulCard}
+                    onReset={() => {
+                      playHaptic();
+                      setStep(1);
+                    }}
+                    playHaptic={playHaptic}
+                  />
+                )}
+              </AnimatePresence>
+            </FrameContainer>
+          )}
         </main>
       </div>
     </AuroraBackground>
