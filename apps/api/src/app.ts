@@ -38,7 +38,12 @@ export function createApp(env: AppEnv): Express {
       customProps: (req) => ({ requestId: req.requestId }),
     })
   );
-  app.use(helmet());
+  app.use(
+    helmet({
+      referrerPolicy: { policy: 'no-referrer' },
+      crossOriginResourcePolicy: { policy: 'same-origin' },
+    })
+  );
   app.use(
     cors({
       origin: (origin, cb) => {

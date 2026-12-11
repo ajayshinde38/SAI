@@ -5,26 +5,7 @@ import type { ClaimedJob } from '../queue.js';
 
 export async function handleDeleteAccountJob(env: AppEnv, job: ClaimedJob): Promise<void> {
   if (env.USE_MOCK_DATA && !env.SUPABASE_URL) {
-    mockStore.profiles.delete(job.userId);
-    mockStore.consents.delete(job.userId);
-    mockStore.memory.delete(job.userId);
-    mockStore.insights.delete(job.userId);
-    mockStore.actions.delete(job.userId);
-    for (const [sid, sess] of mockStore.sessions.entries()) {
-      if (sess.userId === job.userId) {
-        mockStore.sessions.delete(sid);
-        mockStore.messages.delete(sid);
-      }
-    }
-    mockStore.sessionAnalyses = mockStore.sessionAnalyses.filter((a) => a.userId !== job.userId);
-    mockStore.telemetrySnapshots = mockStore.telemetrySnapshots.filter(
-      (s) => s.userId !== job.userId
-    );
-    mockStore.healingSessions = mockStore.healingSessions.filter((h) => h.userId !== job.userId);
-    mockStore.auraScans = mockStore.auraScans.filter((a) => a.userId !== job.userId);
-    mockStore.faceDescriptors = mockStore.faceDescriptors.filter((d) => d.userId !== job.userId);
-    mockStore.twinProfiles.delete(job.userId);
-    mockStore.deletedUsers.add(job.userId);
+    mockStore.purgeUser(job.userId);
     return;
   }
 

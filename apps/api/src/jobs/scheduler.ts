@@ -3,9 +3,11 @@ import type { AppLogger } from '../config/logger.js';
 import { mockStore } from '../db/mockStore.js';
 import { getServiceClient } from '../db/supabase.js';
 import { hasConsent } from '../services/consentService.js';
+import { checkMonthlySpendAlert } from '../services/usageService.js';
 import { enqueueJob } from './queue.js';
 
 export const IDLE_CHECK_INTERVAL_MS = 5 * 60_000;
+export const SPEND_ALERT_INTERVAL_MS = 24 * 60 * 60_000;
 
 /**
  * Finds active sessions idle longer than IDLE_SESSION_MINUTES that haven't been analyzed
@@ -105,7 +107,7 @@ export async function checkIdleSessions(env: AppEnv, nowMs = Date.now()): Promis
 }
 
 export function startScheduler(env: AppEnv, logger: AppLogger): () => void {
-  const timer = setInterval(() => {
+  const idleTimer = setInterval(() => {
     void checkIdleSessions(env)
       .then((count) => {
         if (count > 0) {
@@ -117,5 +119,14 @@ export function startScheduler(env: AppEnv, logger: AppLogger): () => void {
       });
   }, IDLE_CHECK_INTERVAL_MS);
 
-  return () => clearInterval(timer);
+  const spendTimer = setInterval(() => {
+    void checkMonthlySpendAlert(env, logger).catch((err) => {
+      logger.error({ err }, 'Monthly spend alert check error');
+    });
+  }, SPEND_ALERT_INTERVAL_MS);
+
+  return () => {
+    clearInterval(idleTimer);
+    clearInterval(spendTimer);
+  };
 }

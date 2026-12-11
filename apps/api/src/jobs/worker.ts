@@ -1,6 +1,7 @@
 import 'dotenv/config';
 import { parseEnv, type AppEnv } from '../config/env.js';
 import { createLogger } from '../config/logger.js';
+import { handleBuildExportJob } from './handlers/buildExport.js';
 import { handleDeleteAccountJob } from './handlers/deleteAccount.js';
 import { handleExtractMemoryJob } from './handlers/extractMemory.js';
 import { handleRecomputeSnapshotsJob } from './handlers/recomputeSnapshots.js';
@@ -34,7 +35,7 @@ export async function dispatchJob(env: AppEnv, job: ClaimedJob): Promise<void> {
       await handleRecomputeSnapshotsJob(env, job);
       return;
     case 'build_export':
-      // Wired in Phase 8
+      await handleBuildExportJob(env, job);
       return;
   }
 }

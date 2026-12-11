@@ -169,10 +169,7 @@ export async function requestAccountDeletion(
   userId: string
 ): Promise<{ jobId: string; status: 'queued' | 'completed' }> {
   if (env.USE_MOCK_DATA && !env.SUPABASE_URL) {
-    mockStore.profiles.delete(userId);
-    mockStore.consents.delete(userId);
-    mockStore.memory.delete(userId);
-    mockStore.deletedUsers.add(userId);
+    mockStore.purgeUser(userId);
     return { jobId: crypto.randomUUID(), status: 'completed' };
   }
 

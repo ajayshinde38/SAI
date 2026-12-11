@@ -249,6 +249,29 @@ class InMemoryStore {
     return profile;
   }
 
+  purgeUser(userId: string): void {
+    this.profiles.delete(userId);
+    this.consents.delete(userId);
+    this.memory.delete(userId);
+    this.insights.delete(userId);
+    this.actions.delete(userId);
+    for (const [sid, sess] of this.sessions.entries()) {
+      if (sess.userId === userId) {
+        this.sessions.delete(sid);
+        this.messages.delete(sid);
+      }
+    }
+    this.sessionAnalyses = this.sessionAnalyses.filter((a) => a.userId !== userId);
+    this.telemetrySnapshots = this.telemetrySnapshots.filter((s) => s.userId !== userId);
+    this.healingSessions = this.healingSessions.filter((h) => h.userId !== userId);
+    this.auraScans = this.auraScans.filter((a) => a.userId !== userId);
+    this.faceDescriptors = this.faceDescriptors.filter((d) => d.userId !== userId);
+    this.usageEvents = this.usageEvents.filter((u) => u.userId !== userId);
+    this.jobs = this.jobs.filter((j) => j.userId !== userId);
+    this.twinProfiles.delete(userId);
+    this.deletedUsers.add(userId);
+  }
+
   reset(): void {
     this.profiles.clear();
     this.consents.clear();

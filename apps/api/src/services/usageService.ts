@@ -101,3 +101,72 @@ export async function recordUsageEvent(
     tokens_out: input.tokensOut,
   });
 }
+
+export interface MonthlySpendReport {
+  month: string;
+  totalTokensIn: number;
+  totalTokensOut: number;
+  estimatedUsd: number;
+  thresholdUsd: number;
+  thresholdExceeded: boolean;
+}
+
+const INPUT_USD_PER_M = 0.28;
+const OUTPUT_USD_PER_M = 0.42;
+
+export async function checkMonthlySpendAlert(
+  env: AppEnv,
+  logger?: { warn: (obj: Record<string, unknown>, msg: string) => void }
+): Promise<MonthlySpendReport> {
+  const now = new Date();
+  const monthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
+  const month = monthStart.toISOString().slice(0, 7);
+
+  let totalTokensIn = 0;
+  let totalTokensOut = 0;
+
+  if (env.USE_MOCK_DATA && !env.SUPABASE_URL) {
+    for (const ev of mockStore.usageEvents) {
+      if (ev.createdAt >= monthStart.toISOString()) {
+        totalTokensIn += ev.tokensIn;
+        totalTokensOut += ev.tokensOut;
+      }
+    }
+  } else {
+    const service = getServiceClient(env);
+    if (service) {
+      const { data } = await service
+        .from('usage_events')
+        .select('tokens_in, tokens_out')
+        .gte('created_at', monthStart.toISOString());
+      for (const row of (data ?? []) as Array<{ tokens_in: number | null; tokens_out: number | null }>) {
+        totalTokensIn += row.tokens_in ?? 0;
+        totalTokensOut += row.tokens_out ?? 0;
+      }
+    }
+  }
+
+  const estimatedUsd = Number(
+    (
+      (totalTokensIn / 1_000_000) * INPUT_USD_PER_M +
+      (totalTokensOut / 1_000_000) * OUTPUT_USD_PER_M
+    ).toFixed(4)
+  );
+  const thresholdExceeded = estimatedUsd >= env.MONTHLY_SPEND_ALERT_USD;
+
+  if (thresholdExceeded && logger) {
+    logger.warn(
+      { month, totalTokensIn, totalTokensOut, estimatedUsd, thresholdUsd: env.MONTHLY_SPEND_ALERT_USD },
+      'Monthly DeepSeek spend alert threshold exceeded'
+    );
+  }
+
+  return {
+    month,
+    totalTokensIn,
+    totalTokensOut,
+    estimatedUsd,
+    thresholdUsd: env.MONTHLY_SPEND_ALERT_USD,
+    thresholdExceeded,
+  };
+}

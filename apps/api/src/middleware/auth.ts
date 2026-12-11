@@ -1,6 +1,7 @@
 import type { NextFunction, Request, Response } from 'express';
 import { createRemoteJWKSet, jwtVerify } from 'jose';
 import type { AppEnv } from '../config/env.js';
+import { mockStore } from '../db/mockStore.js';
 import { AppError } from './error.js';
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -36,6 +37,10 @@ export function createAuthMiddleware(env: AppEnv) {
       const sub = typeof payload.sub === 'string' ? payload.sub : '';
       if (!sub || !UUID_REGEX.test(sub)) {
         throw new AppError('UNAUTHENTICATED', 401, 'Invalid token subject');
+      }
+
+      if (env.USE_MOCK_DATA && !env.SUPABASE_URL && mockStore.deletedUsers.has(sub)) {
+        throw new AppError('UNAUTHENTICATED', 401, 'Account has been deleted');
       }
 
       req.auth = {
