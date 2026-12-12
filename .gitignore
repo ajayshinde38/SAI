@@ -17,3 +17,4 @@ dist-ssr
 .idea
 .DS_Store
 .sai-local/
+.neon

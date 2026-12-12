@@ -111,7 +111,7 @@ export async function listSessions(
   accessToken: string,
   opts: { kind?: SessionKind; cursor?: string; q?: string; limit: number }
 ): Promise<{ sessions: SessionDto[]; nextCursor: string | null }> {
-  if (env.USE_MOCK_DATA && !env.SUPABASE_URL) {
+  if (env.USE_MOCK_DATA && !env.DATABASE_URL) {
     let items = [...mockStore.sessions.values()].filter((s) => s.userId === userId);
     if (opts.kind) items = items.filter((s) => s.kind === opts.kind);
     if (opts.q) {
@@ -155,7 +155,7 @@ export async function getSessionWithMessages(
   accessToken: string,
   sessionId: string
 ): Promise<{ session: SessionDto; messages: MessageDto[] }> {
-  if (env.USE_MOCK_DATA && !env.SUPABASE_URL) {
+  if (env.USE_MOCK_DATA && !env.DATABASE_URL) {
     const sess = mockStore.sessions.get(sessionId);
     if (!sess || sess.userId !== userId) {
       throw new AppError('NOT_FOUND', 404, 'Session not found');
@@ -200,7 +200,7 @@ export async function renameSession(
   sessionId: string,
   title: string
 ): Promise<SessionDto> {
-  if (env.USE_MOCK_DATA && !env.SUPABASE_URL) {
+  if (env.USE_MOCK_DATA && !env.DATABASE_URL) {
     const sess = mockStore.sessions.get(sessionId);
     if (!sess || sess.userId !== userId) {
       throw new AppError('NOT_FOUND', 404, 'Session not found');
@@ -229,7 +229,7 @@ export async function deleteSession(
   accessToken: string,
   sessionId: string
 ): Promise<void> {
-  if (env.USE_MOCK_DATA && !env.SUPABASE_URL) {
+  if (env.USE_MOCK_DATA && !env.DATABASE_URL) {
     const sess = mockStore.sessions.get(sessionId);
     if (!sess || sess.userId !== userId) {
       throw new AppError('NOT_FOUND', 404, 'Session not found');
@@ -279,7 +279,7 @@ export async function endSession(
   const userTurnCount = messages.filter((m) => m.role === 'user').length;
   const now = new Date().toISOString();
 
-  if (env.USE_MOCK_DATA && !env.SUPABASE_URL) {
+  if (env.USE_MOCK_DATA && !env.DATABASE_URL) {
     const mock = mockStore.sessions.get(session.id);
     if (mock) {
       mock.status = 'ended';

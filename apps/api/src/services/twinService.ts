@@ -132,7 +132,7 @@ async function computeSoulCard(
   let snapshot: TelemetryLatestResponse | null = null;
   let consciousnessRaw: TelemetryOutput['consciousness'] | null = null;
 
-  if (env.USE_MOCK_DATA && !env.SUPABASE_URL) {
+  if (env.USE_MOCK_DATA && !env.DATABASE_URL) {
     snapshot =
       [...mockStore.telemetrySnapshots]
         .filter((s) => s.userId === userId)
@@ -228,7 +228,7 @@ export async function getTwinState(
   const lockedSoulCard: SoulCardDto = { unlocked: false, intuitiveAlignment: null, neuralFocus: null,
     lifeScore: null, topChakra: null, tagline: null, asOf: null };
 
-  if (env.USE_MOCK_DATA && !env.SUPABASE_URL) {
+  if (env.USE_MOCK_DATA && !env.DATABASE_URL) {
     const existing = mockStore.twinProfiles.get(userId) ?? null;
     const soulCard = consented ? await computeSoulCard(env, userId, accessToken, existing?.soulCard ?? null) : lockedSoulCard;
     if (existing && consented) {
@@ -326,7 +326,7 @@ export async function upsertTwinProfile(
 
   const now = new Date().toISOString();
 
-  if (env.USE_MOCK_DATA && !env.SUPABASE_URL) {
+  if (env.USE_MOCK_DATA && !env.DATABASE_URL) {
     const prev = mockStore.twinProfiles.get(userId);
     const soulCard = await computeSoulCard(env, userId, accessToken, prev?.soulCard ?? null);
     const next: MockTwinProfile = {
@@ -414,7 +414,7 @@ export async function uploadTwinAvatar(
   const avatarPath = `${userId}/avatar-${randomUUID()}.${ext}`;
   const now = new Date().toISOString();
 
-  if (env.USE_MOCK_DATA && !env.SUPABASE_URL) {
+  if (env.USE_MOCK_DATA && !env.DATABASE_URL) {
     const dataUrl = `data:${input.mimeType};base64,${buffer.toString('base64')}`;
     const prev = mockStore.twinProfiles.get(userId);
     const p = mockStore.getOrCreateProfile(userId);
@@ -497,7 +497,7 @@ export async function uploadTwinAvatar(
 
 /** Shared account photo: reads the same stored avatar as Digital Twin without generating a Soul Card. */
 export async function getProfileAvatar(env: AppEnv, userId: string, accessToken: string): Promise<{ avatarUrl: string | null }> {
-  if (env.USE_MOCK_DATA && !env.SUPABASE_URL) {
+  if (env.USE_MOCK_DATA && !env.DATABASE_URL) {
     return { avatarUrl: mockStore.twinProfiles.get(userId)?.avatarDataUrl ?? null };
   }
   const supabase = createUserClient(env, accessToken);

@@ -46,7 +46,7 @@ export async function getMe(
   email: string | null,
   accessToken: string
 ) {
-  if (env.USE_MOCK_DATA && !env.SUPABASE_URL) {
+  if (env.USE_MOCK_DATA && !env.DATABASE_URL) {
     const p = mockStore.getOrCreateProfile(userId);
     const consents = await listConsents(env, userId, accessToken);
     return {
@@ -131,7 +131,7 @@ export async function updateMe(
     }
   }
 
-  if (env.USE_MOCK_DATA && !env.SUPABASE_URL) {
+  if (env.USE_MOCK_DATA && !env.DATABASE_URL) {
     const p = mockStore.getOrCreateProfile(userId);
     if (patch.displayName !== undefined) p.displayName = patch.displayName;
     if (patch.timezone !== undefined) p.timezone = patch.timezone;
@@ -168,7 +168,7 @@ export async function requestAccountDeletion(
   env: AppEnv,
   userId: string
 ): Promise<{ jobId: string; status: 'queued' | 'completed' }> {
-  if (env.USE_MOCK_DATA && !env.SUPABASE_URL) {
+  if (env.USE_MOCK_DATA && !env.DATABASE_URL) {
     mockStore.purgeUser(userId);
     return { jobId: crypto.randomUUID(), status: 'completed' };
   }

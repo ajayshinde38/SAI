@@ -10,7 +10,7 @@ export async function handleTitleJob(env: AppEnv, job: ClaimedJob): Promise<void
   if (!job.sessionId) return;
 
   let messages: Array<{ role: string; content: string }> = [];
-  if (env.USE_MOCK_DATA && !env.SUPABASE_URL) {
+  if (env.USE_MOCK_DATA && !env.DATABASE_URL) {
     messages = (mockStore.messages.get(job.sessionId) ?? []).slice(0, 4);
   } else {
     const service = getServiceClient(env);
@@ -52,7 +52,7 @@ export async function handleTitleJob(env: AppEnv, job: ClaimedJob): Promise<void
 
   if (!title) return;
 
-  if (env.USE_MOCK_DATA && !env.SUPABASE_URL) {
+  if (env.USE_MOCK_DATA && !env.DATABASE_URL) {
     const sess = mockStore.sessions.get(job.sessionId);
     if (sess) sess.title = title;
     return;
@@ -72,7 +72,7 @@ export async function handleSummarizeJob(env: AppEnv, job: ClaimedJob): Promise<
   let currentSummary = '';
   let messages: Array<{ role: string; content: string; createdAt: string }> = [];
 
-  if (env.USE_MOCK_DATA && !env.SUPABASE_URL) {
+  if (env.USE_MOCK_DATA && !env.DATABASE_URL) {
     const sess = mockStore.sessions.get(job.sessionId);
     if (!sess) return;
     currentSummary = sess.summary || '';
@@ -125,7 +125,7 @@ export async function handleSummarizeJob(env: AppEnv, job: ClaimedJob): Promise<
   if (!trimmed) return;
   const lastTimestamp = messages[messages.length - 1]!.createdAt;
 
-  if (env.USE_MOCK_DATA && !env.SUPABASE_URL) {
+  if (env.USE_MOCK_DATA && !env.DATABASE_URL) {
     const sess = mockStore.sessions.get(job.sessionId);
     if (sess) {
       sess.summary = trimmed;

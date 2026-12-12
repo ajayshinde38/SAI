@@ -11,7 +11,7 @@ import { createLogger } from './config/logger.js';
 
 const env = parseEnv(process.env);
 const logger = createLogger(env);
-const isLocalStore = env.NODE_ENV === 'development' && env.USE_MOCK_DATA && !env.SUPABASE_URL;
+const isLocalStore = env.NODE_ENV === 'development' && env.USE_MOCK_DATA && !env.DATABASE_URL;
 const stopPersistence = isLocalStore
   ? startLocalPersistence(path.resolve(process.cwd(), '../../.sai-local/data.json'))
   : null;

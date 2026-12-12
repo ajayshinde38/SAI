@@ -47,9 +47,8 @@ export const EnvSchema = z
     APP_ORIGIN: z.string().url().default('http://localhost:5173'),
     CORS_ORIGINS: z.string().default('http://localhost:5173'),
 
-    SUPABASE_URL: z.string().url().optional().or(z.literal('')),
-    SUPABASE_ANON_KEY: z.string().optional().default(''),
-    SUPABASE_SERVICE_ROLE_KEY: z.string().optional().default(''),
+    DATABASE_URL: z.string().optional().default(''),
+    DATABASE_URL_UNPOOLED: z.string().optional().default(''),
 
     CLERK_SECRET_KEY: z.string().optional().default(''),
     CLERK_PUBLISHABLE_KEY: z.string().optional().default(''),
@@ -92,11 +91,11 @@ export const EnvSchema = z
           message: 'Mocks must never be enabled in production',
         });
       }
-      if (!env.SUPABASE_URL || !env.SUPABASE_SERVICE_ROLE_KEY) {
+      if (!env.DATABASE_URL) {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
-          path: ['SUPABASE_URL'],
-          message: 'Supabase URL and service role key are required in production',
+          path: ['DATABASE_URL'],
+          message: 'DATABASE_URL is required in production',
         });
       }
       if (

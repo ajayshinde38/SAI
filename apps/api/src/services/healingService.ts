@@ -84,7 +84,7 @@ export async function createHealingSession(
 
   const now = new Date().toISOString();
 
-  if (env.USE_MOCK_DATA && !env.SUPABASE_URL) {
+  if (env.USE_MOCK_DATA && !env.DATABASE_URL) {
     mockStore.getOrCreateProfile(userId);
     const created: HealingSessionDto & { userId: string } = {
       id: crypto.randomUUID(),
@@ -140,7 +140,7 @@ export async function completeHealingSession(
 
   const now = new Date().toISOString();
 
-  if (env.USE_MOCK_DATA && !env.SUPABASE_URL) {
+  if (env.USE_MOCK_DATA && !env.DATABASE_URL) {
     const target = mockStore.healingSessions.find(
       (s) => s.id === sessionId && s.userId === userId
     );
@@ -235,7 +235,7 @@ export async function getHealingStats(
 
   let sessions: HealingSessionDto[] = [];
 
-  if (env.USE_MOCK_DATA && !env.SUPABASE_URL) {
+  if (env.USE_MOCK_DATA && !env.DATABASE_URL) {
     sessions = mockStore.healingSessions
       .filter((s) => s.userId === userId)
       .map((s) => ({

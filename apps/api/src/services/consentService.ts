@@ -50,7 +50,7 @@ export async function listConsents(
   userId: string,
   accessToken: string
 ): Promise<ConsentRecord[]> {
-  if (env.USE_MOCK_DATA && !env.SUPABASE_URL) {
+  if (env.USE_MOCK_DATA && !env.DATABASE_URL) {
     return [...(mockStore.consents.get(userId) ?? [])].sort((a, b) =>
       b.createdAt.localeCompare(a.createdAt)
     );
@@ -75,7 +75,7 @@ export async function recordConsent(
   accessToken: string,
   input: { kind: ConsentKind; version: string; granted: boolean }
 ): Promise<ConsentRecord> {
-  if (env.USE_MOCK_DATA && !env.SUPABASE_URL) {
+  if (env.USE_MOCK_DATA && !env.DATABASE_URL) {
     mockStore.getOrCreateProfile(userId);
     const created: ConsentRecord = {
       id: crypto.randomUUID(),
@@ -151,7 +151,7 @@ export async function hasConsent(
   kind: ConsentKind,
   accessToken?: string
 ): Promise<boolean> {
-  if (env.USE_MOCK_DATA && !env.SUPABASE_URL) {
+  if (env.USE_MOCK_DATA && !env.DATABASE_URL) {
     const records = mockStore.consents.get(userId) ?? [];
     const latest = summarizeLatestConsents(records)[kind];
     return Boolean(latest?.granted);

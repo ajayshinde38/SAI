@@ -28,7 +28,7 @@ export async function listInsights(
   userId: string,
   accessToken: string
 ): Promise<InsightDto[]> {
-  if (env.USE_MOCK_DATA && !env.SUPABASE_URL) {
+  if (env.USE_MOCK_DATA && !env.DATABASE_URL) {
     return [...(mockStore.insights.get(userId) ?? [])];
   }
 
@@ -62,7 +62,7 @@ export async function listActions(
   accessToken: string,
   statusFilter?: ActionStatus
 ): Promise<ActionDto[]> {
-  if (env.USE_MOCK_DATA && !env.SUPABASE_URL) {
+  if (env.USE_MOCK_DATA && !env.DATABASE_URL) {
     const items = mockStore.actions.get(userId) ?? [];
     return statusFilter ? items.filter((a) => a.status === statusFilter) : [...items];
   }
@@ -104,7 +104,7 @@ export async function updateActionStatus(
 ): Promise<ActionDto> {
   const checkedInAt = new Date().toISOString();
 
-  if (env.USE_MOCK_DATA && !env.SUPABASE_URL) {
+  if (env.USE_MOCK_DATA && !env.DATABASE_URL) {
     const items = mockStore.actions.get(userId) ?? [];
     const target = items.find((a) => a.id === actionId);
     if (!target) throw new AppError('NOT_FOUND', 404, 'Action not found');
@@ -161,7 +161,7 @@ export async function getWelcomeBack(
   let language: Language = 'en';
   let displayName = 'Seeker';
 
-  if (env.USE_MOCK_DATA && !env.SUPABASE_URL) {
+  if (env.USE_MOCK_DATA && !env.DATABASE_URL) {
     const p = mockStore.getOrCreateProfile(userId);
     cachedLine = p.welcomeLine;
     cachedDate = p.welcomeLineDate;
@@ -224,7 +224,7 @@ export async function getWelcomeBack(
     }
   }
 
-  if (env.USE_MOCK_DATA && !env.SUPABASE_URL) {
+  if (env.USE_MOCK_DATA && !env.DATABASE_URL) {
     const p = mockStore.getOrCreateProfile(userId);
     p.welcomeLine = line;
     p.welcomeLineDate = today;

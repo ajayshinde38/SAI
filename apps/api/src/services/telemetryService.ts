@@ -76,7 +76,7 @@ export async function triggerInstantAnalysis(
     );
   }
 
-  if (env.USE_MOCK_DATA && !env.SUPABASE_URL) {
+  if (env.USE_MOCK_DATA && !env.DATABASE_URL) {
     const targetSession = requestedSessionId
       ? mockStore.sessions.get(requestedSessionId)
       : [...mockStore.sessions.values()]
@@ -188,7 +188,7 @@ export async function triggerInstantAnalysis(
 }
 
 export async function getTelemetryStatus(env: AppEnv, userId: string): Promise<TelemetryStatusDto> {
-  if (env.USE_MOCK_DATA && !env.SUPABASE_URL) {
+  if (env.USE_MOCK_DATA && !env.DATABASE_URL) {
     const latest = [...mockStore.jobs]
       .filter(
         (j) =>
@@ -252,7 +252,7 @@ export async function getLatestTelemetry(
   userId: string,
   accessToken: string
 ): Promise<TelemetryLatestResponse | null> {
-  if (env.USE_MOCK_DATA && !env.SUPABASE_URL) {
+  if (env.USE_MOCK_DATA && !env.DATABASE_URL) {
     const latest = [...mockStore.telemetrySnapshots]
       .filter((s) => s.userId === userId)
       .sort((a, b) => b.snapshotDate.localeCompare(a.snapshotDate))[0];
@@ -303,7 +303,7 @@ export async function getTelemetryHistory(
         confidence: snapshot.overallConfidence,
       }));
 
-  if (env.USE_MOCK_DATA && !env.SUPABASE_URL) {
+  if (env.USE_MOCK_DATA && !env.DATABASE_URL) {
     const readings = mockStore.sessionAnalyses.filter((row) => row.userId === userId);
     if (readings.length) return fromReadings(readings, mockStore.profiles.get(userId)?.timezone || 'Asia/Kolkata');
     return mockStore.telemetrySnapshots

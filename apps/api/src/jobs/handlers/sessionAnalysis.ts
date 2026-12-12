@@ -35,7 +35,7 @@ export async function handleSessionAnalysisJob(env: AppEnv, job: ClaimedJob): Pr
 
   const nowIso = new Date().toISOString();
 
-  if (env.USE_MOCK_DATA && !env.SUPABASE_URL) {
+  if (env.USE_MOCK_DATA && !env.DATABASE_URL) {
     const sess = mockStore.sessions.get(job.sessionId);
     if (!sess || sess.userId !== job.userId) return;
     const previousAnalysis = mockStore.sessionAnalyses.filter((row) => row.sessionId === job.sessionId && row.userId === job.userId)

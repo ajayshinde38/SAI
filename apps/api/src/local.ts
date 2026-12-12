@@ -1,6 +1,6 @@
 // Local storage and a shared worker, with real DeepSeek and Clerk configured in .env.
 process.env.NODE_ENV = 'development';
-process.env.SUPABASE_URL = '';
+process.env.DATABASE_URL = '';
 process.env.USE_MOCK_DATA = 'true';
 process.env.USE_MOCK_LLM = 'false';
 process.env.CORS_ORIGINS = [

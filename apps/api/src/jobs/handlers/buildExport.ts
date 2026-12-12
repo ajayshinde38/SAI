@@ -7,7 +7,7 @@ export async function handleBuildExportJob(env: AppEnv, job: ClaimedJob): Promis
   const email = typeof job.payload?.email === 'string' ? job.payload.email : null;
   const payload = await buildUserExportPayload(env, job.userId, email);
 
-  if (env.USE_MOCK_DATA && !env.SUPABASE_URL) {
+  if (env.USE_MOCK_DATA && !env.DATABASE_URL) {
     return;
   }
 

@@ -21,7 +21,7 @@ export async function handleUpdateStateJob(env: AppEnv, job: ClaimedJob): Promis
   let recentMessages: Array<{ role: 'user' | 'assistant'; content: string }> = [];
   let userTurnCount = 0;
 
-  if (env.USE_MOCK_DATA && !env.SUPABASE_URL) {
+  if (env.USE_MOCK_DATA && !env.DATABASE_URL) {
     const sess = mockStore.sessions.get(job.sessionId);
     if (!sess) return;
     currentStage = (sess.stage as SaiStage) || 'exploration';
@@ -103,7 +103,7 @@ export async function handleUpdateStateJob(env: AppEnv, job: ClaimedJob): Promis
     safetyMode,
   });
 
-  if (env.USE_MOCK_DATA && !env.SUPABASE_URL) {
+  if (env.USE_MOCK_DATA && !env.DATABASE_URL) {
     const sess = mockStore.sessions.get(job.sessionId);
     if (sess) {
       sess.state = nextState as unknown as Record<string, unknown>;

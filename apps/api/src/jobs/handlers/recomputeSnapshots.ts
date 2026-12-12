@@ -22,7 +22,7 @@ export function latestDailyAnalyses<T extends { sessionId: string; createdAt: st
 export async function handleRecomputeSnapshotsJob(env: AppEnv, job: ClaimedJob): Promise<void> {
   const userId = job.userId;
 
-  if (env.USE_MOCK_DATA && !env.SUPABASE_URL) {
+  if (env.USE_MOCK_DATA && !env.DATABASE_URL) {
     const profile = mockStore.getOrCreateProfile(userId);
     const analyses = latestDailyAnalyses(
       mockStore.sessionAnalyses.filter((a) => a.userId === userId), profile.timezone

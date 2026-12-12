@@ -17,7 +17,7 @@ export async function checkIdleSessions(env: AppEnv, nowMs = Date.now()): Promis
   const cutoffIso = new Date(nowMs - env.IDLE_SESSION_MINUTES * 60_000).toISOString();
   let queuedCount = 0;
 
-  if (env.USE_MOCK_DATA && !env.SUPABASE_URL) {
+  if (env.USE_MOCK_DATA && !env.DATABASE_URL) {
     for (const sess of mockStore.sessions.values()) {
       if (sess.status !== 'active') continue;
       if (sess.lastMessageAt > cutoffIso) continue;

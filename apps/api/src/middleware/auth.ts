@@ -51,7 +51,7 @@ export function createAuthMiddleware(env: AppEnv) {
       if (
         env.NODE_ENV === 'development' &&
         env.USE_MOCK_DATA &&
-        !env.SUPABASE_URL &&
+        !env.DATABASE_URL &&
         token.startsWith('dev-mock:')
       ) {
         const mockSub = token.slice('dev-mock:'.length).trim();
@@ -90,7 +90,7 @@ export function createAuthMiddleware(env: AppEnv) {
         throw new AppError('UNAUTHENTICATED', 401, 'Invalid token subject');
       }
 
-      if (env.USE_MOCK_DATA && !env.SUPABASE_URL && mockStore.deletedUsers.has(sub)) {
+      if (env.USE_MOCK_DATA && !env.DATABASE_URL && mockStore.deletedUsers.has(sub)) {
         throw new AppError('UNAUTHENTICATED', 401, 'Account has been deleted');
       }
 

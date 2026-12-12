@@ -27,7 +27,7 @@ export async function checkDailyMessageCap(env: AppEnv, userId: string): Promise
   const nextMidnight = new Date(startOfDay.getTime() + 86_400_000);
   const retryAfterSec = Math.max(1, Math.ceil((nextMidnight.getTime() - Date.now()) / 1000));
 
-  if (env.USE_MOCK_DATA && !env.SUPABASE_URL) {
+  if (env.USE_MOCK_DATA && !env.DATABASE_URL) {
     let todayCount = 0;
     for (const msgs of mockStore.messages.values()) {
       for (const m of msgs) {
@@ -77,7 +77,7 @@ export async function recordUsageEvent(
     tokensOut: number;
   }
 ): Promise<void> {
-  if (env.USE_MOCK_DATA && !env.SUPABASE_URL) {
+  if (env.USE_MOCK_DATA && !env.DATABASE_URL) {
     mockStore.usageEvents.push({
       id: `${Date.now()}-${Math.random()}`,
       userId: input.userId,
@@ -125,7 +125,7 @@ export async function checkMonthlySpendAlert(
   let totalTokensIn = 0;
   let totalTokensOut = 0;
 
-  if (env.USE_MOCK_DATA && !env.SUPABASE_URL) {
+  if (env.USE_MOCK_DATA && !env.DATABASE_URL) {
     for (const ev of mockStore.usageEvents) {
       if (ev.createdAt >= monthStart.toISOString()) {
         totalTokensIn += ev.tokensIn;

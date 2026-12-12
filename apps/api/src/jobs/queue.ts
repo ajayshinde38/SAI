@@ -59,7 +59,7 @@ export async function enqueueJob(
 ): Promise<string | null> {
   const now = new Date().toISOString();
 
-  if (env.USE_MOCK_DATA && !env.SUPABASE_URL) {
+  if (env.USE_MOCK_DATA && !env.DATABASE_URL) {
     const id = crypto.randomUUID();
     mockStore.jobs.push({
       id,
@@ -99,7 +99,7 @@ export async function enqueueJob(
 }
 
 export async function claimNextJob(env: AppEnv): Promise<ClaimedJob | null> {
-  if (env.USE_MOCK_DATA && !env.SUPABASE_URL) {
+  if (env.USE_MOCK_DATA && !env.DATABASE_URL) {
     const nowIso = new Date().toISOString();
     const candidate = mockStore.jobs
       .filter((j) => j.status === 'queued' && j.runAt <= nowIso)
@@ -125,7 +125,7 @@ export async function claimNextJob(env: AppEnv): Promise<ClaimedJob | null> {
 export async function completeJob(env: AppEnv, jobId: string): Promise<void> {
   const now = new Date().toISOString();
 
-  if (env.USE_MOCK_DATA && !env.SUPABASE_URL) {
+  if (env.USE_MOCK_DATA && !env.DATABASE_URL) {
     const job = mockStore.jobs.find((j) => j.id === jobId);
     if (job) {
       job.status = 'done';
@@ -152,7 +152,7 @@ export async function failJob(env: AppEnv, job: ClaimedJob, errorMessage: string
   const nextRunAt = new Date(Date.now() + delayMs).toISOString();
   const now = new Date().toISOString();
 
-  if (env.USE_MOCK_DATA && !env.SUPABASE_URL) {
+  if (env.USE_MOCK_DATA && !env.DATABASE_URL) {
     const target = mockStore.jobs.find((j) => j.id === job.id);
     if (target) {
       target.lastError = shortError;

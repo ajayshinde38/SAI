@@ -1,20 +1,18 @@
 import { Router } from 'express';
 import type { AppEnv } from '../config/env.js';
-import { getServiceClient } from '../db/supabase.js';
+import { getServiceClient, isNeonConfigured } from '../db/supabase.js';
 
 export function createHealthRouter(env: AppEnv): Router {
   const router = Router();
 
   router.get('/health', async (req, res) => {
-    const supabaseConfigured = Boolean(
-      env.SUPABASE_URL && env.SUPABASE_ANON_KEY && env.SUPABASE_SERVICE_ROLE_KEY
-    );
+    const dbConfigured = isNeonConfigured(env);
     const deepseekConfigured = Boolean(env.DEEPSEEK_API_KEY) || env.USE_MOCK_LLM;
 
-    let dbStatus: 'ok' | 'unconfigured' | 'error' = supabaseConfigured ? 'ok' : 'unconfigured';
-    let queueStatus: 'ok' | 'unconfigured' | 'error' = supabaseConfigured ? 'ok' : 'unconfigured';
+    let dbStatus: 'ok' | 'unconfigured' | 'error' = dbConfigured ? 'ok' : 'unconfigured';
+    let queueStatus: 'ok' | 'unconfigured' | 'error' = dbConfigured ? 'ok' : 'unconfigured';
 
-    if (supabaseConfigured) {
+    if (dbConfigured) {
       try {
         const client = getServiceClient(env);
         if (client) {

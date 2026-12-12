@@ -18,7 +18,7 @@ async function deleteClerkUserIfConfigured(env: AppEnv, userId: string): Promise
 }
 
 export async function handleDeleteAccountJob(env: AppEnv, job: ClaimedJob): Promise<void> {
-  if (env.USE_MOCK_DATA && !env.SUPABASE_URL) {
+  if (env.USE_MOCK_DATA && !env.DATABASE_URL) {
     mockStore.purgeUser(job.userId);
     return;
   }

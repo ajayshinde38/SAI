@@ -147,7 +147,7 @@ async function loadOrCreateSession(
 ): Promise<SessionDetail> {
   const now = new Date().toISOString();
 
-  if (env.USE_MOCK_DATA && !env.SUPABASE_URL) {
+  if (env.USE_MOCK_DATA && !env.DATABASE_URL) {
     if (sessionId) {
       const existing = mockStore.sessions.get(sessionId);
       if (!existing || existing.userId !== userId) {
@@ -259,7 +259,7 @@ async function findIdempotentPair(
   sessionId: string,
   clientMsgId: string
 ): Promise<{ userMsgId: string; assistantContent: string | null; assistantId: string | null } | null> {
-  if (env.USE_MOCK_DATA && !env.SUPABASE_URL) {
+  if (env.USE_MOCK_DATA && !env.DATABASE_URL) {
     const msgs = mockStore.messages.get(sessionId) ?? [];
     const idx = msgs.findIndex(
       (m) => m.role === 'user' && m.clientMsgId === clientMsgId && m.userId === userId
@@ -322,7 +322,7 @@ async function insertMessage(
 ): Promise<string> {
   const now = new Date().toISOString();
 
-  if (env.USE_MOCK_DATA && !env.SUPABASE_URL) {
+  if (env.USE_MOCK_DATA && !env.DATABASE_URL) {
     const id = crypto.randomUUID();
     const record: MockMessage = {
       id,
@@ -375,7 +375,7 @@ async function loadRecentHistory(
   sessionId: string,
   summarizedUntil: string | null
 ): Promise<ChatMessageInput[]> {
-  if (env.USE_MOCK_DATA && !env.SUPABASE_URL) {
+  if (env.USE_MOCK_DATA && !env.DATABASE_URL) {
     const msgs = mockStore.messages.get(sessionId) ?? [];
     const filtered = summarizedUntil ? msgs.filter((m) => m.createdAt > summarizedUntil) : msgs;
     return filtered.slice(-40).map((m) => ({ role: m.role, content: m.content }));
@@ -413,7 +413,7 @@ async function updateSessionPostTurn(
 ): Promise<number> {
   const now = new Date().toISOString();
 
-  if (env.USE_MOCK_DATA && !env.SUPABASE_URL) {
+  if (env.USE_MOCK_DATA && !env.DATABASE_URL) {
     const sess = mockStore.sessions.get(sessionId);
     if (sess) {
       sess.lastMessageAt = now;
@@ -789,7 +789,7 @@ export async function handleChatRegenerate(
       listActions(env, userId, accessToken, 'open'),
     ]);
 
-    if (env.USE_MOCK_DATA && !env.SUPABASE_URL) {
+    if (env.USE_MOCK_DATA && !env.DATABASE_URL) {
       const msgs = mockStore.messages.get(sessionId) ?? [];
       if (msgs.length > 0 && msgs[msgs.length - 1]!.role === 'assistant') {
         msgs.pop();

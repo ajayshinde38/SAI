@@ -30,7 +30,7 @@ export async function handleExtractMemoryJob(env: AppEnv, job: ClaimedJob): Prom
   let existingContents: string[] = [];
   let recentMessages: Array<{ role: string; content: string }> = [];
 
-  if (env.USE_MOCK_DATA && !env.SUPABASE_URL) {
+  if (env.USE_MOCK_DATA && !env.DATABASE_URL) {
     existingContents = (mockStore.memory.get(job.userId) ?? [])
       .filter((m) => m.active)
       .map((m) => m.content);
@@ -84,7 +84,7 @@ export async function handleExtractMemoryJob(env: AppEnv, job: ClaimedJob): Prom
 
   if (fresh.length === 0) return;
 
-  if (env.USE_MOCK_DATA && !env.SUPABASE_URL) {
+  if (env.USE_MOCK_DATA && !env.DATABASE_URL) {
     const now = new Date().toISOString();
     const list = mockStore.memory.get(job.userId) ?? [];
     for (const item of fresh) {

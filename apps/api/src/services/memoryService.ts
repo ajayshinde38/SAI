@@ -42,7 +42,7 @@ export async function listMemory(
   userId: string,
   accessToken: string
 ): Promise<MemoryItemDto[]> {
-  if (env.USE_MOCK_DATA && !env.SUPABASE_URL) {
+  if (env.USE_MOCK_DATA && !env.DATABASE_URL) {
     return (mockStore.memory.get(userId) ?? [])
       .filter((m) => m.active)
       .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
@@ -70,7 +70,7 @@ export async function updateMemoryItem(
   memoryId: string,
   patch: { content?: string; kind?: MemoryKind; active?: boolean }
 ): Promise<MemoryItemDto> {
-  if (env.USE_MOCK_DATA && !env.SUPABASE_URL) {
+  if (env.USE_MOCK_DATA && !env.DATABASE_URL) {
     const items = mockStore.memory.get(userId) ?? [];
     const target = items.find((m) => m.id === memoryId);
     if (!target) {
@@ -107,7 +107,7 @@ export async function deleteMemoryItem(
   accessToken: string,
   memoryId: string
 ): Promise<void> {
-  if (env.USE_MOCK_DATA && !env.SUPABASE_URL) {
+  if (env.USE_MOCK_DATA && !env.DATABASE_URL) {
     const items = mockStore.memory.get(userId) ?? [];
     const next = items.filter((m) => m.id !== memoryId);
     if (next.length === items.length) {
@@ -139,7 +139,7 @@ export async function forgetAllMemory(
   userId: string,
   accessToken: string
 ): Promise<void> {
-  if (env.USE_MOCK_DATA && !env.SUPABASE_URL) {
+  if (env.USE_MOCK_DATA && !env.DATABASE_URL) {
     mockStore.memory.set(userId, []);
     return;
   }

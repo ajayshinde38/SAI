@@ -1,7 +1,7 @@
-import type { SupabaseClient } from '@supabase/supabase-js';
+import type { NeonDbClient } from '../db/neon.js';
 
 export async function getHealingDataSafe(
-  client: SupabaseClient,
+  client: NeonDbClient,
   userId: string
 ): Promise<unknown[]> {
   const { data } = await client
@@ -13,7 +13,7 @@ export async function getHealingDataSafe(
 }
 
 export async function getTwinExportMetadataSafe(
-  client: SupabaseClient,
+  client: NeonDbClient,
   userId: string
 ): Promise<unknown> {
   const { data } = await client

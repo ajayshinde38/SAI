@@ -31,7 +31,7 @@ export async function buildUserExportPayload(
 ): Promise<UserExportPayload> {
   const exportedAt = new Date().toISOString();
 
-  if (env.USE_MOCK_DATA && !env.SUPABASE_URL) {
+  if (env.USE_MOCK_DATA && !env.DATABASE_URL) {
     const profile = mockStore.getOrCreateProfile(userId);
     const consents = [...(mockStore.consents.get(userId) ?? [])];
     const memory = [...(mockStore.memory.get(userId) ?? [])];
