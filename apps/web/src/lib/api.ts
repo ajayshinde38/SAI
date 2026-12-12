@@ -37,11 +37,14 @@ export class ApiClientError extends Error {
 }
 
 const configuredApiUrl = (import.meta.env.VITE_API_URL ?? '').trim();
-const isLocalhostUrl = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?(\/|$)/i.test(configuredApiUrl);
+const isLocalhostApiUrl = /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?(\/|$)/i.test(configuredApiUrl);
+const isBrowserLocalhost =
+  typeof window !== 'undefined' &&
+  ['localhost', '127.0.0.1', '::1'].includes(window.location.hostname);
 
 export const API_BASE_URL = (
-  import.meta.env.PROD && isLocalhostUrl
-    ? ''
+  typeof window !== 'undefined' && !isBrowserLocalhost
+    ? (isLocalhostApiUrl ? '' : configuredApiUrl)
     : (configuredApiUrl || (import.meta.env.PROD ? '' : 'http://localhost:8080'))
 ).replace(/\/+$/, '');
 
