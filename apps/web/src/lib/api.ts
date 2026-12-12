@@ -37,7 +37,7 @@ export class ApiClientError extends Error {
 }
 
 export const API_BASE_URL = (
-  import.meta.env.VITE_API_URL || 'http://localhost:8080'
+  import.meta.env.VITE_API_URL ?? (import.meta.env.PROD ? '' : 'http://localhost:8080')
 ).replace(/\/+$/, '');
 
 let unauthorizedHandler: (() => void) | null = null;
