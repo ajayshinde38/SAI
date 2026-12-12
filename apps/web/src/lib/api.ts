@@ -36,8 +36,13 @@ export class ApiClientError extends Error {
   }
 }
 
+const configuredApiUrl = (import.meta.env.VITE_API_URL ?? '').trim();
+const isLocalhostUrl = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?(\/|$)/i.test(configuredApiUrl);
+
 export const API_BASE_URL = (
-  import.meta.env.VITE_API_URL ?? (import.meta.env.PROD ? '' : 'http://localhost:8080')
+  import.meta.env.PROD && isLocalhostUrl
+    ? ''
+    : (configuredApiUrl || (import.meta.env.PROD ? '' : 'http://localhost:8080'))
 ).replace(/\/+$/, '');
 
 let unauthorizedHandler: (() => void) | null = null;

@@ -43,18 +43,31 @@ export function createApp(env: AppEnv): Express {
       crossOriginResourcePolicy: { policy: 'same-origin' },
     })
   );
-  app.use(
+  const vercelOrigins = [process.env.VERCEL_URL, process.env.VERCEL_PROJECT_PRODUCTION_URL]
+    .filter((host): host is string => Boolean(host))
+    .map((host) => `https://${host}`);
+
+  app.use((req, res, next) => {
+    const requestHost = req.get('x-forwarded-host') ?? req.get('host');
     cors({
       origin: (origin, cb) => {
-        if (!origin || allowedOrigins.includes(origin)) {
+        if (!origin || allowedOrigins.includes(origin) || vercelOrigins.includes(origin)) {
           cb(null, true);
-        } else {
-          cb(new AppError('FORBIDDEN', 403, 'Origin not allowed by CORS policy'));
+          return;
         }
+        try {
+          if (requestHost && new URL(origin).host === requestHost) {
+            cb(null, true);
+            return;
+          }
+        } catch {
+          // Invalid origin URL falls through to forbidden.
+        }
+        cb(new AppError('FORBIDDEN', 403, 'Origin not allowed by CORS policy'));
       },
       credentials: true,
-    })
-  );
+    })(req, res, next);
+  });
   app.use((req, res, next) => {
     const parser = express.json({
       limit: ['/api/v1/twin/avatar', '/api/v1/me/avatar'].includes(req.path) ? '3mb' : BODY_LIMITS.default,
