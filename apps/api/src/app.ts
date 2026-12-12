@@ -2,7 +2,7 @@ import cors from 'cors';
 import express, { type Express } from 'express';
 import helmet from 'helmet';
 import { pinoHttp } from 'pino-http';
-import type { AppEnv } from './config/env.js';
+import { parseEnv, type AppEnv } from './config/env.js';
 import { BODY_LIMITS, RATE_LIMITS } from './config/limits.js';
 import { createLogger } from './config/logger.js';
 import { createAuthMiddleware } from './middleware/auth.js';
@@ -100,4 +100,13 @@ export function createApp(env: AppEnv): Express {
   app.use(errorHandler);
 
   return app;
+}
+
+let cachedApp: Express | null = null;
+
+export default function handler(req: express.Request, res: express.Response): void {
+  if (!cachedApp) {
+    cachedApp = createApp(parseEnv());
+  }
+  cachedApp(req, res);
 }
