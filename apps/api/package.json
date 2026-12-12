@@ -8,7 +8,7 @@
     "dev": "tsx watch src/server.ts",
     "dev:local": "tsx watch src/local.ts",
     "dev:worker": "tsx watch src/jobs/worker.ts",
-    "build": "tsc",
+    "build": "tsc && node -e \"import('node:fs').then(fs => fs.writeFileSync('dist/package.json', JSON.stringify({ type: 'module' }, null, 2)))\"",
     "start": "node dist/server.js",
     "start:worker": "node dist/jobs/worker.js",
     "typecheck": "tsc --noEmit",
