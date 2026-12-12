@@ -117,17 +117,17 @@ describe('Phase 5: Telemetry engine, snapshot merging, jobs, and endpoints', () 
     expect(cappedRich.truth.Ti.confidence).toBe(85);
 
     const derived = computeDerivedMetrics(cappedRich, env, '2026-12-11T10:00:00.000Z', 1);
-    expect(derived.karma.truth.score).toBe(60); // (80+60+40)/3
-    expect(derived.karma.consciousness.score).toBe(60); // (90+60+30)/3
-    expect(derived.karma.energy.score).toBe(60); // sum-v1: (60+60)/2
-    expect(derived.formulaVersion).toBe('sum-v1');
+    expect(derived.karma.truth.score).toBe(62); // .4*80 + .4*50 + .2*50
+    expect(derived.karma.consciousness.score).toBe(51); // .25*50 + .25*50 + .3*50 + .1*60 + .1*47
+    expect(derived.karma.energy.score).toBe(31); // round(100 * .62 * .507)
+    expect(derived.formulaVersion).toBe('human-energy-fixed-v1');
     // sacral(30,c55), root(35,c75), heart(40,c60) qualify (solar_plexus has conf 20 < 40; throat is 4th)
     expect(derived.chakras.weakChakras).toEqual(['sacral', 'root', 'heart']);
 
     const productEnv = makeTestEnv({ ENERGY_FORMULA: 'product' });
     const productDerived = computeDerivedMetrics(cappedRich, productEnv);
-    expect(productDerived.karma.energy.score).toBe(36); // (60*60)/100
-    expect(productDerived.formulaVersion).toBe('product-v1');
+    expect(productDerived.karma.energy).toEqual(derived.karma.energy);
+    expect(productDerived.formulaVersion).toBe('human-energy-fixed-v1');
   });
 
   it('merges snapshots with confidence weighting and preserves earlyEstimate behavior', () => {
@@ -141,11 +141,11 @@ describe('Phase 5: Telemetry engine, snapshot merging, jobs, and endpoints', () 
 
     const merged = mergeTelemetrySnapshots(first, second, env);
     expect(merged.sessionsAnalyzed).toBe(2);
-    // (40*30 + 80*60) / (30+60) = 6000/90 = 67
-    expect(merged.world.business.score).toBe(67);
-    // min(100, 30 + 60*0.5) = 60
-    expect(merged.world.business.confidence).toBe(60);
-    expect(merged.earlyEstimate).toBe(false);
+    // Legacy balance ratings have no verified quotations and cannot establish problems.
+    expect(merged.world.business.score).toBe(5);
+    expect(merged.world.business.confidence).toBe(0);
+    expect(merged.earlyEstimate).toBe(true);
+    expect(merged.humanEnergy?.missingInputs).toEqual(expect.arrayContaining(['W', 'A', 'In', 'Im']));
   });
 
   it('requires chat_analysis consent, enforces min 3 turns, runs session_analysis job, and recomputes after delete', async () => {
@@ -382,7 +382,7 @@ describe('Phase 5: Telemetry engine, snapshot merging, jobs, and endpoints', () 
   });
 
   it('analyzes transcripts without aura input and includes the factor scoring prompt', async () => {
-    expect(TELEMETRY_PROMPT_VERSION).toBe('telemetry-v1.2-factors');
+    expect(TELEMETRY_PROMPT_VERSION).toBe('telemetry-v1.4-world-evidence');
     const prompt = buildTelemetryPrompt();
     expect(prompt.toLowerCase()).not.toContain('aura');
     expect(prompt.toLowerCase()).not.toContain('sensor data');

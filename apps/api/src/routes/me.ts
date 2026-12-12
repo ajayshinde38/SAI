@@ -8,9 +8,20 @@ import { validate } from '../middleware/validate.js';
 import { buildUserExportPayload } from '../services/exportService.js';
 import { getWelcomeBack } from '../services/insightService.js';
 import { getMe, requestAccountDeletion, updateMe } from '../services/meService.js';
+import { z } from 'zod';
+import { getProfileAvatar, uploadTwinAvatar } from '../services/twinService.js';
 
 export function createMeRouter(env: AppEnv): Router {
   const router = Router();
+  router.get('/avatar', asyncHandler(async (req, res) => {
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.json(await getProfileAvatar(env, req.auth!.userId, req.auth!.accessToken));
+  }));
+  router.post('/avatar', createRateLimiter({ ...RATE_LIMITS.default, keyPrefix: 'profile-avatar' }),
+    validate({ body: z.object({ mimeType: z.enum(['image/jpeg', 'image/png', 'image/webp']), base64: z.string().min(10).max(3_200_000) }).strict() }),
+    asyncHandler(async (req, res) => {
+      res.status(201).json(await uploadTwinAvatar(env, req.auth!.userId, req.auth!.accessToken, req.body, 'profile'));
+    }));
   const exportLimiter = createRateLimiter({
     ...RATE_LIMITS.exportData,
     keyPrefix: 'export',

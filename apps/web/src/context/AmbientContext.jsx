@@ -17,6 +17,7 @@ export function AmbientProvider({ children }) {
   const [autoAurora, setAutoAurora] = useState(false);
   const [weatherState, setWeatherState] = useState('clear');
   const [chatMode, setChatMode] = useState('sai');
+  const [healingChakra, setHealingChakra] = useState('heart');
   const [liveHour, setLiveHour] = useState(() => getFractionalHour(new Date()));
 
   useEffect(() => {
@@ -76,6 +77,8 @@ export function AmbientProvider({ children }) {
       chatMode,
       setChatMode,
       toggleChatMode,
+      healingChakra,
+      setHealingChakra,
     }),
     [
       solarState,
@@ -89,6 +92,7 @@ export function AmbientProvider({ children }) {
       weatherState,
       chatMode,
       toggleChatMode,
+      healingChakra,
     ]
   );
 

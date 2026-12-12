@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { CHAKRA_IDS } from '../constants/chakras.js';
 import { MASLOW_8_KEYS } from '../constants/maslow.js';
+import { HumanEnergyDetailsSchema } from '../logic/humanEnergy.js';
 
 export const MetricScoreSchema = z
   .object({
@@ -10,6 +11,15 @@ export const MetricScoreSchema = z
   .strict();
 
 export type MetricScore = z.infer<typeof MetricScoreSchema>;
+export const WorldProblemMetricSchema = MetricScoreSchema.extend({
+  evidence: z.array(z.string().min(1).max(300)).max(3).optional(),
+  verified: z.boolean().optional(),
+  reportedSeverity: z.number().int().min(0).max(100).optional(),
+  evidenceCount: z.number().int().min(0).optional(),
+}).strict();
+export const WorldProblemsSchema = z.object({
+  business: WorldProblemMetricSchema, family: WorldProblemMetricSchema, friend: WorldProblemMetricSchema,
+}).strict();
 export const MaslowFactorsSchema = z.record(z.enum(MASLOW_8_KEYS), z.record(MetricScoreSchema));
 export type MaslowFactors = z.infer<typeof MaslowFactorsSchema>;
 
@@ -18,6 +28,8 @@ export const TelemetryOutputSchema = z
     analysis_version: z.enum(['1.0', '1.1']),
     analysis_status: z.enum(['complete', 'insufficient_data']),
     maslow_factors: MaslowFactorsSchema.optional(),
+    human_energy: z.object({ P: MetricScoreSchema, Ex: MetricScoreSchema }).strict().optional(),
+    world_problems: WorldProblemsSchema.optional(),
     maslow: z
       .object({
         physiological: MetricScoreSchema,
@@ -105,14 +117,13 @@ export const TelemetryLatestResponseSchema = z
     asOf: z.string(),
     analysisVersion: z.string(),
     formulaVersion: z.string(),
+    humanEnergy: HumanEnergyDetailsSchema.optional(),
     overallConfidence: z.number().int().min(0).max(100),
     earlyEstimate: z.boolean(),
     lifeScore: z.number().int().min(0).max(100),
-    world: z.object({
-      business: MetricScoreSchema,
-      family: MetricScoreSchema,
-      friend: MetricScoreSchema,
-    }),
+    lifeScoreVersion: z.string().optional(),
+    worldScoreMeaning: z.literal('problem_severity').optional(),
+    world: WorldProblemsSchema,
     karma: z.object({
       truth: MetricScoreSchema,
       consciousness: MetricScoreSchema,

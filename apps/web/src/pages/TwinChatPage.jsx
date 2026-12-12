@@ -1,3 +1,4 @@
+import { INDIA_SUPPORT } from '@sai/shared';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   CirclePlus,
@@ -486,8 +487,7 @@ export default function TwinChatPage() {
                     fontSize: 12,
                   }}
                 >
-                  Care support active · India: Tele-MANAS 14416 / Emergency 112 · International:
-                  findahelpline.com
+                  Care support active · India: <a href={INDIA_SUPPORT.mentalHealthHref}>Tele-MANAS {INDIA_SUPPORT.mentalHealthPhone}</a> / <a href={INDIA_SUPPORT.emergencyHref}>Emergency {INDIA_SUPPORT.emergencyPhone}</a> · Elsewhere: local emergency services
                 </div>
               )}
 

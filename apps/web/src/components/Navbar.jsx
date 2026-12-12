@@ -1,17 +1,24 @@
-import React, { useCallback, useEffect, useState } from 'react';
-import { CirclePlus, MessageSquare, Pencil, Search, Trash2 } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { CirclePlus, MessageSquare, Pencil, Search, Trash2, Flower2, UserRound, LayoutDashboard, Settings2, ChevronRight, LockKeyhole, X, LogOut } from 'lucide-react';
+import { useQueries, useQueryClient } from '@tanstack/react-query';
+import MatrixTwinAvatar from './MatrixTwinAvatar';
+import { useProfilePhoto } from '../hooks/useProfilePhoto';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useAmbient } from '../context/AmbientContext';
 import { useAppAuth } from '../context/AuthWrapper';
+import { CHAKRAS, CHAKRA_GLOW_COLORS, getChakraById, toApiChakraId } from '../data/chakras';
 import { apiClient } from '../lib/api';
+import { extractUsername, formatSeekerProfileName } from '../utils/userDisplay';
+import BrandMark from './BrandMark';
+import ProfilePhoto from './ProfilePhoto';
 
 const NAV_ITEMS = [
-  { path: '/chat', label: '💬 Chat-SAI' },
-  { path: '/twin-chat', label: '🤖 Chat-TWIN', requiresUser: true },
-  { path: '/healing', label: '🔮 Act-Heal Me' },
-  { path: '/digital-twin', label: '👤 Edit-Digital Twin', requiresUser: true },
-  { path: '/soul-matrix', label: '🌌 View-Life on DashBoard' },
-  { path: '/settings', label: '⚙️ Settings & Privacy', requiresUser: true },
+  { path: '/chat', label: 'Chat SAI', image: '/icons/sai-icon.svg', tone: 'sai' },
+  { path: '/twin-chat', label: 'Chat Twin', image: '/icons/twin-icon.png', tone: 'twin', requiresUser: true },
+  { path: '/healing', label: 'Act · Heal Me', icon: Flower2, tone: 'healing' },
+  { path: '/digital-twin', label: 'Edit Digital Twin', icon: UserRound, tone: 'profile', requiresUser: true },
+  { path: '/soul-matrix', label: 'Life Dashboard', icon: LayoutDashboard, tone: 'dashboard' },
+  { path: '/settings', label: 'User Profile', icon: Settings2, tone: 'settings', requiresUser: true },
 ];
 
 export default function Navbar() {
@@ -19,15 +26,39 @@ export default function Navbar() {
   const location = useLocation();
   const { signOut, isSignedIn, user: authUser, profile } = useAppAuth();
   const ambient = useAmbient();
+  const { avatarUrl: twinAvatarUrl } = useProfilePhoto();
   const [drawerOpen, setDrawerOpen] = useState(false);
-  const [sessions, setSessions] = useState([]);
-  const [sessionsLoading, setSessionsLoading] = useState(false);
-  const [searchText, setSearchText] = useState('');
+  const queryClient = useQueryClient();
+  const [debouncedSearch, setDebouncedSearch] = useState({ sai: '', twin: '' });
+  const [searchText, setSearchText] = useState({ sai: '', twin: '' });
   const [renamingId, setRenamingId] = useState(null);
   const [renameText, setRenameText] = useState('');
+  const [chakraMenuOpen, setChakraMenuOpen] = useState(false);
+  const [windowWidth, setWindowWidth] = useState(
+    typeof window !== 'undefined' ? window.innerWidth : 1200
+  );
+
+  useEffect(() => {
+    const onResize = () => setWindowWidth(window.innerWidth);
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
+
+  const isMobileNav = windowWidth < 768;
 
   const isSaiChatRoute =
     location.pathname.startsWith('/chat') || location.pathname === '/twin-chat';
+  const isHealingRoute =
+    location.pathname === '/healing' || location.pathname === '/heal-me';
+  const isTransparentNav =
+    isSaiChatRoute ||
+    isHealingRoute ||
+    location.pathname === '/digital-twin' ||
+    location.pathname === '/soul-matrix' ||
+    location.pathname === '/scan' ||
+    location.pathname === '/aura';
+  const activeChakra = getChakraById(ambient?.healingChakra || 'heart');
+  const activeChakraGlow = CHAKRA_GLOW_COLORS[activeChakra.id] || activeChakra.color || '#00FF66';
   const activeChatKind = ambient?.chatMode === 'twin' ? 'twin' : 'sai';
   const activeSessionId = location.pathname.startsWith('/chat/')
     ? location.pathname.replace(/^\/chat\/?/, '') || null
@@ -35,40 +66,28 @@ export default function Navbar() {
 
   const user = isSignedIn && authUser
     ? {
-        ...authUser,
-        firstName: profile?.displayName?.split(' ')[0] || authUser.firstName,
-        lastName: profile?.displayName?.split(' ').slice(1).join(' ') || authUser.lastName || '',
-      }
+      ...authUser,
+      username: extractUsername(profile, authUser),
+      seekerDisplayName: formatSeekerProfileName(profile, authUser),
+    }
     : null;
 
   useEffect(() => {
     setDrawerOpen(false);
+    setChakraMenuOpen(false);
   }, [location.pathname]);
 
-  const fetchChatSessions = useCallback(async (q = '') => {
-    if (!isSignedIn) return;
-    setSessionsLoading(true);
-    try {
-      const res = await apiClient.listSessions({
-        kind: activeChatKind,
-        q: q.trim() || undefined,
-        limit: 20,
-      });
-      setSessions(res.sessions || []);
-    } catch {
-      // keep existing sessions
-    } finally {
-      setSessionsLoading(false);
-    }
-  }, [isSignedIn, activeChatKind]);
-
   useEffect(() => {
-    if (!drawerOpen || !isSignedIn) return;
-    const t = setTimeout(() => {
-      void fetchChatSessions(searchText);
-    }, 180);
-    return () => clearTimeout(t);
-  }, [drawerOpen, isSignedIn, searchText, fetchChatSessions]);
+    const timer = setTimeout(() => setDebouncedSearch(searchText), 180);
+    return () => clearTimeout(timer);
+  }, [searchText]);
+
+  const historyQueries = useQueries({ queries: ['sai', 'twin'].map((kind) => ({
+    queryKey: ['navigation-sessions', authUser?.id, kind, debouncedSearch[kind]],
+    queryFn: () => apiClient.listSessions({ kind, q: debouncedSearch[kind].trim() || undefined, limit: 20 }),
+    enabled: drawerOpen && isSignedIn && Boolean(authUser?.id),
+    staleTime: 0,
+  })) });
 
   const handleRenameSubmit = async (id) => {
     const clean = renameText.trim();
@@ -78,7 +97,8 @@ export default function Navbar() {
     }
     try {
       await apiClient.renameSession(id, clean);
-      setSessions((prev) => prev.map((s) => (s.id === id ? { ...s, title: clean } : s)));
+      queryClient.setQueriesData({ queryKey: ['navigation-sessions', authUser?.id] }, (data) => data ? { ...data, sessions: data.sessions.map((s) => s.id === id ? { ...s, title: clean } : s) } : data);
+      void queryClient.invalidateQueries({ queryKey: ['navigation-sessions', authUser?.id] });
     } catch {
       // ignore
     } finally {
@@ -89,7 +109,8 @@ export default function Navbar() {
   const handleDeleteSession = async (id) => {
     try {
       await apiClient.deleteSession(id);
-      setSessions((prev) => prev.filter((s) => s.id !== id));
+      queryClient.setQueriesData({ queryKey: ['navigation-sessions', authUser?.id] }, (data) => data ? { ...data, sessions: data.sessions.filter((s) => s.id !== id) } : data);
+      void queryClient.invalidateQueries({ queryKey: ['navigation-sessions', authUser?.id] });
       if (activeSessionId === id) {
         navigate('/chat', { state: { newChat: Date.now() } });
       }
@@ -129,25 +150,28 @@ export default function Navbar() {
     <>
       <nav
         style={{
-          position: isSaiChatRoute ? 'fixed' : 'sticky',
+          position: isTransparentNav ? 'fixed' : 'sticky',
           top: 0,
           left: 0,
           right: 0,
           zIndex: 9999,
-          background: isSaiChatRoute ? 'transparent' : 'rgba(5, 5, 16, 0.88)',
-          backdropFilter: isSaiChatRoute ? 'none' : 'blur(16px)',
-          WebkitBackdropFilter: isSaiChatRoute ? 'none' : 'blur(16px)',
-          borderBottom: isSaiChatRoute ? 'none' : '1px solid rgba(255, 255, 255, 0.12)',
-          padding: '10px 20px',
+          background: isTransparentNav ? 'transparent' : 'rgba(5, 5, 16, 0.88)',
+          backdropFilter: isTransparentNav ? 'none' : 'blur(16px)',
+          WebkitBackdropFilter: isTransparentNav ? 'none' : 'blur(16px)',
+          borderBottom: isTransparentNav ? 'none' : '1px solid rgba(255, 255, 255, 0.12)',
+          padding: isMobileNav ? '10px 12px' : '10px 20px',
           height: '77px',
           boxSizing: 'border-box',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
-          boxShadow: isSaiChatRoute ? 'none' : '0 4px 20px rgba(0, 0, 0, 0.6)',
+          gap: '8px',
+          boxShadow: isTransparentNav ? 'none' : '0 4px 20px rgba(0, 0, 0, 0.6)',
         }}
       >
-        <div
+        <button
+          type="button"
+          className="navbar-brand-glass"
           onClick={() => {
             setDrawerOpen(false);
             navigate(user ? '/soul-matrix' : '/register');
@@ -155,42 +179,34 @@ export default function Navbar() {
           style={{
             display: 'flex',
             alignItems: 'center',
-            gap: '16px',
+            gap: isMobileNav ? '8px' : '10px',
             cursor: 'pointer',
+            minWidth: 0,
+            flexShrink: 1,
           }}
         >
-          <img
-            src="/logo_in_white.svg"
-            alt="Kaal Quant Logo"
-            className="navbar-brand-logo"
-            style={{
-              width: '56px',
-              height: '56px',
-              objectFit: 'contain',
-              filter: 'drop-shadow(0 0 10px rgba(0, 229, 255, 0.7)) drop-shadow(0 0 22px rgba(168, 85, 247, 0.45))',
-            }}
-            onError={(e) => {
-              e.target.src = '/logo.png';
-            }}
-          />
+          <BrandMark />
           <div
             style={{
               display: 'flex',
               flexDirection: 'column',
               justifyContent: 'center',
+              minWidth: 0,
+              textAlign: 'left',
+              gap: '3px',
             }}
           >
             <span
               style={{
-                fontSize: '24px',
+                fontSize: isMobileNav ? '17px' : '22px',
                 fontWeight: '800',
                 background: 'linear-gradient(90deg, #ffffff 0%, #bae6fd 50%, #e9d5ff 100%)',
                 WebkitBackgroundClip: 'text',
                 WebkitTextFillColor: 'transparent',
-                letterSpacing: '0.6px',
+                letterSpacing: '0.3px',
                 fontFamily: 'Poppins, sans-serif',
                 lineHeight: '1.2',
-                filter: 'drop-shadow(0 0 10px rgba(0, 229, 255, 0.35))',
+                whiteSpace: 'nowrap',
               }}
             >
               Kaal Quant
@@ -198,23 +214,152 @@ export default function Navbar() {
             {user && (
               <span
                 style={{
-                  fontSize: '14px',
+                  fontSize: isMobileNav ? '10px' : '11.5px',
                   background: 'linear-gradient(90deg, #38bdf8 0%, #c084fc 60%, #f0abfc 100%)',
                   WebkitBackgroundClip: 'text',
                   WebkitTextFillColor: 'transparent',
                   fontWeight: '700',
                   letterSpacing: '0.4px',
-                  marginTop: '-1px',
-                  filter: 'drop-shadow(0 0 8px rgba(168, 85, 247, 0.55))',
+                  lineHeight: '1.2',
+                  whiteSpace: 'nowrap',
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
                 }}
               >
-                ✦ {user.firstName} {user.lastName}
+                ✦ {user.seekerDisplayName}
               </span>
             )}
           </div>
-        </div>
+        </button>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: isMobileNav ? '8px' : '10px', flexShrink: 0 }}>
+          {isHealingRoute && ambient && (
+            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', position: 'relative' }}>
+              <div style={{ position: 'relative' }}>
+                <button
+                  type="button"
+                  onClick={() => setChakraMenuOpen((prev) => !prev)}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: isMobileNav ? '6px' : '8px',
+                    padding: isMobileNav ? '6px 10px' : '7px 14px',
+                    borderRadius: '999px',
+                    background: 'rgba(0, 0, 0, 0.48)',
+                    border: '1px solid rgba(255, 255, 255, 0.26)',
+                    backdropFilter: 'blur(12px)',
+                    color: '#ffffff',
+                    fontSize: isMobileNav ? '11px' : '12px',
+                    fontWeight: 700,
+                    fontFamily: 'Poppins, sans-serif',
+                    whiteSpace: 'nowrap',
+                    cursor: 'pointer',
+                  }}
+                >
+                  <span
+                    style={{
+                      width: isMobileNav ? 9 : 11,
+                      height: isMobileNav ? 9 : 11,
+                      borderRadius: '50%',
+                      backgroundColor: activeChakraGlow,
+                      border: '1px solid rgba(255,255,255,0.5)',
+                      boxShadow: `0 0 10px ${activeChakraGlow}`,
+                      flexShrink: 0,
+                    }}
+                  />
+                  <span>
+                    {isMobileNav ? activeChakra.name.replace(' Chakra', '') : activeChakra.name}
+                  </span>
+                  <span style={{ fontSize: '10px', opacity: 0.85 }}>▼</span>
+                </button>
+
+                {chakraMenuOpen && (
+                  <div
+                    style={{
+                      position: 'absolute',
+                      right: 0,
+                      top: '44px',
+                      width: '250px',
+                      padding: '8px',
+                      borderRadius: '16px',
+                      background: 'rgba(5, 7, 16, 0.95)',
+                      border: '1px solid rgba(255, 255, 255, 0.22)',
+                      boxShadow: '0 12px 40px rgba(0, 0, 0, 0.75)',
+                      backdropFilter: 'blur(20px)',
+                      zIndex: 10001,
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: '4px',
+                      maxHeight: '260px',
+                      overflowY: 'auto',
+                    }}
+                  >
+                    <div
+                      style={{
+                        padding: '4px 10px 6px',
+                        fontSize: '10px',
+                        fontWeight: 800,
+                        color: '#94a3b8',
+                        textTransform: 'uppercase',
+                        borderBottom: '1px solid rgba(255,255,255,0.12)',
+                        marginBottom: '4px',
+                      }}
+                    >
+                      Select Energy Center
+                    </div>
+                    {CHAKRAS.map((c) => {
+                      const cGlow = CHAKRA_GLOW_COLORS[c.id] || c.color;
+                      const isSelected = c.id === activeChakra.id;
+                      return (
+                        <button
+                          key={c.id}
+                          type="button"
+                          onClick={() => {
+                            const nextApiId = toApiChakraId(c.id);
+                            ambient.setHealingChakra(nextApiId);
+                            setChakraMenuOpen(false);
+                            navigate(`${location.pathname}?chakra=${nextApiId}`, { replace: true });
+                          }}
+                          style={{
+                            width: '100%',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                            padding: '8px 10px',
+                            borderRadius: '10px',
+                            background: isSelected ? 'rgba(255,255,255,0.2)' : 'transparent',
+                            border: 'none',
+                            color: '#ffffff',
+                            fontSize: '12px',
+                            fontWeight: isSelected ? 700 : 500,
+                            cursor: 'pointer',
+                            textAlign: 'left',
+                          }}
+                        >
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                            <span
+                              style={{
+                                width: 10,
+                                height: 10,
+                                borderRadius: '50%',
+                                backgroundColor: cGlow,
+                                boxShadow: `0 0 8px ${cGlow}`,
+                              }}
+                            />
+                            <span>{c.name}</span>
+                          </div>
+                          <span style={{ fontSize: '10px', color: '#cbd5e1', fontFamily: 'monospace' }}>
+                            {c.frequency}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
           {isSaiChatRoute && ambient && ambient.chatMode === 'sai' && (
             <>
               <button
@@ -323,17 +468,21 @@ export default function Navbar() {
       )}
 
       <aside
+        className="seeker-navigation-drawer"
+        aria-label="Main navigation"
+        aria-hidden={!drawerOpen}
+        inert={!drawerOpen}
         style={{
           position: 'fixed',
           top: 0,
           right: 0,
           bottom: 0,
-          width: '310px',
-          maxWidth: '85vw',
-          backgroundColor: '#000000',
+          width: '344px',
+          maxWidth: '92vw',
+          background: '#050506',
           zIndex: 99999,
-          boxShadow: '-10px 0 35px rgba(0, 0, 0, 0.8), 0 0 30px rgba(168, 85, 247, 0.15)',
-          borderLeft: '1px solid rgba(255, 255, 255, 0.12)',
+          boxShadow: '-16px 0 60px rgba(0, 0, 0, 0.45)',
+          borderLeft: '1px solid rgba(255, 255, 255, 0.08)',
           display: 'flex',
           flexDirection: 'column',
           transform: drawerOpen ? 'translateX(0)' : 'translateX(100%)',
@@ -355,9 +504,9 @@ export default function Navbar() {
             <span
               style={{
                 fontSize: '13px',
-                fontWeight: '800',
-                color: '#ffffff',
-                letterSpacing: '1px',
+                fontWeight: '600',
+                color: '#b8b8c9',
+                letterSpacing: '2px',
                 fontFamily: 'Poppins, sans-serif',
               }}
             >
@@ -382,44 +531,29 @@ export default function Navbar() {
               transition: 'background 0.2s ease',
             }}
           >
-            ✕
+            <X size={17} strokeWidth={1.7} />
           </button>
         </div>
 
         {user && (
           <div
             style={{
-              margin: '16px 20px 8px 20px',
-              padding: '12px 16px',
-              background: 'linear-gradient(135deg, rgba(168, 85, 247, 0.15), rgba(6, 182, 212, 0.15))',
-              border: '1px solid rgba(168, 85, 247, 0.3)',
+              margin: '20px 18px 6px',
+              padding: '14px',
+              background: 'linear-gradient(125deg, rgba(167, 139, 250, 0.07), rgba(103, 232, 249, 0.035))',
+              border: '1px solid rgba(196, 181, 253, 0.12)',
               borderRadius: '16px',
               display: 'flex',
               alignItems: 'center',
               gap: '12px',
             }}
           >
-            <div
-              style={{
-                width: '36px',
-                height: '36px',
-                borderRadius: '50%',
-                background: 'linear-gradient(135deg, #a855f7, #06b6d4)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                fontWeight: 'bold',
-                color: '#ffffff',
-                fontSize: '14px',
-              }}
-            >
-              {user.firstName ? user.firstName[0].toUpperCase() : 'A'}
-            </div>
-            <div style={{ display: 'flex', flexDirection: 'column' }}>
-              <span style={{ fontSize: '13px', fontWeight: '700', color: '#ffffff' }}>
-                {user.firstName} {user.lastName}
+            <ProfilePhoto size={40} />
+            <div style={{ display: 'flex', flexDirection: 'column', minWidth: 0, gap: 4 }}>
+              <span style={{ fontSize: '12px', fontWeight: '600', color: '#f4f1ff', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                {user.seekerDisplayName}
               </span>
-              <span style={{ fontSize: '10px', color: '#a855f7', fontWeight: '500' }}>
+              <span style={{ fontSize: '11px', color: '#a3a3bb', fontWeight: '400', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                 {user.email || 'Authenticated User'}
               </span>
             </div>
@@ -428,7 +562,7 @@ export default function Navbar() {
 
         <div
           style={{
-            padding: '16px 20px',
+            padding: '16px 18px',
             display: 'flex',
             flexDirection: 'column',
             gap: '8px',
@@ -443,70 +577,36 @@ export default function Navbar() {
                   ? isSaiChatRoute && activeChatKind === 'twin'
                   : location.pathname === item.path;
             const isLocked = item.requiresUser && !user;
+            const chatKind = item.path === '/twin-chat' ? 'twin' : 'sai';
+            const historyQuery = historyQueries[chatKind === 'twin' ? 1 : 0];
+            const sessions = (historyQuery.data?.sessions || []).filter((session) => session.kind === chatKind);
+            const sessionsLoading = historyQuery.isPending;
             return (
               <React.Fragment key={item.path}>
-                <button
-                  onClick={() => handleNavClick(item)}
-                  style={{
-                    width: '100%',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    padding: '12px 16px',
-                    borderRadius: '14px',
-                    fontSize: '13px',
-                    fontWeight: isActive ? '700' : '500',
-                    color: isActive ? '#ffffff' : '#cbd5e1',
-                    background: isActive
-                      ? 'linear-gradient(135deg, rgba(168,85,247,0.35), rgba(6,182,212,0.35))'
-                      : 'rgba(255, 255, 255, 0.03)',
-                    border: isActive
-                      ? '1.5px solid rgba(168,85,247,0.6)'
-                      : '1px solid rgba(255, 255, 255, 0.06)',
-                    cursor: 'pointer',
-                    textAlign: 'left',
-                    transition: 'all 0.25s ease',
-                    boxShadow: isActive ? '0 0 20px rgba(168, 85, 247, 0.25)' : 'none',
-                  }}
-                >
-                  <span>{item.label}</span>
-                  {isLocked ? (
-                    <span
-                      style={{
-                        fontSize: '10px',
-                        fontWeight: '700',
-                        color: '#f59e0b',
-                        background: 'rgba(245, 158, 11, 0.15)',
-                        border: '1px solid rgba(245, 158, 11, 0.4)',
-                        borderRadius: '8px',
-                        padding: '2px 8px',
-                        textTransform: 'uppercase',
-                        letterSpacing: '0.5px',
-                      }}
-                    >
-                      🔒 Locked
+                <button type="button" onClick={() => handleNavClick(item)}
+                  className={`seeker-nav-item${isActive ? ' is-active' : ''}`}
+                  aria-current={isActive ? 'page' : undefined}>
+                  <span className="seeker-nav-item-content">
+                    <span className={`seeker-nav-icon seeker-nav-icon--${item.tone}`} aria-hidden="true">
+                      {item.tone === 'twin' ? <MatrixTwinAvatar avatarUrl={twinAvatarUrl} alt="Digital Twin"
+                        filterMode="dramatic" sizeClass="w-8 h-8 rounded-full" compact />
+                        : item.image ? <img src={item.image} alt="" draggable={false} /> : <item.icon size={19} strokeWidth={1.65} />}
                     </span>
-                  ) : isActive ? (
-                    <span
-                      style={{
-                        fontSize: '11px',
-                        color: '#00e5ff',
-                        fontWeight: '800',
-                      }}
-                    >
-                      ● Active
-                    </span>
-                  ) : null}
+                    <span>{item.label}</span>
+                  </span>
+                  {isLocked ? <LockKeyhole size={13} className="seeker-nav-lock" aria-label="Sign in required" />
+                    : isActive ? <span className="seeker-nav-active"><span />Active</span>
+                    : <ChevronRight size={14} className="seeker-nav-chevron" aria-hidden="true" />}
                 </button>
 
-                {item.path === '/chat' && user && (
+                {(item.path === '/chat' || item.path === '/twin-chat') && user && (
                   <div
                     style={{
                       margin: '2px 0 4px',
                       padding: '10px',
                       borderRadius: '14px',
-                      background: 'rgba(255, 255, 255, 0.03)',
-                      border: '1px solid rgba(0, 229, 255, 0.16)',
+                      background: 'rgba(0, 0, 0, 0.16)',
+                      border: '1px solid rgba(255, 255, 255, 0.06)',
                       display: 'flex',
                       flexDirection: 'column',
                       gap: '8px',
@@ -516,7 +616,8 @@ export default function Navbar() {
                       type="button"
                       onClick={() => {
                         setDrawerOpen(false);
-                        navigate('/chat', { state: { newChat: Date.now() } });
+                        ambient?.setChatMode(chatKind);
+                        navigate('/chat', { state: { newChat: Date.now(), mode: chatKind } });
                       }}
                       style={{
                         width: '100%',
@@ -526,16 +627,16 @@ export default function Navbar() {
                         gap: '6px',
                         padding: '8px 10px',
                         borderRadius: '10px',
-                        background: 'rgba(0, 229, 255, 0.14)',
-                        border: '1px solid rgba(0, 229, 255, 0.35)',
-                        color: '#00e5ff',
+                        background: 'rgba(167, 139, 250, 0.08)',
+                        border: '1px solid rgba(167, 139, 250, 0.2)',
+                        color: '#ddd3f4',
                         fontSize: '12px',
                         fontWeight: '700',
                         cursor: 'pointer',
                       }}
                     >
                       <CirclePlus size={15} />
-                      <span>New Chat</span>
+                      <span>New {chatKind === 'twin' ? 'Twin' : 'SAI'} chat</span>
                     </button>
 
                     <div
@@ -552,10 +653,10 @@ export default function Navbar() {
                       <Search size={13} color="#94a3b8" />
                       <input
                         type="text"
-                        value={searchText}
-                        onChange={(e) => setSearchText(e.target.value)}
-                        placeholder="Search chats..."
-                        aria-label="Search chat history"
+                        value={searchText[chatKind]}
+                        onChange={(e) => setSearchText((prev) => ({ ...prev, [chatKind]: e.target.value }))}
+                        placeholder={chatKind === 'twin' ? 'Search Twin chats...' : 'Search SAI chats...'}
+                        aria-label={chatKind === 'twin' ? 'Search Twin chat history' : 'Search SAI chat history'}
                         style={{
                           background: 'transparent',
                           border: 'none',
@@ -603,7 +704,8 @@ export default function Navbar() {
                               }}
                               onClick={() => {
                                 setDrawerOpen(false);
-                                navigate(`/chat/${s.id}`);
+                                ambient?.setChatMode(chatKind);
+                                navigate(`/chat/${s.id}`, { state: { mode: chatKind } });
                               }}
                             >
                               <MessageSquare size={13} color="#94a3b8" style={{ flexShrink: 0 }} />
@@ -681,9 +783,11 @@ export default function Navbar() {
                             </div>
                           );
                         })
+                      ) : historyQuery.isError ? (
+                        <button type="button" onClick={() => void historyQuery.refetch()} className="text-xs text-amber-200 text-left cursor-pointer">Could not load chats. Try again.</button>
                       ) : (
                         <div style={{ fontSize: '11px', color: '#64748b', padding: '6px 4px' }}>
-                          No past chats yet.
+                          No past {chatKind === 'twin' ? 'Twin' : 'SAI'} chats yet.
                         </div>
                       )}
                     </div>
@@ -699,8 +803,8 @@ export default function Navbar() {
               style={{
                 marginTop: '12px',
                 padding: '12px 16px',
-                background: 'rgba(239, 68, 68, 0.15)',
-                border: '1px solid rgba(239, 68, 68, 0.35)',
+                background: 'rgba(239, 68, 68, 0.04)',
+                border: '1px solid rgba(239, 68, 68, 0.12)',
                 borderRadius: '14px',
                 color: '#f87171',
                 fontSize: '13px',
@@ -713,7 +817,7 @@ export default function Navbar() {
                 transition: 'all 0.2s ease',
               }}
             >
-              <span>🚪 Sign Out &amp; Reset Session</span>
+              <LogOut size={16} strokeWidth={1.7} /><span>Sign out</span>
             </button>
           )}
         </div>

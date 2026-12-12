@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { CHAKRA_DEFINITIONS } from '@sai/shared';
+import { CHAKRA_DEFINITIONS, hasWorldProblemEvidence, INITIAL_WORLD_PROBLEM_SCORE } from '@sai/shared';
 import soulMatrixImg from '../assets/soulmatrix.png';
 import AuroraBackground from '../components/AuroraBackground';
 import MaslowMatrixCard from '../components/MaslowMatrixCard';
@@ -50,9 +50,9 @@ export function UniversalEnergyCard({ chakras, focusChakraId, onHealChakra }) {
   const selectedMetric = selectedChakraId ? chakras?.[selectedChakraId] : null;
 
   return (
-    <div className="flex flex-col items-center w-full gap-3">
+    <div className="flex flex-col items-center w-full gap-2.5">
       <div
-        className="relative w-full overflow-hidden rounded-2xl border border-white/10 bg-card shadow-2xl flex flex-col items-center justify-center group"
+        className="relative w-full max-w-[min(600px,46dvh*1.33)] mx-auto overflow-hidden rounded-2xl border border-white/10 bg-card shadow-2xl flex flex-col items-center justify-center group"
         style={{
           background: 'linear-gradient(160deg, #070314 0%, #15082e 100%)',
           boxShadow: '0 0 35px rgba(139,92,246,0.15)',
@@ -173,32 +173,14 @@ export function UniversalEnergyCard({ chakras, focusChakraId, onHealChakra }) {
           </svg>
         </div>
 
-        <p className="py-3 text-center text-xs font-semibold tracking-[0.3em] text-cyan-400/90 uppercase border-t border-white/5 w-full bg-black/40 backdrop-blur-md">
+        <p className="py-2 text-center text-[11px] font-semibold tracking-[0.28em] text-cyan-400/90 uppercase border-t border-white/5 w-full bg-black/40 backdrop-blur-md">
           {focusDef ? 'Tap the glowing chakra to begin' : 'UNIVERSAL ENERGY'}
         </p>
       </div>
 
-      {focusDef ? (
-        <button
-          type="button"
-          onClick={() => onHealChakra(focusDef.id)}
-          className="w-full rounded-2xl border border-amber-200/35 bg-amber-100/5 p-4 text-left flex items-center gap-3 cursor-pointer hover:bg-amber-100/10 focus-visible:outline-2 focus-visible:outline-amber-200 transition-colors"
-        >
-          <span className="w-3 h-3 rounded-full shrink-0" style={{ backgroundColor: focusDef.glowColor, boxShadow: `0 0 18px ${focusDef.glowColor}` }} />
-          <span className="flex-1">
-            <span className="block text-[10px] font-bold uppercase tracking-widest text-amber-200">Recommended focus</span>
-            <span className="block font-bold text-white text-sm mt-1">{focusDef.name}</span>
-            <span className="block text-xs text-white/60 mt-1">{focusMetric.score}% score · {focusMetric.confidence}% confidence · Based on your conversation</span>
-          </span>
-          <span className="text-sm font-semibold text-amber-100">Heal →</span>
-        </button>
-      ) : (
-        <p className="text-xs text-white/60 text-center">No clear chakra focus yet. Keep reflecting with SAI to build a clearer picture.</p>
-      )}
-
       {selectedDef && (
-        <div className="w-full rounded-2xl bg-black/50 border border-white/15 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
-          <div className="flex flex-col gap-1">
+        <div className="w-full rounded-2xl bg-black/50 border border-white/15 p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs">
+          <div className="flex flex-col gap-0.5">
             <div className="flex items-center gap-2">
               <span
                 className="w-2.5 h-2.5 rounded-full"
@@ -227,6 +209,24 @@ export function UniversalEnergyCard({ chakras, focusChakraId, onHealChakra }) {
           </button>
         </div>
       )}
+
+      {focusDef ? (
+        <button
+          type="button"
+          onClick={() => onHealChakra(focusDef.id)}
+          className="w-full rounded-2xl border border-amber-200/35 bg-amber-100/5 p-3 text-left flex items-center gap-3 cursor-pointer hover:bg-amber-100/10 focus-visible:outline-2 focus-visible:outline-amber-200 transition-colors"
+        >
+          <span className="w-3 h-3 rounded-full shrink-0" style={{ backgroundColor: focusDef.glowColor, boxShadow: `0 0 18px ${focusDef.glowColor}` }} />
+          <span className="flex-1">
+            <span className="block text-[10px] font-bold uppercase tracking-widest text-amber-200">Recommended focus</span>
+            <span className="block font-bold text-white text-sm mt-0.5">{focusDef.name}</span>
+            <span className="block text-xs text-white/60 mt-0.5">{focusMetric.score}% score · {focusMetric.confidence}% confidence · Based on your conversation</span>
+          </span>
+          <span className="text-sm font-semibold text-amber-100">Heal →</span>
+        </button>
+      ) : (
+        <p className="text-xs text-white/60 text-center">No clear chakra focus yet. Keep reflecting with SAI to build a clearer picture.</p>
+      )}
     </div>
   );
 }
@@ -238,30 +238,35 @@ function MyWorldBars({ world }) {
         <h3 className="text-xs font-extrabold text-white uppercase tracking-widest font-['Poppins'] flex items-center gap-2">
           <span>🌐</span> My World
         </h3>
-        <span className="text-[10px] text-cyan-300 font-mono">Reflective Telemetry</span>
+        <span className="text-[10px] text-cyan-300 font-mono">Problems · lower is better</span>
       </div>
 
       <div className="flex flex-col gap-3">
         {WORLD_METRICS.map((item) => {
           const metric = world?.[item.key];
-          const val = metric ? Math.max(0, Math.min(100, metric.score)) : 0;
+          const assessed = metric && hasWorldProblemEvidence(metric);
+          const val = assessed ? Math.max(0, Math.min(100, metric.score)) : INITIAL_WORLD_PROBLEM_SCORE;
           const conf = metric?.confidence ?? 0;
+          const problemColor = item.color;
 
           return (
             <div key={item.key} className="flex flex-col gap-1.5">
               <div className="flex justify-between items-center text-xs">
                 <span className="text-gray-300 font-medium">{item.label}</span>
-                <span className="font-bold font-mono" style={{ color: item.color }}>
-                  {metric ? `${val}%` : '--'}{' '}
-                  {metric && <span className="text-[10px] text-white/45">({conf}% conf)</span>}
+                <span className="font-bold font-mono" style={{ color: problemColor }}>
+                  {assessed ? `${val}%` : `≈${val}%`}{' '}
+                  {assessed && <span className="text-[10px] text-white/45">({conf}% conf)</span>}
                 </span>
               </div>
+              {assessed && <details className="text-[10px] text-white/50"><summary className="cursor-pointer">Your words supporting this rating</summary>
+                {metric.evidence.map((quote, index) => <p key={index} className="mt-1 border-l border-white/20 pl-2">“{quote}”</p>)}
+              </details>}
               <div className="relative flex items-center h-2.5 bg-white/10 rounded-full overflow-hidden">
                 <motion.div
                   className="h-full rounded-full"
                   style={{
-                    backgroundColor: item.color,
-                    boxShadow: `0 0 12px ${item.color}a0`,
+                    background: `linear-gradient(90deg, ${problemColor}99, ${problemColor})`,
+                    boxShadow: `0 0 12px ${problemColor}a0`,
                   }}
                   initial={{ width: 0 }}
                   animate={{ width: `${val}%` }}
@@ -272,21 +277,16 @@ function MyWorldBars({ world }) {
           );
         })}
       </div>
+      <p className="text-[10px] text-white/50">≈ Initial baseline, refined by chat evidence. Colors identify each area. Early indicators stay below 30/100 for the first 10 supported readings; Life Score uses the same values.</p>
     </div>
   );
 }
 
-function KarmaRatingsCard({ karma, growth }) {
+function KarmaRatingsCard({ karma }) {
   const metrics = [
     { label: 'Truth (T)', metric: karma?.truth, color: '#38bdf8' },
     { label: 'Consciousness (C)', metric: karma?.consciousness, color: '#c084fc' },
     { label: 'Energy (E)', metric: karma?.energy, color: '#4ade80' },
-  ];
-
-  const growthItems = [
-    { label: 'Collective Intel.', val: growth?.collectiveIntelligence?.score },
-    { label: 'Global Awareness', val: growth?.globalConsciousness?.score },
-    { label: 'Balanced Thinking', val: growth?.balancedThinking?.score },
   ];
 
   return (
@@ -325,21 +325,10 @@ function KarmaRatingsCard({ karma, growth }) {
         })}
       </div>
 
-      {growth && (
-        <div className="grid grid-cols-3 gap-2 pt-2 border-t border-white/10">
-          {growthItems.map((g) => (
-            <div
-              key={g.label}
-              className="rounded-xl bg-white/5 border border-white/5 px-2.5 py-2 text-center"
-            >
-              <div className="text-[10px] text-white/55 truncate">{g.label}</div>
-              <div className="text-xs font-mono font-bold text-white/90 mt-0.5">
-                {typeof g.val === 'number' ? `${g.val}%` : '--'}
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
+      <div className="pt-2 border-t border-white/10">
+        <p className="text-xs font-mono font-semibold text-cyan-200">E = T × C</p>
+        <p className="text-[10px] text-white/50 mt-1">T and C are weighted scores. Energy % = T × C ÷ 100, using unrounded 0–100 scores.</p>
+      </div>
     </div>
   );
 }
@@ -466,7 +455,6 @@ export default function SoulMatrixPage() {
     }
   };
 
-  const userName = meQuery.data?.profile?.displayName || 'Seeker';
   const snapshot = latestQuery.data?.snapshot ?? null;
   const recommendedChakra = useMemo(() => pickFocusChakra(snapshot), [snapshot]);
 
@@ -490,34 +478,48 @@ export default function SoulMatrixPage() {
 
   return (
     <AuroraBackground>
-      <div className="relative min-h-screen text-white font-sans overflow-x-hidden pt-6 pb-12">
-        <div className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-            <div className="lg:col-span-7 flex flex-col gap-6">
-              <div className="bg-[#0D0A21]/80 backdrop-blur-2xl p-6 lg:p-8 rounded-3xl border border-white/10 shadow-[0_20px_50px_rgba(0,0,0,0.6),0_0_30px_rgba(147,51,234,0.15)]">
-                <header className="w-full flex flex-col gap-4">
-                  <div className="flex items-center justify-between gap-2 flex-wrap">
-                    <div className="flex items-center gap-3">
+      <div
+        className="relative min-h-screen md:h-[100dvh] md:overflow-hidden text-white font-sans overflow-x-hidden flex flex-col"
+        style={{ paddingTop: 'clamp(74px, 9dvh, 82px)', paddingBottom: 10 }}
+      >
+        <div className="w-full max-w-none flex-1 min-h-0 flex flex-col justify-between px-4 sm:px-6 lg:px-12">
+          <div className="grid grid-cols-1 md:grid-cols-12 gap-4 lg:gap-6 items-start flex-1 min-h-0">
+            <div className="md:col-span-7 flex flex-col gap-3 h-full min-h-0">
+              <div className="bg-[#0D0A21]/75 backdrop-blur-2xl p-4 lg:p-5 rounded-3xl border border-white/10 shadow-[0_20px_50px_rgba(0,0,0,0.6),0_0_30px_rgba(147,51,234,0.15)] flex flex-col justify-between h-full min-h-0 overflow-hidden">
+                <header className="w-full flex flex-col gap-3 flex-1 min-h-0 overflow-y-auto scrollbar-thin pr-0.5">
+                  <div className="flex items-center justify-between gap-3 flex-wrap">
+                    <h1 className="text-lg xl:text-xl font-bold text-white tracking-tight font-['Poppins'] whitespace-nowrap">
+                      Life on Dashboard
+                    </h1>
+
+                    <div className="flex bg-black/40 p-1 rounded-full border border-white/10 w-[230px] shrink-0">
                       <button
                         type="button"
-                        onClick={() => navigate(-1)}
-                        className="p-2 rounded-full bg-white/5 hover:bg-white/10 text-white transition-colors border border-white/10 cursor-pointer"
+                        onClick={() => setActiveTab('chakra')}
+                        className={`flex-1 py-1 text-[11px] font-bold rounded-full transition-all cursor-pointer whitespace-nowrap ${
+                          activeTab === 'chakra'
+                            ? 'bg-purple-600 text-white shadow-lg'
+                            : 'text-gray-400 hover:text-white'
+                        }`}
                       >
-                        ←
+                        Universal Energy
                       </button>
-                      <div>
-                        <h1 className="text-xl font-bold text-white tracking-tight font-['Poppins']">
-                          Life on Dashboard
-                        </h1>
-                        <p className="text-xs text-white/90 font-medium">
-                          Namaste, <span className="text-white font-bold">{userName}</span>
-                        </p>
-                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setActiveTab('maslow')}
+                        className={`flex-1 py-1 text-[11px] font-bold rounded-full transition-all cursor-pointer whitespace-nowrap ${
+                          activeTab === 'maslow'
+                            ? 'bg-purple-600 text-white shadow-lg'
+                            : 'text-gray-400 hover:text-white'
+                        }`}
+                      >
+                        Maslow Matrix
+                      </button>
                     </div>
 
-                    <div className="flex items-center gap-2 bg-white/5 border border-white/10 px-3 py-1.5 rounded-full backdrop-blur-md">
+                    <div className="flex items-center gap-2 bg-white/5 border border-white/10 px-3 py-1.5 rounded-full backdrop-blur-md whitespace-nowrap">
                       <span className={`w-2 h-2 rounded-full ${statusPill.dot}`} />
-                      <span className={`text-xs font-semibold ${statusPill.color}`}>
+                      <span className={`text-[11px] font-semibold ${statusPill.color}`}>
                         {statusPill.text}
                       </span>
                     </div>
@@ -549,31 +551,6 @@ export default function SoulMatrixPage() {
                     </div>
                   )}
 
-                  <div className="flex bg-black/40 p-1 rounded-full border border-white/10 max-w-xs mx-auto w-full">
-                    <button
-                      type="button"
-                      onClick={() => setActiveTab('chakra')}
-                      className={`flex-1 py-1.5 text-xs font-bold rounded-full transition-all cursor-pointer ${
-                        activeTab === 'chakra'
-                          ? 'bg-purple-600 text-white shadow-lg'
-                          : 'text-gray-400 hover:text-white'
-                      }`}
-                    >
-                      Universal Energy
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setActiveTab('maslow')}
-                      className={`flex-1 py-1.5 text-xs font-bold rounded-full transition-all cursor-pointer ${
-                        activeTab === 'maslow'
-                          ? 'bg-purple-600 text-white shadow-lg'
-                          : 'text-gray-400 hover:text-white'
-                      }`}
-                    >
-                      Maslow Matrix
-                    </button>
-                  </div>
-
                   {latestQuery.isLoading ? (
                     <div className="w-full aspect-[4/3] rounded-2xl bg-white/5 animate-pulse border border-white/10" />
                   ) : !snapshot ? (
@@ -603,19 +580,24 @@ export default function SoulMatrixPage() {
                         />
                       ) : (
                         <MaslowMatrixCard
-                          maslowFactors={snapshot.maslowFactors}
                           maslow8={snapshot.maslow8}
+                          maslow={snapshot.maslow}
+                          chakras={snapshot.chakras}
+                          world={snapshot.world}
+                          growth={snapshot.growth}
+                          karma={snapshot.karma}
+                          maslowFactors={snapshot.maslowFactors}
                         />
                       )}
                     </div>
                   )}
                 </header>
 
-                <div className="mt-6 flex flex-col sm:flex-row gap-3 justify-center">
+                <div className="mt-3 flex flex-col sm:flex-row gap-3 justify-center">
                   <button
                     type="button"
                     onClick={() => navigate(recommendedChakra ? `/healing?chakra=${recommendedChakra}` : '/heal-me')}
-                    className="flex-1 py-4 px-6 rounded-2xl bg-gradient-to-r from-purple-600 via-indigo-600 to-cyan-500 hover:from-purple-500 hover:to-cyan-400 text-white font-extrabold text-sm sm:text-base tracking-wider uppercase shadow-[0_0_25px_rgba(168,85,247,0.4)] transition-all transform hover:scale-[1.02] cursor-pointer flex items-center justify-center gap-2 border border-white/20 font-['Poppins']"
+                    className="flex-1 py-3 px-5 rounded-2xl bg-gradient-to-r from-purple-600 via-indigo-600 to-cyan-500 hover:from-purple-500 hover:to-cyan-400 text-white font-extrabold text-xs sm:text-sm tracking-wider uppercase shadow-[0_0_25px_rgba(168,85,247,0.4)] transition-all transform hover:scale-[1.02] cursor-pointer flex items-center justify-center gap-2 border border-white/20 font-['Poppins']"
                   >
                     <span>✨ HEAL MY CHAKRA →</span>
                   </button>
@@ -623,7 +605,7 @@ export default function SoulMatrixPage() {
                     type="button"
                     disabled={analyzingTrigger || (isAnalyzing && !pollExpired)}
                     onClick={() => void handleInstantAnalyze()}
-                    className="flex-1 py-4 px-6 rounded-2xl bg-gradient-to-r from-cyan-600 via-teal-600 to-emerald-500 hover:from-cyan-500 hover:to-emerald-400 disabled:opacity-60 disabled:cursor-not-allowed text-white font-extrabold text-sm sm:text-base tracking-wider uppercase shadow-[0_0_25px_rgba(20,184,166,0.4)] transition-all transform hover:scale-[1.02] cursor-pointer flex items-center justify-center gap-2 border border-white/20 font-['Poppins']"
+                    className="flex-1 py-3 px-5 rounded-2xl bg-gradient-to-r from-cyan-600 via-teal-600 to-emerald-500 hover:from-cyan-500 hover:to-emerald-400 disabled:opacity-60 disabled:cursor-not-allowed text-white font-extrabold text-xs sm:text-sm tracking-wider uppercase shadow-[0_0_25px_rgba(20,184,166,0.4)] transition-all transform hover:scale-[1.02] cursor-pointer flex items-center justify-center gap-2 border border-white/20 font-['Poppins']"
                   >
                     <span>
                       {analyzingTrigger || (isAnalyzing && !pollExpired)
@@ -635,16 +617,16 @@ export default function SoulMatrixPage() {
               </div>
             </div>
 
-            <div className="lg:col-span-5 flex flex-col gap-6">
+            <div className="md:col-span-5 flex flex-col gap-3 md:h-full md:overflow-y-auto scrollbar-thin pr-1">
               {latestQuery.isLoading ? (
                 <>
-                  <div className="h-24 rounded-3xl bg-[#0D0A21]/80 border border-white/10 animate-pulse" />
-                  <div className="h-44 rounded-3xl bg-[#0D0A21]/80 border border-white/10 animate-pulse" />
-                  <div className="h-44 rounded-3xl bg-[#0D0A21]/80 border border-white/10 animate-pulse" />
+                  <div className="h-20 rounded-3xl bg-[#0D0A21]/80 border border-white/10 animate-pulse" />
+                  <div className="h-36 rounded-3xl bg-[#0D0A21]/80 border border-white/10 animate-pulse" />
+                  <div className="h-36 rounded-3xl bg-[#0D0A21]/80 border border-white/10 animate-pulse" />
                 </>
               ) : (
                 <>
-                  <div className="bg-[#0D0A21]/80 backdrop-blur-2xl p-6 rounded-3xl border border-white/10 shadow-xl flex items-center justify-between gap-3">
+                  <div className="bg-[#0D0A21]/80 backdrop-blur-2xl p-4 rounded-3xl border border-white/10 shadow-xl flex items-center justify-between gap-3">
                     <div className="flex items-center gap-4">
                       <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-purple-500 to-indigo-600 p-0.5 shadow-lg flex items-center justify-center">
                         <div className="w-full h-full bg-[#06060C] rounded-[14px] flex items-center justify-center font-bold text-lg">
@@ -669,6 +651,7 @@ export default function SoulMatrixPage() {
                             {' · AI reflection estimates, not clinical measurements'}
                           </p>
                         )}
+                        <p className="text-[10px] text-white/45 mt-1">Energy × (1 − evidence-weighted problem load) · T and C factor into Energy</p>
                       </div>
                     </div>
                     <div className="flex items-baseline gap-1 shrink-0">
@@ -679,12 +662,12 @@ export default function SoulMatrixPage() {
                     </div>
                   </div>
 
-                  <div className="bg-[#0D0A21]/80 backdrop-blur-2xl p-6 rounded-3xl border border-white/10 shadow-xl">
+                  <div className="bg-[#0D0A21]/80 backdrop-blur-2xl p-4 rounded-3xl border border-white/10 shadow-xl">
                     <MyWorldBars world={snapshot?.world} />
                   </div>
 
-                  <div className="bg-[#0D0A21]/80 backdrop-blur-2xl p-6 rounded-3xl border border-white/10 shadow-xl">
-                    <KarmaRatingsCard karma={snapshot?.karma} growth={snapshot?.growth} />
+                  <div className="bg-[#0D0A21]/80 backdrop-blur-2xl p-4 rounded-3xl border border-white/10 shadow-xl">
+                    <KarmaRatingsCard karma={snapshot?.karma} />
                   </div>
 
                   <TelemetryTrendCard
@@ -700,7 +683,7 @@ export default function SoulMatrixPage() {
             </div>
           </div>
 
-          <footer className="mt-8 px-4 py-3 rounded-2xl bg-black/35 border border-white/10 flex flex-col sm:flex-row items-center justify-between gap-2 text-[11px] text-white/60">
+          <footer className="mt-2 px-4 py-2 rounded-2xl bg-black/35 border border-white/10 flex flex-col sm:flex-row items-center justify-between gap-2 text-[11px] text-white/60 shrink-0">
             <span>
               Reflective framework: scores summarize patterns from your SAI chats and are not a
               medical or clinical diagnosis.

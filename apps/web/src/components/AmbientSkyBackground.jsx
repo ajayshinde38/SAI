@@ -46,12 +46,13 @@ const CLOUD_CONFIGS = [
 ];
 
 const RAINBOW_BANDS = [
-  { color: 'rgba(255, 45, 45, 0.65)', offset: 0 },
-  { color: 'rgba(255, 140, 0, 0.62)', offset: 6 },
-  { color: 'rgba(255, 230, 40, 0.58)', offset: 12 },
-  { color: 'rgba(40, 220, 90, 0.52)', offset: 18 },
-  { color: 'rgba(35, 145, 255, 0.48)', offset: 24 },
-  { color: 'rgba(135, 45, 245, 0.42)', offset: 30 },
+  { color: '#ff5263', offset: 0 },
+  { color: '#ff9b35', offset: 8 },
+  { color: '#ffe45e', offset: 16 },
+  { color: '#4fe695', offset: 24 },
+  { color: '#45bfff', offset: 32 },
+  { color: '#7072ff', offset: 40 },
+  { color: '#c46aff', offset: 48 },
 ];
 
 function createSeededRandom(seed) {
@@ -465,13 +466,21 @@ function MoonLayer({ opacity, happyNightOpacity }) {
 
 function RainbowArc({ active }) {
   const [opacity, setOpacity] = useState(0);
+  const arc = (offset, secondary = false) => {
+    const radiusX = (secondary ? 606 : 536) - offset;
+    const radiusY = (secondary ? 450 : 355) - offset;
+    return `M ${471 - radiusX} 420 A ${radiusX} ${radiusY} 0 0 1 ${471 + radiusX} 420`;
+  };
+  const secondaryBands = RAINBOW_BANDS.map((band, index) => ({
+    ...band, color: RAINBOW_BANDS[RAINBOW_BANDS.length - 1 - index].color,
+  }));
 
   useEffect(() => {
     if (!active) {
       setOpacity(0);
       return;
     }
-    const tIn = setTimeout(() => setOpacity(0.85), 50);
+    const tIn = setTimeout(() => setOpacity(0.95), 50);
     const tOut = setTimeout(() => setOpacity(0), 35000);
     return () => {
       clearTimeout(tIn);
@@ -493,20 +502,57 @@ function RainbowArc({ active }) {
       <svg width="100%" height="100%" viewBox="0 0 942 911" preserveAspectRatio="none" style={{ position: 'absolute', inset: 0 }}>
         <defs>
           <filter x="-20%" y="-20%" width="140%" height="140%" id="rainbowSoftBlur">
-            <feGaussianBlur stdDeviation="5.5" />
+            <feGaussianBlur stdDeviation="0.8" result="softBands" />
+            <feTurbulence type="fractalNoise" baseFrequency="0.012 0.08" numOctaves="2" seed="17" result="mist" />
+            <feDisplacementMap in="softBands" in2="mist" scale="1.4" xChannelSelector="R" yChannelSelector="G" />
           </filter>
+          <filter x="-20%" y="-20%" width="140%" height="140%" id="rainbowSecondaryBlur">
+            <feGaussianBlur stdDeviation="1.5" />
+          </filter>
+          <filter x="-20%" y="-20%" width="140%" height="140%" id="rainbowGlow">
+            <feGaussianBlur stdDeviation="6" />
+          </filter>
+          <linearGradient id="rainbowEdgeFade">
+            <stop offset="0%" stopColor="white" stopOpacity="0" />
+            <stop offset="12%" stopColor="white" />
+            <stop offset="88%" stopColor="white" />
+            <stop offset="100%" stopColor="white" stopOpacity="0" />
+          </linearGradient>
+          <mask id="rainbowEdgeMask"><rect width="942" height="911" fill="url(#rainbowEdgeFade)" /></mask>
         </defs>
+        <g mask="url(#rainbowEdgeMask)">
+        <g transform="translate(0 50)">
+        {/* The outer bow is broader, fainter, and has the opposite spectral order. */}
+        <g opacity="0.12" filter="url(#rainbowGlow)">
+          {secondaryBands.map((band) => <path key={band.color} d={arc(band.offset, true)}
+            fill="none" stroke={band.color} strokeWidth="15" />)}
+        </g>
+        <g opacity="0.4" filter="url(#rainbowSecondaryBlur)">
+          {secondaryBands.map((band) => <path key={band.color} d={arc(band.offset, true)}
+            fill="none" stroke={band.color} strokeWidth="9" />)}
+        </g>
+        {/* A faint darker interval separates the two bows, as in a sunlit rain shower. */}
+        <path d="M -99 420 A 570 379 0 0 1 1041 420" fill="none"
+          stroke="#223755" strokeWidth="24" opacity="0.07" filter="url(#rainbowGlow)" />
+        <g opacity="0.22" filter="url(#rainbowGlow)">
+          {RAINBOW_BANDS.map((b) => <path key={b.color}
+            d={arc(b.offset)}
+            fill="none" stroke={b.color} strokeWidth="15" />)}
+        </g>
         {RAINBOW_BANDS.map((b, idx) => (
           <path
             key={idx}
-            d={`M ${-35 + b.offset} ${175 - b.offset * 0.45} A ${506 - b.offset} ${125 - b.offset} 0 0 1 ${977 - b.offset} ${175 - b.offset * 0.45}`}
+            d={arc(b.offset)}
             fill="none"
             stroke={b.color}
-            strokeWidth="9"
+            strokeWidth="8.5"
+            strokeOpacity="0.9"
             strokeLinecap="round"
             filter="url(#rainbowSoftBlur)"
           />
         ))}
+        </g>
+        </g>
       </svg>
     </div>
   );

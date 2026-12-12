@@ -1,6 +1,6 @@
 import { MASLOW_LEVEL_DEFINITIONS, maslowFactorKey } from '@sai/shared';
 
-export const TELEMETRY_PROMPT_VERSION = 'telemetry-v1.2-factors';
+export const TELEMETRY_PROMPT_VERSION = 'telemetry-v1.4-world-evidence';
 const factorSchema = JSON.stringify(Object.fromEntries(MASLOW_LEVEL_DEFINITIONS.map((level) => [
   level.key, Object.fromEntries(level.factors.map((label) => [maslowFactorKey(label), { score: 50, confidence: 0 }])),
 ])));
@@ -8,6 +8,12 @@ const factorSchema = JSON.stringify(Object.fromEntries(MASLOW_LEVEL_DEFINITIONS.
 export const TELEMETRY_OUTPUT_SCHEMA_TEMPLATE = `{
   "analysis_version": "1.1",
   "analysis_status": "complete",
+  "human_energy": {"P":{"score":50,"confidence":0},"Ex":{"score":50,"confidence":0}},
+  "world_problems": {
+    "business":{"score":50,"confidence":0,"evidence":[]},
+    "family":{"score":50,"confidence":0,"evidence":[]},
+    "friend":{"score":50,"confidence":0,"evidence":[]}
+  },
   "maslow_factors": ${factorSchema},
   "maslow": {
     "physiological": {"score":0,"confidence":0}, "safety": {"score":0,"confidence":0},
@@ -46,11 +52,13 @@ RULES
 7. Do not diagnose or use clinical labels. This is reflective, product-defined interpretation, not a medical or scientific measurement.
 
 DEFINITIONS (all product-defined)
+HUMAN ENERGY INPUTS: P = Personal Truth, estimated from the user's own journal-like reflections and honesty about their experience. Ex = Explicit Knowledge, a tentative estimate only from concrete user-reported learning, course completion, qualifications, or knowledge demonstrated in the transcript. Ex is not expansive awareness. If there is no relevant evidence, return score 50 and confidence 0. Do not infer intelligence, quiz accuracy, behavioral consistency, or independently verified facts from conversational tone. W (World Truth quiz accuracy), A (AI-Verified Truth from checked claims), In (Innate Intelligence reasoning assessments), and Im (Implicit Knowledge from measured behavior) require dedicated assessment signals absent from this transcript; the server treats them as unavailable. M and K are computed separately by the server from Maslow and chakra profiles as explicitly labelled interim conversation proxies, not completed self-report surveys. Do not output or fabricate those absent assessment results.
 Maslow (8): physiological, safety, belonging_love, esteem, cognitive (knowledge/curiosity), aesthetic (beauty/order), self_actualization (growth/potential), transcendence (meaning beyond self). Score = how well the need appears currently met or supported in the user's described life (50 = unknown/neutral; lower = unmet/strained; higher = well met).
 Score every factor in maslow_factors separately using only evidence the user provided about THAT factor. The schema lists the exact factor ids for each of the eight levels. Return all listed factors; unmentioned factors must have score 50 and confidence 0. Never copy a level's score into its factors. For example, poor sleep supports a Rest estimate, not guesses about food, shelter, or intimate life; work uncertainty supports Employment or Stability, not every Safety factor. Respect the same confidence caps for each factor. The server derives each level's score from supported factors using their confidence as weights; confidence for the whole level accounts for factors not discussed. Maslow is a reflective framework, not a rigid ladder: do not assume higher needs are absent when lower needs are strained.
 Truth (T): Ti = inner truth: honesty with oneself, clarity about own feelings, motives and patterns. Tw = world truth: grounding in reality, realistic perception of circumstances, facts and others. Tk = knowledge truth: accuracy and soundness of the user's beliefs and information.
 Consciousness (C): Ci = introspective awareness: noticing own thoughts/emotions/patterns. Cm = integration: emotional regulation, balance between thought, feeling and action. Cx = expansive awareness: perspective-taking, purpose, connection to others and meaning.
 World balance: business (work, career, money, learning, ambition), family (home, relatives, close bonds), friend (friendships, community, social belonging): how balanced and supported each area appears.
+WORLD PROBLEMS: This is a separate evidence-backed assessment, never 100 minus world_balance. For each domain, score reported problem severity from 0 (explicitly reports no current problems) to 100 (explicitly reports extreme problems). Only the USER's direct account of their own current life is evidence. A topic mention, question, hypothetical, aspiration, assistant suggestion, or general emotion is NOT evidence of a problem in that domain. Do not spread work stress to family or friends. Respect negations and resolved issues: "I have no problems with my family" is not family strain. For every assessed domain include up to 3 verbatim excerpts (12-300 characters each) from USER turns establishing the issue or explicitly clear situation. Without a suitable excerpt return score 50, confidence 0, evidence []. Never invent or paraphrase the excerpts. The server verifies their presence in user messages before applying any problem penalty. Do not output a verified flag.
 Growth metrics: collective_intelligence_index = openness to learning from others and collaboration; global_consciousness_score = concern and awareness beyond the self; balanced_thinking_ratio = balance between emotional and rational reasoning in the user's own statements.
 
 PSYCHOLOGY

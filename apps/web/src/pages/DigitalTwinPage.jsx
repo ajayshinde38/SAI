@@ -4,27 +4,21 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AnimatePresence, motion, useMotionValue, useTransform } from 'framer-motion';
 import {
   ArrowRight,
-  Battery,
   CircleCheck,
-  Cpu,
   Image as ImageIcon,
-  RefreshCw,
-  Share2,
-  ShieldCheck,
-  Signal,
+  Pencil,
   Sparkles,
   Upload,
-  Wifi,
 } from 'lucide-react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import AuroraBackground from '../components/AuroraBackground';
+import MatrixTwinAvatar from '../components/MatrixTwinAvatar';
 import { useAppAuth } from '../context/AuthWrapper';
 import { ApiClientError, apiClient } from '../lib/api';
 import { playHapticTone } from '../services/audioService';
-import { shareSoulCardImage } from '../utils/soulCardShare';
+import { formatDigitalTwinName } from '../utils/userDisplay';
+import { useProfilePhoto } from '../hooks/useProfilePhoto';
 
-const MAX_AVATAR_BYTES = 2 * 1024 * 1024;
-const ALLOWED_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
 
 function ParticleGridCanvas({ intensity = 1 }) {
   const canvasRef = useRef(null);
@@ -124,117 +118,32 @@ function ParticleGridCanvas({ intensity = 1 }) {
   );
 }
 
-function FrameContainer({ children, currentStep, setCurrentStep }) {
-  const [timeLabel, setTimeLabel] = useState('');
-  useEffect(() => {
-    const update = () => {
-      const now = new Date();
-      setTimeLabel(now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }));
-    };
-    update();
-    const timer = setInterval(update, 30_000);
-    return () => clearInterval(timer);
-  }, []);
-
+function FrameContainer({ children }) {
   return (
-    <div className="w-full min-h-[calc(100vh-65px)] flex flex-col items-center justify-center py-4 px-2">
-      <div className="relative w-full max-w-[380px] h-[750px] rounded-[44px] border-[8px] border-spiritual-800 bg-black shadow-[0_0_50px_rgba(255,255,255,0.08),0_25px_50px_-12px_rgba(0,0,0,0.9)] flex flex-col overflow-hidden ring-1 ring-white/20 select-none">
-        <div className="absolute top-0 inset-x-0 h-10 bg-black z-50 flex items-center justify-between px-6 pt-1">
-          <span className="text-[11px] font-semibold text-white font-mono tracking-tight">
-            {timeLabel}
-          </span>
-          <div className="w-20 h-4 bg-spiritual-900 rounded-full border border-white/10 flex items-center justify-end px-2 space-x-1">
-            <div className="w-1.5 h-1.5 rounded-full bg-emerald-500/80 animate-pulse" />
-            <div className="w-1 h-1 rounded-full bg-white/40" />
-          </div>
-          <div className="flex items-center space-x-1 text-white/80">
-            <Signal className="w-3 h-3" />
-            <Wifi className="w-3 h-3" />
-            <Battery className="w-3.5 h-3.5 fill-white" />
-          </div>
-        </div>
-        <div className="w-full h-full pt-10 pb-6 overflow-y-auto overflow-x-hidden flex flex-col scrollbar-thin relative">
-          {children}
-        </div>
-        <div className="absolute bottom-1.5 inset-x-0 flex justify-center pointer-events-none z-50">
-          <div className="w-28 h-1 bg-white/40 rounded-full" />
-        </div>
+    <div className="w-full h-full flex flex-col items-center justify-center px-2">
+      {/* Lanyard clip accent */}
+      <div className="w-10 h-3 rounded-t-lg bg-gradient-to-b from-emerald-400/40 to-white/10 border border-b-0 border-emerald-400/40 flex items-center justify-center">
+        <div className="w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_8px_#00ff41]" />
       </div>
 
-      <div className="mt-3 flex items-center space-x-2 text-xs text-spiritual-400">
-        <span>View {currentStep} of 2</span>
-        <span>•</span>
-        <button
-          type="button"
-          onClick={() => setCurrentStep(1)}
-          disabled={currentStep === 1}
-          className="hover:text-white disabled:opacity-30 underline cursor-pointer"
-        >
-          Setup View
-        </button>
-        <span>/</span>
-        <button
-          type="button"
-          onClick={() => setCurrentStep(2)}
-          disabled={currentStep === 2}
-          className="hover:text-white disabled:opacity-30 underline cursor-pointer"
-        >
-          Soul Card View
-        </button>
+      <div
+        className="relative w-full max-w-[390px] max-h-[calc(100dvh-116px)] rounded-[28px] border border-emerald-400/35 bg-gradient-to-b from-[#090d14] via-[#04060a] to-[#070b12] shadow-[0_0_60px_rgba(0,255,65,0.12),0_25px_50px_-12px_rgba(0,0,0,0.9)] flex flex-col overflow-hidden ring-1 ring-white/15 select-none"
+      >
+        {/* ID Card lanyard punch slot & security header */}
+        <div className="px-5 pt-3 pb-2.5 border-b border-white/10 bg-white/[0.03] flex flex-col items-center gap-2 shrink-0">
+          <div className="w-14 h-2 rounded-full bg-black border border-white/25 shadow-inner" />
+        </div>
+
+        <div className="w-full flex-1 min-h-0 overflow-y-auto overflow-x-hidden flex flex-col scrollbar-thin relative">
+          {children}
+        </div>
       </div>
     </div>
   );
 }
 
-const getFilterClass = (filterMode) => {
-  switch (filterMode) {
-    case 'dramatic':
-      return 'filter-bw-dramatic';
-    case 'ethereal':
-      return 'filter-bw-ethereal';
-    case 'mystic':
-      return 'filter-bw-mystic';
-    default:
-      return 'grayscale';
-  }
-};
-
-async function cropAndPrepareAvatar(file) {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onerror = () => reject(new Error('Could not read file'));
-    reader.onload = () => {
-      const img = new Image();
-      img.onerror = () => reject(new Error('Invalid image file'));
-      img.onload = () => {
-        const size = 512;
-        const canvas = document.createElement('canvas');
-        canvas.width = size;
-        canvas.height = size;
-        const ctx = canvas.getContext('2d');
-        if (!ctx) {
-          reject(new Error('Canvas unavailable'));
-          return;
-        }
-        const minDim = Math.min(img.width, img.height);
-        const sx = (img.width - minDim) / 2;
-        const sy = (img.height - minDim) / 2;
-        ctx.drawImage(img, sx, sy, minDim, minDim, 0, 0, size, size);
-
-        const mimeType = file.type === 'image/png' ? 'image/png' : 'image/jpeg';
-        const dataUrl = canvas.toDataURL(mimeType, 0.88);
-        const base64 = dataUrl.split(',')[1] || '';
-        resolve({ mimeType, base64, previewUrl: dataUrl });
-      };
-      img.src = String(reader.result);
-    };
-    reader.readAsDataURL(file);
-  });
-}
-
 function TwinSetupStep({
   twinName,
-  setTwinName,
   avatarUrl,
   onUploadAvatar,
   uploadingAvatar,
@@ -300,24 +209,6 @@ function TwinSetupStep({
         </div>
       )}
 
-      <div className="glass-panel p-3.5 rounded-xl border border-white/20 bg-black/60 backdrop-blur-xl shadow-lg space-y-1.5">
-        <label
-          htmlFor="twin-name-input"
-          className="text-[10px] uppercase tracking-wider font-semibold text-spiritual-400 block"
-        >
-          Digital Twin Name
-        </label>
-        <input
-          id="twin-name-input"
-          type="text"
-          maxLength={80}
-          value={twinName}
-          onChange={(e) => setTwinName(e.target.value)}
-          className="w-full bg-white/5 border border-white/15 rounded-lg px-3 py-2 text-sm font-bold text-white outline-none focus:border-purple-400"
-          placeholder="Seeker 2.0"
-        />
-      </div>
-
       <div className="glass-panel p-3 rounded-xl border border-white/15 space-y-2.5">
         <div className="flex items-center justify-between">
           <div>
@@ -349,13 +240,16 @@ function TwinSetupStep({
         />
 
         <div className="flex items-center space-x-3 pt-0.5">
-          <div className="relative w-16 h-16 rounded-full border-2 border-white/40 flex items-center justify-center bg-black flex-shrink-0 group overflow-hidden shadow-[0_0_15px_rgba(255,255,255,0.15)]">
-            <div
-              className="absolute inset-0 border border-white/40 rounded-full pointer-events-none z-20"
-              style={{ opacity: auraIntensity / 100 }}
+          <div className="relative flex-shrink-0">
+            <MatrixTwinAvatar
+              avatarUrl={avatarUrl}
+              alt="Digital Twin Avatar"
+              filterMode={filterMode}
+              auraIntensity={auraIntensity}
+              sizeClass="w-16 h-16 rounded-full"
             />
             <svg
-              className="absolute inset-0 w-full h-full text-white/40 z-20 pointer-events-none"
+              className="absolute inset-0 w-full h-full text-emerald-300/45 z-20 pointer-events-none"
               viewBox="0 0 100 100"
             >
               {overlayPattern === 'halo' && (
@@ -394,18 +288,6 @@ function TwinSetupStep({
                 </>
               )}
             </svg>
-            {avatarUrl ? (
-              <img
-                src={avatarUrl}
-                alt="Digital Twin Avatar"
-                className={`w-full h-full object-cover ${getFilterClass(filterMode)}`}
-              />
-            ) : (
-              <div className="flex flex-col items-center justify-center text-center p-1">
-                <ImageIcon className="w-5 h-5 text-spiritual-500 mb-0.5" />
-                <span className="text-[8px] text-spiritual-400">No Photo</span>
-              </div>
-            )}
           </div>
 
           <div className="flex-1 space-y-1.5">
@@ -426,11 +308,10 @@ function TwinSetupStep({
                       playHaptic();
                       setFilterMode(opt.id);
                     }}
-                    className={`flex-1 py-0.5 px-1 rounded text-[9px] font-medium border transition-all cursor-pointer ${
-                      filterMode === opt.id
-                        ? 'bg-white text-black border-white font-bold'
-                        : 'border-white/10 text-spiritual-300 hover:text-white'
-                    }`}
+                    className={`flex-1 py-0.5 px-1 rounded text-[9px] font-medium border transition-all cursor-pointer ${filterMode === opt.id
+                      ? 'bg-white text-black border-white font-bold'
+                      : 'border-white/10 text-spiritual-300 hover:text-white'
+                      }`}
                   >
                     {opt.label}
                   </button>
@@ -455,11 +336,10 @@ function TwinSetupStep({
                       playHaptic();
                       setOverlayPattern(opt.id);
                     }}
-                    className={`flex-1 py-0.5 px-1 rounded text-[9px] font-medium border transition-all cursor-pointer ${
-                      overlayPattern === opt.id
-                        ? 'bg-white text-black border-white font-bold'
-                        : 'border-white/10 text-spiritual-300 hover:text-white'
-                    }`}
+                    className={`flex-1 py-0.5 px-1 rounded text-[9px] font-medium border transition-all cursor-pointer ${overlayPattern === opt.id
+                      ? 'bg-white text-black border-white font-bold'
+                      : 'border-white/10 text-spiritual-300 hover:text-white'
+                      }`}
                   >
                     {opt.label}
                   </button>
@@ -509,11 +389,12 @@ function SoulMatrixCardStep({
   filterMode,
   auraIntensity,
   soulCard,
-  onReset,
+  onUploadAvatar,
+  uploadingAvatar,
   playHaptic,
 }) {
   const navigate = useNavigate();
-  const [shareLabel, setShareLabel] = useState('Share Soul Card');
+  const fileInputRef = useRef(null);
 
   const mouseX = useMotionValue(0);
   const mouseY = useMotionValue(0);
@@ -544,34 +425,26 @@ function SoulMatrixCardStep({
       .substring(0, 2)
       .toUpperCase() || 'DT';
 
-  const handleShare = async () => {
-    playHaptic();
-    const res = await shareSoulCardImage({
-      twinName: displayName,
-      intuitiveAlignment: soulCard?.intuitiveAlignment ?? null,
-      neuralFocus: soulCard?.neuralFocus ?? null,
-    });
-    setShareLabel(res === 'shared' ? 'Shared Card!' : 'Card Saved (PNG)');
-    setTimeout(() => setShareLabel('Share Soul Card'), 2600);
-  };
-
   return (
     <motion.div
       initial={{ opacity: 0, scale: 0.95 }}
       animate={{ opacity: 1, scale: 1 }}
       transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
-      className="w-full max-w-xl mx-auto flex flex-col justify-between text-left px-4 py-4 min-h-[580px] space-y-4"
+      className="w-full max-w-xl mx-auto h-full flex flex-col justify-between text-left px-4 py-3 space-y-2"
     >
       <div className="text-center space-y-1">
         <div className="inline-flex items-center space-x-1.5 px-3 py-1 rounded-full border border-white/30 bg-white/10 text-[11px] font-medium text-white uppercase">
-          <CircleCheck className="w-3.5 h-3.5 text-white" />
-          <span>{soulCard?.unlocked ? 'SOUL CARD ACTIVE' : 'TWIN READY'}</span>
+          <img
+            src="/icons/twin-icon.png"
+            alt="Digital Twin"
+            className="w-5 h-5 rounded-full object-cover"
+          />
+          <span>{soulCard?.unlocked ? 'MY DIGITAL TWIN' : 'TWIN READY'}</span>
         </div>
-        <h2 className="text-xl font-bold text-white tracking-wide">Your Soul Matrix Card</h2>
       </div>
 
       <div
-        className="my-2 flex justify-center perspective-1000"
+        className="my-2 flex-1 flex items-center justify-center perspective-1000"
         onMouseMove={(e) => {
           const rect = e.currentTarget.getBoundingClientRect();
           mouseX.set(e.clientX - (rect.left + rect.width / 2));
@@ -586,114 +459,64 @@ function SoulMatrixCardStep({
           style={{ rotateX, rotateY }}
           whileHover={{ scale: 1.02 }}
           transition={{ type: 'spring', stiffness: 300, damping: 20 }}
-          className="relative w-full max-w-[340px] rounded-3xl p-5 border border-white/30 bg-gradient-to-b from-spiritual-850 via-black to-spiritual-950 shadow-[0_0_50px_rgba(255,255,255,0.12)] overflow-hidden"
+          className="relative w-full max-w-[340px] rounded-3xl p-6 border border-emerald-400/35 bg-gradient-to-b from-spiritual-850 via-black to-spiritual-950 shadow-[0_0_50px_rgba(0,255,65,0.12)] overflow-hidden flex flex-col items-center text-center"
         >
-          <div className="flex items-center justify-between border-b border-white/10 pb-3 mb-4">
-            <div className="flex items-center space-x-2">
-              <img src="/logo.png" alt="Kaal Quant" className="w-6 h-auto" />
-              <span className="text-xs font-bold tracking-widest text-white uppercase">
-                KAAL QUANT
-              </span>
-            </div>
-            <span className="text-[10px] font-medium px-2 py-0.5 rounded border border-white/20 text-spiritual-300">
-              {soulCard?.unlocked ? `LIFE ${soulCard.lifeScore}/100` : 'LOCKED'}
+          <div className="w-full flex items-center justify-center border-b border-white/10 pb-3 mb-6">
+            <span className="text-[10px] sm:text-xs font-bold tracking-widest text-white whitespace-nowrap uppercase">
+              Get More Time and Energy per moment
             </span>
           </div>
 
-          <div className="flex items-center space-x-4 mb-4">
-            <div className="relative w-20 h-20 rounded-2xl overflow-hidden border border-white/40 bg-black flex-shrink-0 shadow-lg">
-              {avatarUrl ? (
-                <img
-                  src={avatarUrl}
-                  alt={displayName}
-                  className={`w-full h-full object-cover ${getFilterClass(filterMode)}`}
-                />
-              ) : (
-                <div className="w-full h-full flex items-center justify-center text-xl font-bold text-white">
-                  {initials}
-                </div>
-              )}
-              <div
-                className="absolute inset-0 border-2 border-white/40 rounded-2xl pointer-events-none"
-                style={{ opacity: auraIntensity / 100 }}
-              />
-            </div>
-            <div className="min-w-0">
-              <div className="text-[10px] text-spiritual-400 uppercase tracking-wider">
-                Digital Twin:
-              </div>
-              <div className="text-lg font-bold text-white tracking-wide truncate max-w-[180px]">
-                {displayName}
-              </div>
-              <div className="text-[11px] text-cyan-300 flex items-center space-x-1 mt-0.5 truncate">
-                <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
-                <span className="truncate">
-                  {soulCard?.topChakra || 'Reflective Mirror'}
-                </span>
-              </div>
-            </div>
+          <div className="relative">
+            <MatrixTwinAvatar
+              avatarUrl={avatarUrl}
+              alt={displayName}
+              filterMode={filterMode}
+              auraIntensity={auraIntensity}
+              sizeClass="w-[min(192px,24dvh)] h-[min(192px,24dvh)] rounded-2xl"
+              initials={initials}
+            />
+            <input
+              type="file"
+              ref={fileInputRef}
+              accept="image/jpeg,image/png,image/webp"
+              className="hidden"
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                e.target.value = '';
+                if (file) {
+                  playHaptic();
+                  void onUploadAvatar(file);
+                }
+              }}
+            />
+            <button
+              type="button"
+              disabled={uploadingAvatar}
+              onClick={() => {
+                playHaptic();
+                fileInputRef.current?.click();
+              }}
+              aria-label="Edit photo"
+              title="Edit photo"
+              className="absolute -bottom-2 -right-2 w-8 h-8 rounded-full bg-black/85 border border-emerald-400/60 text-emerald-300 hover:text-white hover:border-emerald-300 shadow-[0_0_12px_rgba(0,255,65,0.45)] flex items-center justify-center cursor-pointer transition-all hover:scale-110 disabled:opacity-50"
+            >
+              <Pencil className="w-3.5 h-3.5" />
+            </button>
           </div>
 
-          {!soulCard?.unlocked ? (
-            <div className="border-t border-b border-white/10 py-4 my-2 text-center space-y-2.5">
-              <p className="text-xs text-white/80">
-                Chat with SAI first to unlock your Soul Card metrics.
-              </p>
-              <button
-                type="button"
-                onClick={() => navigate('/chat')}
-                className="px-4 py-1.5 rounded-full bg-purple-600/80 hover:bg-purple-500 text-white text-[11px] font-bold cursor-pointer"
-              >
-                Open SAI Chat →
-              </button>
+          <div className="mt-5 space-y-1">
+            <div className="text-[10px] text-emerald-300/80 uppercase tracking-widest font-semibold">
+              my Digital Twin's Name
             </div>
-          ) : (
-            <div className="space-y-2.5 border-t border-b border-white/10 py-3 my-2 text-[11px]">
-              <div>
-                <div className="flex justify-between text-spiritual-300 mb-1">
-                  <span>Intuitive Alignment</span>
-                  <span className="text-white font-bold">{soulCard.intuitiveAlignment}%</span>
-                </div>
-                <div className="w-full h-1.5 bg-white/10 rounded-full overflow-hidden">
-                  <div
-                    className="h-full bg-purple-400 rounded-full transition-all"
-                    style={{ width: `${soulCard.intuitiveAlignment}%` }}
-                  />
-                </div>
-              </div>
-              <div>
-                <div className="flex justify-between text-spiritual-300 mb-1">
-                  <span>Neural Focus</span>
-                  <span className="text-white font-bold">{soulCard.neuralFocus}%</span>
-                </div>
-                <div className="w-full h-1.5 bg-white/10 rounded-full overflow-hidden">
-                  <div
-                    className="h-full bg-cyan-400 rounded-full transition-all"
-                    style={{ width: `${soulCard.neuralFocus}%` }}
-                  />
-                </div>
-              </div>
-              {soulCard.tagline && (
-                <p className="text-[11px] text-white/80 italic pt-1 leading-snug">
-                  &ldquo;{soulCard.tagline}&rdquo;
-                </p>
-              )}
+            <div className="text-2xl font-extrabold text-white tracking-wide">
+              {displayName}
             </div>
-          )}
-
-          <div className="flex items-center justify-between pt-1">
-            <Link
-              to="/methodology"
-              className="text-[10px] text-cyan-300/80 hover:text-cyan-200 underline underline-offset-2"
-            >
-              Methodology
-            </Link>
-            <Sparkles className="w-3.5 h-3.5 text-white animate-pulse" />
           </div>
         </motion.div>
       </div>
 
-      <div className="space-y-2.5 pt-1">
+      <div className="pt-1">
         <button
           type="button"
           onClick={() => {
@@ -705,43 +528,6 @@ function SoulMatrixCardStep({
           <span>Chat With Digital Twin</span>
           <ArrowRight className="w-4 h-4" />
         </button>
-
-        <div className="flex space-x-2">
-          <button
-            type="button"
-            disabled={!soulCard?.unlocked}
-            onClick={() => void handleShare()}
-            className="flex-1 py-3 px-4 rounded-xl border border-white/30 bg-white/10 hover:bg-white/20 disabled:opacity-40 text-white text-xs font-semibold flex items-center justify-center space-x-2 transition-all cursor-pointer shadow-md"
-          >
-            <Share2 className="w-4 h-4" />
-            <span>{shareLabel}</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              playHaptic();
-              navigate('/soul-matrix');
-            }}
-            className="py-3 px-4 rounded-xl border border-white/30 bg-spiritual-900 text-white text-xs flex items-center justify-center space-x-1 hover:border-white cursor-pointer"
-            title="Open Life Dashboard"
-          >
-            <Cpu className="w-4 h-4" />
-            <span className="hidden sm:inline">Workspace</span>
-          </button>
-        </div>
-
-        <button
-          type="button"
-          onClick={() => {
-            playHaptic();
-            onReset();
-          }}
-          className="w-full py-2.5 px-4 rounded-xl border border-white/10 text-spiritual-400 hover:text-white text-xs flex items-center justify-center space-x-1.5 transition-colors cursor-pointer"
-        >
-          <RefreshCw className="w-3.5 h-3.5" />
-          <span>Edit Twin Name &amp; Photo</span>
-        </button>
       </div>
     </motion.div>
   );
@@ -750,16 +536,16 @@ function SoulMatrixCardStep({
 export default function DigitalTwinPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const { profile: authProfile, refreshProfile } = useAppAuth();
+  const { user: authUser, profile: authProfile, refreshProfile } = useAppAuth();
+
+  const twinName = formatDigitalTwinName(authProfile, authUser);
 
   const [step, setStep] = useState(1);
-  const [twinName, setTwinName] = useState('');
-  const [avatarUrl, setAvatarUrl] = useState(null);
+  const { avatarUrl, uploadPhoto, uploading: uploadingAvatar } = useProfilePhoto();
   const [filterMode, setFilterMode] = useState('dramatic');
   const [overlayPattern, setOverlayPattern] = useState('halo');
   const [auraIntensity, setAuraIntensity] = useState(85);
   const [errorNotice, setErrorNotice] = useState('');
-  const [uploadingAvatar, setUploadingAvatar] = useState(false);
 
   const twinQuery = useQuery({
     queryKey: ['twin'],
@@ -772,17 +558,13 @@ export default function DigitalTwinPage() {
 
   useEffect(() => {
     const serverTwin = twinQuery.data?.profile;
-    const defaultName = `${(authProfile?.displayName || 'Seeker').split(' ')[0]} 2.0`;
     if (serverTwin) {
-      setTwinName(serverTwin.twinName);
-      setAvatarUrl(serverTwin.avatarUrl);
+
       setFilterMode(serverTwin.filter || 'dramatic');
       setAuraIntensity(serverTwin.auraIntensity ?? 85);
       setStep(2);
-    } else if (!twinName) {
-      setTwinName(defaultName);
     }
-  }, [twinQuery.data, authProfile?.displayName, twinName]);
+  }, [twinQuery.data]);
 
   const grantConsentMutation = useMutation({
     mutationFn: () => apiClient.recordConsent({ kind: 'twin', version: 'v1', granted: true }),
@@ -810,28 +592,8 @@ export default function DigitalTwinPage() {
 
   const handleUploadAvatar = async (file) => {
     setErrorNotice('');
-    if (!ALLOWED_TYPES.has(file.type)) {
-      setErrorNotice('Please upload a JPEG, PNG, or WebP image.');
-      return;
-    }
-    if (file.size > MAX_AVATAR_BYTES * 2) {
-      setErrorNotice('Original file is too large; choose an image under 4 MB.');
-      return;
-    }
-    setUploadingAvatar(true);
-    try {
-      const prepared = await cropAndPrepareAvatar(file);
-      const uploaded = await apiClient.uploadTwinAvatar({
-        mimeType: prepared.mimeType,
-        base64: prepared.base64,
-      });
-      setAvatarUrl(uploaded.avatarUrl || prepared.previewUrl);
-      await queryClient.invalidateQueries({ queryKey: ['twin'] });
-    } catch (err) {
-      setErrorNotice(err instanceof Error ? err.message : 'Avatar upload failed.');
-    } finally {
-      setUploadingAvatar(false);
-    }
+    try { await uploadPhoto(file); }
+    catch (err) { setErrorNotice(err instanceof Error ? err.message : 'Photo upload failed.'); }
   };
 
   const playHaptic = () => playHapticTone();
@@ -843,9 +605,12 @@ export default function DigitalTwinPage() {
 
   return (
     <AuroraBackground>
-      <div className="relative min-h-screen w-full text-white font-sans overflow-x-hidden flex flex-col items-center justify-center py-6 px-4">
+      <div
+        className="relative h-screen w-full text-white font-sans overflow-hidden flex flex-col items-center justify-center px-4"
+        style={{ height: '100dvh', paddingTop: 76, paddingBottom: 12 }}
+      >
         <ParticleGridCanvas intensity={1.1} />
-        <main className="relative z-10 w-full max-w-md mx-auto my-auto flex flex-col items-center justify-center">
+        <main className="relative z-10 w-full h-full max-w-md mx-auto flex flex-col items-center justify-center min-h-0">
           {featureDisabled ? (
             <div className="glass-panel p-6 rounded-2xl border border-white/15 bg-black/70 text-center space-y-4">
               <h1 className="text-lg font-bold text-white">Digital Twin Disabled</h1>
@@ -863,7 +628,7 @@ export default function DigitalTwinPage() {
           ) : twinQuery.isLoading ? (
             <div className="w-[380px] h-[680px] rounded-[44px] bg-white/5 border border-white/10 animate-pulse" />
           ) : !isConsented ? (
-            <FrameContainer currentStep={1} setCurrentStep={() => {}}>
+            <FrameContainer currentStep={1} setCurrentStep={() => { }}>
               <div className="px-6 py-10 flex flex-col items-center text-center space-y-5 my-auto">
                 <div className="w-12 h-12 rounded-full bg-purple-600/25 border border-purple-400/40 flex items-center justify-center">
                   <Sparkles className="w-6 h-6 text-purple-300" />
@@ -900,7 +665,6 @@ export default function DigitalTwinPage() {
                   <TwinSetupStep
                     key="step1"
                     twinName={twinName}
-                    setTwinName={setTwinName}
                     avatarUrl={avatarUrl}
                     onUploadAvatar={handleUploadAvatar}
                     uploadingAvatar={uploadingAvatar}
@@ -925,10 +689,8 @@ export default function DigitalTwinPage() {
                     filterMode={filterMode}
                     auraIntensity={auraIntensity}
                     soulCard={twinQuery.data?.soulCard}
-                    onReset={() => {
-                      playHaptic();
-                      setStep(1);
-                    }}
+                    onUploadAvatar={handleUploadAvatar}
+                    uploadingAvatar={uploadingAvatar}
                     playHaptic={playHaptic}
                   />
                 )}

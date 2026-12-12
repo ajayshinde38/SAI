@@ -60,82 +60,18 @@ export default function SplashScreen({ isOverlay = false, onFinish }) {
         aria-label="Enter Kaal Quant"
       >
         <div className="splash-centered-content">
+          <div className="entry-brand-glass splash-entry-brand">
           <div className="splash-logo-container">
-            <img
-              src="/splash_logo.png"
-              alt="Spiritualize AI Logo"
-              className="splash-logo-img"
-            />
+            <img src="/splash_logo.png" alt="Spiritualise AI logo" style={{ width: 'clamp(140px, 26vh, 220px)', height: 'auto', display: 'block' }} />
           </div>
 
           <div className="splash-text-container">
             <h1 className="splash-title-text">SPIRITUALIZE AI</h1>
             <p className="splash-subtitle-text">Thought Realisation</p>
           </div>
+          </div>
 
           <div className="splash-footer-container">
-            <div className="splash-wave-row">
-              <div className="splash-wave-item">
-                <svg height="30" width="24" viewBox="0 0 28 35">
-                  <path
-                    d="M 6 8 L 20 17.5 L 6 27"
-                    fill="none"
-                    stroke="#FFFFFF"
-                    strokeWidth="3"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  />
-                </svg>
-              </div>
-              <div className="splash-wave-item">
-                <svg height="30" width="24" viewBox="0 0 28 35">
-                  <path
-                    d="M 6 8 L 20 17.5 L 6 27"
-                    fill="none"
-                    stroke="#FFFFFF"
-                    strokeWidth="3"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  />
-                </svg>
-              </div>
-              <div className="splash-wave-item">
-                <svg height="30" width="24" viewBox="0 0 28 35">
-                  <path
-                    d="M 22 8 L 8 17.5 L 22 27"
-                    fill="none"
-                    stroke="#FFFFFF"
-                    strokeWidth="3"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  />
-                </svg>
-              </div>
-              <div className="splash-wave-item">
-                <svg height="42" width="14" viewBox="0 0 16 48">
-                  <path
-                    d="M 3 3 H 12 V 45 H 3"
-                    fill="none"
-                    stroke="#FFFFFF"
-                    strokeWidth="2.5"
-                    strokeLinecap="square"
-                    strokeLinejoin="miter"
-                  />
-                </svg>
-              </div>
-              <div className="splash-wave-item">
-                <svg height="30" width="24" viewBox="0 0 28 35">
-                  <path
-                    d="M 6 8 L 20 17.5 L 6 27"
-                    fill="none"
-                    stroke="#FFFFFF"
-                    strokeWidth="3"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  />
-                </svg>
-              </div>
-            </div>
             <span className="splash-tap-hint">Tap anywhere to continue</span>
           </div>
         </div>

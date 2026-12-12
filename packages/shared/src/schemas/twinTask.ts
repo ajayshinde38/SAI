@@ -1,4 +1,11 @@
 import { z } from 'zod';
+export const TwinTaskProgressSchema = z.object({
+  stage: z.enum(['context', 'attachment', 'generation', 'validation', 'ready']),
+  status: z.enum(['running', 'completed']),
+  label: z.string().min(1).max(180),
+  elapsedMs: z.number().nonnegative(),
+}).strict();
+export type TwinTaskProgress = z.infer<typeof TwinTaskProgressSchema>;
 
 export const TwinTaskFileSchema = z.object({
   name: z.string().regex(/^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,79}\.(?:txt|md|csv|json|html|css|js|ts|py|sql|svg)$/),

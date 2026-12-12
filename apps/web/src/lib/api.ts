@@ -286,6 +286,9 @@ export const apiClient = {
       body: JSON.stringify({ status }),
     }),
   getMe: () => apiFetch<MeResponse>('/me'),
+  getProfileAvatar: () => apiFetch<{ avatarUrl: string | null }>('/me/avatar'),
+  uploadProfileAvatar: (input: { mimeType: 'image/jpeg' | 'image/png' | 'image/webp'; base64: string }) =>
+    apiFetch<{ avatarUrl: string; avatarPath: string }>('/me/avatar', { method: 'POST', body: JSON.stringify(input) }),
   patchMe: (patch: {
     displayName?: string;
     timezone?: string;

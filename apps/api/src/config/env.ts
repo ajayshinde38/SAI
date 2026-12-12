@@ -24,6 +24,21 @@ const TripletWeightsSchema = z
     return [parts[0]!, parts[1]!, parts[2]!] as [number, number, number];
   });
 
+const HumanTruthWeightsSchema = z.string().transform((raw, ctx) => {
+  const values = raw.split(',').map((value) => Number(value.trim()));
+  if (values.length !== 3 || values.some((value) => !Number.isFinite(value) || value < 0) || values.reduce((a, b) => a + b, 0) <= 0) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'Expected 3 nonnegative weights with a positive sum' }); return z.NEVER;
+  }
+  return values as [number, number, number];
+});
+const HumanConsciousnessWeightsSchema = z.string().transform((raw, ctx) => {
+  const values = raw.split(',').map((value) => Number(value.trim()));
+  if (values.length !== 5 || values.some((value) => !Number.isFinite(value) || value < 0) || values.reduce((a, b) => a + b, 0) <= 0) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'Expected 5 nonnegative weights with a positive sum' }); return z.NEVER;
+  }
+  return values as [number, number, number, number, number];
+});
+
 export const EnvSchema = z
   .object({
     NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
@@ -55,6 +70,8 @@ export const EnvSchema = z
     TRUTH_WEIGHTS: TripletWeightsSchema.default('1,1,1'),
     CONSCIOUSNESS_WEIGHTS: TripletWeightsSchema.default('1,1,1'),
     LIFE_SCORE_WEIGHTS: TripletWeightsSchema.default('0.5,0.25,0.25'),
+    HUMAN_TRUTH_WEIGHTS: HumanTruthWeightsSchema.default('0.4,0.4,0.2'),
+    HUMAN_CONSCIOUSNESS_WEIGHTS: HumanConsciousnessWeightsSchema.default('0.25,0.25,0.3,0.1,0.1'),
     IDLE_SESSION_MINUTES: z.coerce.number().int().min(1).max(1440).default(30),
     DAILY_MESSAGE_CAP: z.coerce.number().int().min(1).max(1000).default(60),
     MAX_HISTORY_TOKENS: z.coerce.number().int().min(500).max(32000).default(6000),

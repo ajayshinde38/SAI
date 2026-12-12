@@ -41,6 +41,39 @@ describe('Phase 7: Digital Twin profile, Soul Card, avatar upload, and Twin chat
     mockStore.reset();
   });
 
+  it('shares account uploads with Digital Twin while preserving consent and user isolation', async () => {
+    const app = createApp(makeTestEnv());
+    const userId = crypto.randomUUID();
+    const token = await signJwt(userId);
+    const otherToken = await signJwt(crypto.randomUUID());
+    await request(app).get('/api/v1/me/avatar').expect(401);
+    const first = await request(app).post('/api/v1/me/avatar').set('Authorization', `Bearer ${token}`)
+      .send({ mimeType: 'image/png', base64: MINI_PNG_BASE64 }).expect(201);
+    const account = await request(app).get('/api/v1/me/avatar').set('Authorization', `Bearer ${token}`).expect(200);
+    expect(account.body.avatarUrl).toBe(first.body.avatarUrl);
+    const twin = await request(app).get('/api/v1/twin').set('Authorization', `Bearer ${token}`).expect(200);
+    expect(twin.body.profile.avatarUrl).toBe(first.body.avatarUrl);
+    expect(twin.body.consented).toBe(false);
+    expect(mockStore.profiles.get(userId)!.twinEnabled).toBe(false);
+    const other = await request(app).get('/api/v1/me/avatar').set('Authorization', `Bearer ${otherToken}`).expect(200);
+    expect(other.body.avatarUrl).toBeNull();
+    const second = await request(app).post('/api/v1/me/avatar').set('Authorization', `Bearer ${token}`)
+      .send({ mimeType: 'image/png', base64: Buffer.concat([Buffer.from(MINI_PNG_BASE64, 'base64'), Buffer.from('\n')]).toString('base64') }).expect(201);
+    expect(second.body.avatarPath).not.toBe(first.body.avatarPath);
+    const updatedTwin = await request(app).get('/api/v1/twin').set('Authorization', `Bearer ${token}`).expect(200);
+    expect(updatedTwin.body.profile.avatarUrl).toBe(second.body.avatarUrl);
+    await request(app).post('/api/v1/me/avatar').set('Authorization', `Bearer ${token}`)
+      .send({ mimeType: 'image/png', base64: Buffer.from('not-an-image').toString('base64') }).expect(400);
+  });
+
+  it('allows an account photo when the Digital Twin feature is disabled', async () => {
+    const app = createApp(makeTestEnv({ FEATURE_TWIN: 'false' }));
+    const token = await signJwt(crypto.randomUUID());
+    const saved = await request(app).post('/api/v1/me/avatar').set('Authorization', `Bearer ${token}`)
+      .send({ mimeType: 'image/png', base64: MINI_PNG_BASE64 }).expect(201);
+    expect((await request(app).get('/api/v1/me/avatar').set('Authorization', `Bearer ${token}`)).body.avatarUrl).toBe(saved.body.avatarUrl);
+  });
+
   it('respects FEATURE_TWIN=false gate on Twin endpoints and twin chat', async () => {
     const app = createApp(makeTestEnv({ FEATURE_TWIN: 'false' }));
     const userId = crypto.randomUUID();
@@ -197,7 +230,9 @@ describe('Phase 7: Digital Twin profile, Soul Card, avatar upload, and Twin chat
       .set('Authorization', `Bearer ${token}`)
       .send({ mimeType: 'image/png', base64: MINI_PNG_BASE64 });
     expect(uploadRes.status).toBe(201);
-    expect(uploadRes.body.avatarPath).toContain(`${userId}/avatar.png`);
+    expect(uploadRes.body.avatarPath).toMatch(new RegExp(`^${userId}/avatar-[a-f0-9-]+\\.png$`));
+    const accountPhoto = await request(app).get('/api/v1/me/avatar').set('Authorization', `Bearer ${token}`);
+    expect(accountPhoto.body.avatarUrl).toBe(uploadRes.body.avatarUrl);
   });
 
   it('streams kind=twin chats with twin-v1 prompt while enforcing safety crisis handling', async () => {

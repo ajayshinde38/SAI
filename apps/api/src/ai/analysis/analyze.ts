@@ -158,7 +158,7 @@ export async function analyzeSessionTranscript(
 
   if (env.USE_MOCK_LLM) {
     const rawMock = buildMockTelemetryOutput(input);
-    const validated = validateAndCapTelemetry(rawMock, userTurns);
+    const validated = validateAndCapTelemetry(rawMock, userTurns, input.messages.filter((m) => m.role === 'user').map((m) => m.content));
     const derived = computeDerivedMetrics(validated, env, asOfIso, 1);
     return {
       validated,
@@ -185,7 +185,7 @@ export async function analyzeSessionTranscript(
     thinking: env.DEEPSEEK_ANALYSIS_THINKING === 'enabled',
   });
 
-  const validated = validateAndCapTelemetry(data, userTurns);
+  const validated = validateAndCapTelemetry(data, userTurns, input.messages.filter((m) => m.role === 'user').map((m) => m.content));
   const derived = computeDerivedMetrics(validated, env, asOfIso, 1);
 
   return {

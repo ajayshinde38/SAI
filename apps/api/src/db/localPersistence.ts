@@ -21,6 +21,7 @@ export function startLocalPersistence(filePath: string): () => void {
     // Restore only known store fields; never replace methods or arbitrary properties.
     for (const key of Object.keys(mockStore) as Array<keyof typeof mockStore>) {
       const value = saved.store[key];
+      if (value === undefined) continue;
       const current = mockStore[key];
       if (!(current instanceof Map && value instanceof Map) &&
           !(current instanceof Set && value instanceof Set) &&

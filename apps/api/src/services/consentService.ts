@@ -102,11 +102,47 @@ export async function recordConsent(
     .select('id, user_id, kind, version, granted, created_at')
     .single();
 
-  if (error || !data) {
-    throw new AppError('INTERNAL', 500, 'Failed to record consent');
+  if (!error && data) {
+    return mapConsentRow(data as ConsentRow);
   }
 
-  return mapConsentRow(data as ConsentRow);
+  // Fallback for Clerk/dev tokens or missing profile row: use service client for the verified userId
+  const service = getServiceClient(env);
+  if (service) {
+    await service
+      .from('profiles')
+      .upsert({ id: userId }, { onConflict: 'id', ignoreDuplicates: true });
+    const retry = await service
+      .from('consents')
+      .insert({
+        user_id: userId,
+        kind: input.kind,
+        version: input.version,
+        granted: input.granted,
+      })
+      .select('id, user_id, kind, version, granted, created_at')
+      .single();
+    if (!retry.error && retry.data) {
+      return mapConsentRow(retry.data as ConsentRow);
+    }
+  }
+
+  if (env.USE_MOCK_DATA) {
+    mockStore.getOrCreateProfile(userId);
+    const created: ConsentRecord = {
+      id: crypto.randomUUID(),
+      userId,
+      kind: input.kind,
+      version: input.version,
+      granted: input.granted,
+      createdAt: new Date().toISOString(),
+    };
+    const existing = mockStore.consents.get(userId) ?? [];
+    mockStore.consents.set(userId, [created, ...existing]);
+    return created;
+  }
+
+  throw new AppError('INTERNAL', 500, 'Failed to record consent');
 }
 
 export async function hasConsent(

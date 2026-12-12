@@ -1,5 +1,5 @@
 import React, { useCallback, useState } from 'react';
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import ErrorBoundary from './components/ErrorBoundary';
 import Navbar from './components/Navbar';
 import ProtectedRoute from './components/ProtectedRoute';
@@ -19,9 +19,10 @@ import TravelPage from './pages/TravelPage';
 import TwinChatPage from './pages/TwinChatPage';
 
 function AppRoutes() {
+  const { pathname } = useLocation();
   return (
     <>
-      <Navbar />
+      {pathname !== '/register' && <Navbar />}
       <Routes>
         <Route path="/" element={<Navigate to="/soul-matrix" replace />} />
         <Route path="/scan" element={<Navigate to="/soul-matrix" replace />} />

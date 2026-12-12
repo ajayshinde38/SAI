@@ -58,6 +58,8 @@ export async function handleSessionAnalysisJob(env: AppEnv, job: ClaimedJob): Pr
       asOfIso: nowIso,
     });
 
+    // A user may withdraw consent while the model request is running.
+    if (!(await hasConsent(env, job.userId, 'chat_analysis'))) return;
     mockStore.sessionAnalyses.push({
       id: crypto.randomUUID(),
       sessionId: job.sessionId,
@@ -159,6 +161,7 @@ export async function handleSessionAnalysisJob(env: AppEnv, job: ClaimedJob): Pr
     asOfIso: nowIso,
   });
 
+  if (!(await hasConsent(env, job.userId, 'chat_analysis'))) return;
   // Insert session_analysis first; any failure before this preserves existing snapshots
   const { error: insertErr } = await service.from('session_analysis').insert({
     session_id: job.sessionId,

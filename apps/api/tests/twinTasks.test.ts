@@ -13,6 +13,23 @@ beforeEach(() => mockStore.reset());
 afterEach(() => vi.unstubAllGlobals());
 
 describe('Digital Twin tasks', () => {
+  it('reports real generation heartbeats without advancing stages and clears its timer on completion', async () => {
+    vi.useFakeTimers();
+    try {
+      const events: Array<{ stage: string; status: string; label: string; elapsedMs: number }> = [];
+      let finish!: (value: unknown) => void;
+      const json = vi.fn(() => new Promise((resolve) => { finish = resolve; }));
+      const pending = runTwinTask({ client: { json } as unknown as DeepSeekClient, messages: [], progress: (event) => events.push(event) });
+      await vi.advanceTimersByTimeAsync(45_000);
+      expect(events.at(-1)).toMatchObject({ stage: 'generation', status: 'running', elapsedMs: 45_000 });
+      expect(events.some((event) => event.stage === 'validation')).toBe(false);
+      finish({ data: { message: 'Your answer is ready.', files: [] }, usage: { in: 1, out: 1 } });
+      await pending;
+      expect(events.at(-1)).toMatchObject({ stage: 'ready', status: 'completed' });
+      expect(vi.getTimerCount()).toBe(0);
+    } finally { vi.useRealTimers(); }
+  });
+
   it('calculates CSV statistics from quoted cells, blanks, and CRLF without executing input', () => {
     const result = summarizeCsv('name,value,notes\r\n"A, one",10,"first\nline"\r\nB,20,"quoted ""word"""\r\nC,,none');
     expect(result.rowCount).toBe(3);
@@ -24,7 +41,7 @@ describe('Digital Twin tasks', () => {
 
   it('rejects unsafe file paths and persists validated structured task output', async () => {
     expect(TwinTaskOutputSchema.safeParse({ message: 'file', files: [{ name: '../secret.txt', content: 'x' }] }).success).toBe(false);
-    const progress: string[] = [];
+    const progress: Array<{ label: string; stage: string; status: string; elapsedMs: number }> = [];
     const output = { message: 'The total is 30. Created a summary.', files: [{ name: 'summary.json', content: '{"sum":30}' }] };
     const json = vi.fn().mockResolvedValue({ data: output, usage: { in: 20, out: 30 } });
     const result = await runTwinTask({ client: { json } as unknown as DeepSeekClient,
@@ -32,7 +49,8 @@ describe('Digital Twin tasks', () => {
     expect(parseTwinTask(result.content)?.files[0]?.name).toBe('summary.json');
     expect(parseTwinTask(result.content)?.steps).toHaveLength(4);
     expect(json.mock.calls[0]![0].messages.some((message: { content: string }) => message.content.includes('"sum":30'))).toBe(true);
-    expect(progress).toContain('Calculating CSV statistics');
+    expect(progress.some((event) => event.label === 'Calculating CSV statistics' && event.stage === 'attachment')).toBe(true);
+    expect(progress.at(-1)).toMatchObject({ stage: 'ready', status: 'completed' });
     expect(parseTwinTask(TWIN_TASK_PREFIX + '{broken')).toBeNull();
   });
 
@@ -54,6 +72,8 @@ describe('Digital Twin tasks', () => {
     expect(response.status).toBe(200);
     expect(response.text).toContain('event: progress');
     expect(response.text).toContain('event: done');
+    expect(response.text).toContain('"stage":"generation"');
+    expect(response.text).toContain('"stage":"validation"');
     const session = [...mockStore.sessions.values()][0]!;
     const assistant = mockStore.messages.get(session.id)!.find((message) => message.role === 'assistant')!;
     expect(parseTwinTask(assistant.content)?.files[0]!.name).toBe('checklist.md');

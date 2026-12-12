@@ -56,7 +56,7 @@ export function buildChatContext(input: BuildContextInput): ChatMessageInput[] {
 
   const contextLines: string[] = [
     `User name: ${input.userName}`,
-    `Language preference: ${input.language}`,
+    `Language preference: ${input.language}. Use ${({ en: 'English', hi: 'Hindi (Devanagari)', mr: 'Marathi (Devanagari)', hinglish: 'Hinglish' } as const)[input.language]} as the default reply language unless the user explicitly requests another language.`,
     `Local time of day: ${input.localTimeLabel}`,
   ];
 

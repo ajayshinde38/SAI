@@ -145,6 +145,7 @@ describe('Context builder', () => {
     expect(messages[0]!.role).toBe('system');
     expect(messages[0]!.content.startsWith(SAI_SYSTEM_PROMPT)).toBe(true);
     expect(messages[0]!.content).toContain('RUNTIME CONTEXT');
+    expect(messages[0]!.content).toContain('Use English as the default reply language');
     expect(messages[0]!.content).toContain('Wants calmer evenings');
     expect(messages[messages.length - 1]!).toEqual({
       role: 'user',

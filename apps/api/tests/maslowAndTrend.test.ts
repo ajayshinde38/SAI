@@ -8,7 +8,7 @@ import { scoreMaslowFactors } from '../src/ai/analysis/maslow.js';
 import { validateAndCapTelemetry } from '../src/ai/analysis/validate.js';
 import { parseEnv } from '../src/config/env.js';
 import { mockStore } from '../src/db/mockStore.js';
-import { getTelemetryHistory } from '../src/services/telemetryService.js';
+import { getLatestTelemetry, getTelemetryHistory } from '../src/services/telemetryService.js';
 
 const env = parseEnv({ NODE_ENV: 'test', LOG_LEVEL: 'silent', USE_MOCK_DATA: 'true', USE_MOCK_LLM: 'true' });
 async function fixture() {
@@ -67,6 +67,54 @@ describe('Eight-level Maslow scoring', () => {
 });
 
 describe('Dashboard analysis history', () => {
+  it('upgrades legacy World balance and Life Score without raw analyses and never inverts twice', async () => {
+    const result = await fixture();
+    const createdAt = new Date().toISOString();
+    const base = computeDerivedMetrics(result, env, createdAt);
+    const goodBalance = { score: 80, confidence: 60 };
+    const neutral = { score: 50, confidence: 0 };
+    mockStore.telemetrySnapshots.push({
+      id: 'old', userId: 'legacy-user', snapshotDate: createdAt.slice(0, 10), updatedAt: createdAt, lifeScore: 99,
+      data: { ...base, lifeScoreVersion: undefined, worldScoreMeaning: undefined, lifeScore: 99,
+        world: { business: goodBalance, family: goodBalance, friend: goodBalance },
+        karma: { truth: neutral, consciousness: neutral, energy: { score: 25, confidence: 0 } } },
+    });
+    const latest = await getLatestTelemetry(env, 'legacy-user', 'test');
+    expect(latest!.world.business.confidence).toBe(0);
+    expect(latest!.lifeScore).toBe(24); // Energy 25 times .95 conservative baseline factor.
+    expect(latest!.world.business.score).toBe(5);
+    expect(await getLatestTelemetry(env, 'legacy-user', 'test')).toEqual(latest);
+    expect((await getTelemetryHistory(env, 'legacy-user', 'test', '7d'))[0]!.lifeScore).toBe(24);
+  });
+
+  it('recalculates saved legacy snapshots and history with current coefficients without another model call', async () => {
+    const result = await fixture();
+    const createdAt = new Date().toISOString();
+    const snapshot = computeDerivedMetrics(result, env, createdAt);
+    const legacy = { ...snapshot, formulaVersion: 'sum-v1', humanEnergy: undefined };
+    mockStore.sessionAnalyses.push({
+      id: 'legacy-analysis', userId: 'user-a', sessionId: 'a', createdAt, result,
+      analysisVersion: '1.0', formulaVersion: 'sum-v1', model: 'test', tScore: 99, cScore: 99, eScore: 99, weakChakras: [],
+    });
+    mockStore.telemetrySnapshots.push({
+      id: 'legacy-snapshot', userId: 'user-a', snapshotDate: createdAt.slice(0, 10),
+      data: legacy, lifeScore: legacy.lifeScore, updatedAt: createdAt,
+    });
+    expect(await getLatestTelemetry(env, 'user-a', 'test')).toEqual(snapshot);
+    expect(await getLatestTelemetry(env, 'user-b', 'test')).toBeNull();
+    const changedEnv = parseEnv({ NODE_ENV: 'test', LOG_LEVEL: 'silent', USE_MOCK_DATA: 'true', USE_MOCK_LLM: 'true',
+      HUMAN_TRUTH_WEIGHTS: '1,0,0', HUMAN_CONSCIOUSNESS_WEIGHTS: '0,0,0,1,0',
+    });
+    const expected = computeDerivedMetrics(result, changedEnv, createdAt);
+    const latest = await getLatestTelemetry(changedEnv, 'user-a', 'test');
+    expect(latest).toEqual(expected);
+    const history = await getTelemetryHistory(changedEnv, 'user-a', 'test', '7d');
+    expect(history[0]!.energy).toBe(expected.karma.energy.score);
+    expect(history[0]!.lifeScore).toBe(latest!.lifeScore);
+    expect(latest!.humanEnergy!.inputs.In).toEqual({ score: 50, confidence: 0 });
+    expect(latest!.humanEnergy!.inputs.W).toEqual({ score: 50, confidence: 0 });
+  });
+
   it('keeps intraday changes and replaces repeated session evidence in cumulative scores', async () => {
     const first = await fixture();
     const updated = { ...first, truth: { Ti: { score: 90, confidence: 60 }, Tw: { score: 90, confidence: 60 }, Tk: { score: 90, confidence: 60 } } };

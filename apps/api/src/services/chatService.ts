@@ -644,7 +644,7 @@ export async function handleChatStream(
       if (input.kind === 'twin' && input.mode === 'task') {
         const result = await runTwinTask({ messages, client: deepseek, attachment: input.attachment,
           signal: upstreamController.signal,
-          progress: (label) => writeSseEvent(res, 'progress', { label }),
+          progress: (event) => writeSseEvent(res, 'progress', event),
         });
         if (aborted) return;
         fullText = result.content;

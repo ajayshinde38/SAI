@@ -2,6 +2,7 @@ import React, { createContext, useCallback, useContext, useEffect, useLayoutEffe
 import { UserButton, useAuth, useClerk, useUser } from '@clerk/react';
 import { useQueryClient } from '@tanstack/react-query';
 import { LogIn, X } from 'lucide-react';
+import { CLERK_APPEARANCE } from '../config/clerkAppearance';
 import {
   apiClient,
   registerAuthTokenGetter,
@@ -14,18 +15,6 @@ export const isClerkAuthConfigured = Boolean(CLERK_PUBLISHABLE_KEY);
 
 const IS_DEV_MOCK_ALLOWED =
   import.meta.env.VITE_USE_MOCK_DATA === 'true' && !import.meta.env.PROD;
-
-const CLERK_APPEARANCE = {
-  variables: {
-    colorPrimary: '#a855f7',
-    colorBackground: '#0b0a1a',
-    colorText: '#ffffff',
-    colorTextSecondary: '#9ca3af',
-    colorInputBackground: '#13112b',
-    colorInputText: '#ffffff',
-    borderRadius: '12px',
-  },
-};
 
 const AuthContext = createContext({
   isSignedIn: false,
@@ -56,6 +45,7 @@ function toAppUserFromClerk(clerkUser, profile) {
     firstName: parts[0] || clerkUser.firstName || 'Seeker',
     lastName: parts.slice(1).join(' ') || clerkUser.lastName || '',
     fullName: displayName,
+    accountFullName: clerkName || clerkUser.fullName || '',
     imageUrl: clerkUser.imageUrl || null,
   };
 }
@@ -73,6 +63,8 @@ function toAppUserFromMock(mockUser, profile) {
     firstName: parts[0] || 'Seeker',
     lastName: parts.slice(1).join(' '),
     fullName: displayName,
+    accountFullName: mockUser.user_metadata?.full_name || metaName || '',
+    imageUrl: mockUser.user_metadata?.avatar_url || mockUser.user_metadata?.picture || null,
   };
 }
 

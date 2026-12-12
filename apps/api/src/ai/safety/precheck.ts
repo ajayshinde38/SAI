@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { Language } from '@sai/shared';
+import { INDIA_SUPPORT, type Language } from '@sai/shared';
 import type { AppEnv } from '../../config/env.js';
 import { LLM_TIMEOUTS_MS } from '../../config/limits.js';
 import type { DeepSeekClient } from '../deepseek.js';
@@ -153,7 +153,7 @@ export function crisisReply(language: Language = 'en'): string {
       'मैं देख पा रहा हूँ कि आप अभी बहुत गहरे दर्द से गुजर रहे हैं, और आपकी सुरक्षा सबसे ज़्यादा मायने रखती है। कृपया इस समय अकेले न रहें — किसी भरोसेमंद व्यक्ति, परिवारजन या प्रोफेशनल से तुरंत बात करें।',
       '',
       '**तुरंत सहायता (भारत):**',
-      '• **Tele-MANAS:** `14416` या `1-800-891-4416` (24×7 निःशुल्क)',
+      `• **Tele-MANAS:** [${INDIA_SUPPORT.mentalHealthPhone}](${INDIA_SUPPORT.mentalHealthHref}) (24×7 निःशुल्क)`,
       '• **आपातकालीन सेवा:** `112`',
       '',
       'यदि आप भारत से बाहर हैं, तो कृपया अपने स्थानीय आपातकालीन नंबर पर कॉल करें या **findahelpline.com** देखें। आप अभी भी यहाँ बात कर सकते हैं, पर कृपया किसी वास्तविक व्यक्ति से भी अभी संपर्क करें।',
@@ -165,7 +165,7 @@ export function crisisReply(language: Language = 'en'): string {
       'तुम्ही सध्या खूप कठीण आणि वेदनादायी परिस्थितीतून जात आहात हे जाणवत आहे. तुमची सुरक्षितता सर्वात महत्त्वाची आहे. कृपया या क्षणी एकटे राहू नका — विश्वासू व्यक्ती, कुटुंबीय किंवा तज्ज्ञाशी लगेच बोला.',
       '',
       '**तातडीची मदत (भारत):**',
-      '• **Tele-MANAS:** `14416` किंवा `1-800-891-4416` (24×7 मोफत)',
+      `• **Tele-MANAS:** [${INDIA_SUPPORT.mentalHealthPhone}](${INDIA_SUPPORT.mentalHealthHref}) (24×7 मोफत)`,
       '• **आणीबाणी क्रमांक:** `112`',
       '',
       'तुम्ही भारताबाहेर असाल तर कृपया तुमच्या स्थानिक आणीबाणी क्रमांकावर संपर्क साधा किंवा **findahelpline.com** पहा.',
@@ -177,7 +177,7 @@ export function crisisReply(language: Language = 'en'): string {
       'Main samajh sakta hoon ki aap abhi bahut heavy aur mushkil waqt se guzar rahe hain, aur aapki safety sabse zyada important hai. Please is waqt akele mat rahiye — kisi trusted dost, family member, ya professional se abhi baat kijiye.',
       '',
       '**Immediate Support (India):**',
-      '• **Tele-MANAS:** `14416` ya `1-800-891-4416` (24×7 free)',
+      `• **Tele-MANAS:** [${INDIA_SUPPORT.mentalHealthPhone}](${INDIA_SUPPORT.mentalHealthHref}) (24×7 free)`,
       '• **Emergency:** `112`',
       '',
       'Agar aap India se bahar hain, toh please apne local emergency number par call karein ya **findahelpline.com** visit karein. Main yahan sunne ke liye hoon, par please abhi kisi real person se zaroor connect karein.',
@@ -188,7 +188,7 @@ export function crisisReply(language: Language = 'en'): string {
     "I hear how deeply heavy things feel right now, and your safety matters more than anything else. You don't have to carry this alone — please reach out right now to someone you trust, a family member, or a trained support person.",
     '',
     '**Immediate Support (India):**',
-    '• **Tele-MANAS:** `14416` or `1-800-891-4416` (24×7 free)',
+    `• **Tele-MANAS:** [${INDIA_SUPPORT.mentalHealthPhone}](${INDIA_SUPPORT.mentalHealthHref}) (24×7 free)`,
     '• **Emergency:** `112`',
     '',
     "If you're elsewhere, please contact your local emergency number or visit **findahelpline.com**. I'm still here to sit with you, and reaching out to someone in your life right now is the most important step.",

@@ -1,5 +1,5 @@
 import { CHAKRA_IDS, type ChakraId } from '../constants/chakras.js';
-import type { MetricScore, TelemetryOutput } from '../schemas/telemetry.js';
+import type { MetricScore, TelemetryOutput, TelemetryLatestResponse } from '../schemas/telemetry.js';
 
 export type EnergyFormulaMode = 'sum' | 'product';
 
@@ -104,23 +104,47 @@ export function groupMaslow8To5(maslow8: TelemetryOutput['maslow']) {
   };
 }
 
+export const LIFE_SCORE_VERSION = 'energy-evidenced-problems-v4';
+export const INITIAL_WORLD_PROBLEM_SCORE = 5;
+
+export function unknownWorldProblem(): TelemetryLatestResponse['world']['business'] {
+  return { score: INITIAL_WORLD_PROBLEM_SCORE, confidence: 0, evidence: [], verified: false };
+}
+
+export function hasWorldProblemEvidence(metric: TelemetryLatestResponse['world']['business']): boolean {
+  return metric.verified === true && metric.confidence > 10 && Boolean(metric.evidence?.some((quote) => quote.trim().length >= 12));
+}
+
+/** Balance scores cannot establish reported problems. Only validated direct evidence can. */
+export function evidenceBackedWorldProblems(problems?: TelemetryOutput['world_problems']): TelemetryLatestResponse['world'] {
+  const supported = (metric?: TelemetryLatestResponse['world']['business']) =>
+    metric && hasWorldProblemEvidence(metric) ? progressiveWorldProblem(metric) : unknownWorldProblem();
+  return { business: supported(problems?.business), family: supported(problems?.family), friend: supported(problems?.friend) };
+}
+
+/** A conservative product indicator, not a literal measurement of reported severity. */
+export function progressiveWorldProblem(metric: TelemetryLatestResponse['world']['business']): TelemetryLatestResponse['world']['business'] {
+  const count = Math.max(1, metric.evidenceCount ?? 1);
+  const ceiling = count <= 10 ? 3 * count : Math.min(100, 30 + 5 * (count - 10));
+  const reportedSeverity = metric.reportedSeverity ?? metric.score;
+  return { ...metric, reportedSeverity, evidenceCount: count, score: Math.min(clampInt(reportedSeverity), ceiling) };
+}
+
 export function computeLifeScore(
-  energy: MetricScore,
-  world: TelemetryOutput['world_balance'],
-  maslow8: TelemetryOutput['maslow'],
-  rawWeights: readonly [number, number, number] = [0.5, 0.25, 0.25]
+  karma: TelemetryLatestResponse['karma'],
+  problems: TelemetryLatestResponse['world']
 ): number {
-  const [wE, wW, wM] = normalizeWeights(rawWeights);
-  const worldMean = (world.business.score + world.family.score + world.friend.score) / 3;
+  const load = Object.values(problems).reduce((sum, metric) => sum + (hasWorldProblemEvidence(metric)
+    ? clampInt(metric.score) / 100 * clampInt(metric.confidence) / 100 : INITIAL_WORLD_PROBLEM_SCORE / 100), 0) / 3;
+  // T and C already factor into Energy. Do not count either a second time.
+  return clampInt(karma.energy.score * (1 - load));
+}
 
-  const maslowItems = Object.values(maslow8);
-  const totalConf = maslowItems.reduce((sum, m) => sum + m.confidence, 0);
-  const maslowMean =
-    totalConf > 0
-      ? maslowItems.reduce((sum, m) => sum + m.score * m.confidence, 0) / totalConf
-      : maslowItems.reduce((sum, m) => sum + m.score, 0) / maslowItems.length;
-
-  return clampInt(wE * energy.score + wW * worldMean + wM * maslowMean);
+/** Upgrade legacy stored snapshots without guessing new AI assessments or double-inverting problems. */
+export function applyLifeScoreModel(snapshot: TelemetryLatestResponse): TelemetryLatestResponse {
+  const world = evidenceBackedWorldProblems(snapshot.worldScoreMeaning === 'problem_severity' ? snapshot.world : undefined);
+  return { ...snapshot, world, worldScoreMeaning: 'problem_severity', lifeScoreVersion: LIFE_SCORE_VERSION,
+    lifeScore: computeLifeScore(snapshot.karma, world) };
 }
 
 export function mergeMetric(previous: MetricScore | undefined, incoming: MetricScore): MetricScore {

@@ -3,9 +3,11 @@ import {
   capMetricByEvidence,
   computeEnergy,
   computeLifeScore,
+  evidenceBackedWorldProblems,
+  progressiveWorldProblem,
+  applyLifeScoreModel,
   computeWeightedMetric,
   groupMaslow8To5,
-  mergeMetric,
   selectWeakChakras,
   TelemetryOutputSchema,
 } from '../src/index.js';
@@ -105,29 +107,43 @@ describe('formula module', () => {
     expect(grouped.actualization).toEqual({ score: 65, confidence: 45 });
   });
 
-  it('computes confidence-weighted Life Score and merges snapshots', () => {
-    const E = { score: 70, confidence: 50 };
-    const world = {
-      business: { score: 80, confidence: 60 },
-      family: { score: 60, confidence: 60 },
-      friend: { score: 70, confidence: 60 },
-    };
-    const maslow = {
-      physiological: { score: 80, confidence: 80 },
-      safety: { score: 60, confidence: 20 },
-      belonging_love: { score: 50, confidence: 0 },
-      esteem: { score: 50, confidence: 0 },
-      cognitive: { score: 50, confidence: 0 },
-      aesthetic: { score: 50, confidence: 0 },
-      self_actualization: { score: 50, confidence: 0 },
-      transcendence: { score: 50, confidence: 0 },
-    };
+  it('uses Energy as the base and applies only evidence-weighted problem factors', () => {
+    const metric = (score: number) => ({ score, confidence: 60 });
+    const problem = (score: number) => ({ ...metric(score), verified: true, evidence: ['I have serious problems with work.'] });
+    const world = { business: problem(80), family: problem(60), friend: problem(70) };
+    const karma = { truth: metric(80), consciousness: metric(60), energy: metric(70) };
+    expect(computeLifeScore(karma, world)).toBe(41); // 70 * (1 - (.8*.6+.6*.6+.7*.6)/3)
+    for (const key of ['business', 'family', 'friend'] as const) {
+      expect(computeLifeScore(karma, { ...world, [key]: problem(world[key].score - 30) })).toBeGreaterThan(41);
+    }
+    expect(computeLifeScore({ ...karma, truth: metric(100), consciousness: metric(100) }, world)).toBe(41);
+    expect(computeLifeScore({ ...karma, energy: metric(90) }, world)).toBeGreaterThan(41);
+    const unknown = { business: metric(100), family: metric(100), friend: metric(100) };
+    expect(computeLifeScore(karma, unknown)).toBe(67); // Unassessed areas use a 5% product prior, not unverified scores.
+    expect(computeLifeScore({ ...karma, energy: metric(0) }, unknown)).toBe(0);
+    const maxProblem = { score: 100, confidence: 100, verified: true, evidence: ['I have serious problems in this area.'] };
+    expect(computeLifeScore(karma, { business: maxProblem, family: maxProblem, friend: maxProblem })).toBe(0);
+  });
 
-    // E=70 (0.5*70=35), worldMean=70 (0.25*70=17.5), maslowWeighted=(80*80+60*20)/100=76 (0.25*76=19) -> 71.5 -> 72
-    expect(computeLifeScore(E, world, maslow, [0.5, 0.25, 0.25])).toBe(72);
+  it('excludes old unsupported balance ratings and upgrades idempotently', () => {
+    const neutral = { score: 50, confidence: 0 };
+    const world = { business: { score: 20, confidence: 60 }, family: neutral, friend: { score: 30, confidence: 40 } };
+    expect(evidenceBackedWorldProblems(world).business.confidence).toBe(0);
+    const legacy = { world, karma: { truth: neutral, consciousness: neutral, energy: { score: 25, confidence: 0 } }, lifeScore: 99 } as Parameters<typeof applyLifeScoreModel>[0];
+    const upgraded = applyLifeScoreModel(legacy);
+    expect(upgraded.lifeScore).toBe(24);
+    expect(upgraded.world.business.score).toBe(5);
+    expect(upgraded.world.business.confidence).toBe(0);
+    expect(applyLifeScoreModel(upgraded)).toEqual(upgraded);
+  });
 
-    const merged = mergeMetric({ score: 60, confidence: 40 }, { score: 80, confidence: 40 });
-    expect(merged).toEqual({ score: 70, confidence: 60 });
+  it('keeps early indicators low without raising a genuinely low reported severity', () => {
+    const base = { score: 90, confidence: 80, verified: true, evidence: ['I have problems with my work.'] };
+    expect(progressiveWorldProblem(base).score).toBe(3);
+    expect(progressiveWorldProblem({ ...base, evidenceCount: 10 }).score).toBe(30);
+    expect(progressiveWorldProblem({ ...base, evidenceCount: 11 }).score).toBe(35);
+    expect(progressiveWorldProblem({ ...base, evidenceCount: 24 }).score).toBe(90);
+    expect(progressiveWorldProblem({ ...base, score: 5, evidenceCount: 10 }).score).toBe(5);
   });
 
   it('validates telemetry output contract strictly', () => {

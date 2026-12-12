@@ -24,11 +24,11 @@ export default function TelemetryTrendCard({ range, onRangeChange, points = [], 
   const reading = chart.coords[Math.min(selected ?? chart.coords.length - 1, chart.coords.length - 1)];
   return (
     <div className="bg-[#0D0A21]/80 backdrop-blur-2xl p-5 sm:p-6 rounded-3xl border border-white/10 shadow-xl flex flex-col gap-3">
-      <div className="flex items-center justify-between gap-2 border-b border-white/10 pb-2">
+      <div className="flex items-center justify-between flex-wrap gap-2 border-b border-white/10 pb-2">
         <h3 className="text-xs font-extrabold text-white uppercase tracking-widest">📈 Trend</h3>
         <div className="flex bg-black/40 p-0.5 rounded-full border border-white/10">
-          {['7d', '30d', '90d'].map((value) => <button key={value} type="button" aria-pressed={range === value} onClick={() => { setSelected(null); onRangeChange(value); }}
-            className={`px-2.5 py-1 text-[10px] font-bold rounded-full uppercase cursor-pointer ${range === value ? 'bg-purple-600 text-white' : 'text-white/60 hover:text-white'}`}>{value}</button>)}
+          {[{ value: '7d', label: 'Weekly (7 days)' }, { value: '30d', label: 'Monthly (30 days)' }, { value: '90d', label: 'Quarterly (90 days)' }].map(({ value, label }) => <button key={value} type="button" aria-pressed={range === value} onClick={() => { setSelected(null); onRangeChange(value); }}
+            className={`px-2.5 py-1 text-[10px] font-bold rounded-full cursor-pointer ${range === value ? 'bg-purple-600 text-white' : 'text-white/60 hover:text-white'}`}>{label}</button>)}
         </div>
       </div>
       {loading ? <div className="h-40 rounded-xl bg-white/5 animate-pulse" /> : error ? (

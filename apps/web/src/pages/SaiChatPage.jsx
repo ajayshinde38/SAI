@@ -1,3 +1,4 @@
+import { INDIA_SUPPORT } from '@sai/shared';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowDown,
@@ -10,6 +11,7 @@ import {
   MessageSquare,
   Mic,
   Pencil,
+  Paperclip,
   RefreshCw,
   Search,
   Send,
@@ -25,27 +27,22 @@ import AmbientSkyBackground from '../components/AmbientSkyBackground';
 import ToastBanner from '../components/ToastBanner';
 import TwinCosmosBackground from '../components/TwinCosmosBackground';
 import TwinTaskResult from '../components/TwinTaskResult';
+import MatrixTwinAvatar from '../components/MatrixTwinAvatar';
+import { useProfilePhoto } from '../hooks/useProfilePhoto';
 import { useAmbient } from '../context/AmbientContext';
 import { useAppAuth } from '../context/AuthWrapper';
 import { apiClient } from '../lib/api';
 import { streamSsePost } from '../lib/sse';
 import { renderMarkdown } from '../utils/markdown';
 import { analyzeMoodForWeather } from '../utils/sky';
+import { shouldUseTwinTaskMode } from '../utils/twinComposer';
+import { appendTwinProgress, requestTaskAlertPermission, sendTaskCompletionAlert } from '../utils/twinExecution';
 
 const LOCAL_SAI_GREETING =
   'Namaste 🙏 I\'m SAI — here to enrich your personal "i" — Insights as you move from Point A to Point B.';
 
 const TWIN_GREETING =
   "Hello! I'm your Digital Twin. Ask me anything — I can create files, write code, analyze data, and more.";
-
-const TASK_INTENT_RE =
-  /\b(create|generate|write|build|make|export|download|analyze|analyse)\b.*\b(file|files|csv|json|code|script|html|presentation|slides|deck|markdown|report|data|python|javascript|typescript|sql)\b/i;
-
-function shouldUseTwinTaskMode(text, hasAttachment, currentTwinSubMode) {
-  if (currentTwinSubMode === 'task' || hasAttachment) return 'task';
-  if (TASK_INTENT_RE.test(text)) return 'task';
-  return currentTwinSubMode;
-}
 
 const MAX_MESSAGE_CHARS = 4000;
 
@@ -67,10 +64,11 @@ function makeUuid() {
 }
 
 export default function SaiChatPage({ initialMode }) {
+  const { avatarUrl: twinAvatarUrl } = useProfilePhoto();
   const navigate = useNavigate();
   const location = useLocation();
   const { sessionId: routeSessionId } = useParams();
-  const { profile } = useAppAuth();
+  const { user, profile } = useAppAuth();
   const { solarState, weatherState, setWeatherState, chatMode, setChatMode, toggleChatMode } = useAmbient();
 
   const isTwinMode = chatMode === 'twin';
@@ -115,9 +113,10 @@ export default function SaiChatPage({ initialMode }) {
 
   const [twinState, setTwinState] = useState(null);
   const [twinUnavailable, setTwinUnavailable] = useState(false);
-  const [twinSubMode, setTwinSubMode] = useState('reflect');
+  const attachmentInputRef = useRef(null);
   const [attachment, setAttachment] = useState(null);
-  const [taskProgress, setTaskProgress] = useState('');
+  const taskAlertIdsRef = useRef(new Set());
+  const terminalTaskStatesRef = useRef(new Map());
 
   const [welcomeActions, setWelcomeActions] = useState([]);
   const [crisisActive, setCrisisActive] = useState(false);
@@ -388,6 +387,16 @@ export default function SaiChatPage({ initialMode }) {
     navigate('/chat', { replace: true });
   };
 
+  const enableTaskAlert = async (id) => {
+    const permission = await requestTaskAlertPermission();
+    if (permission !== 'enabled') return permission;
+    const terminal = terminalTaskStatesRef.current.get(id);
+    if (terminal === 'completed') return sendTaskCompletionAlert(id) ? 'enabled' : 'unavailable';
+    if (terminal) return 'unavailable';
+    taskAlertIdsRef.current.add(id);
+    return 'enabled';
+  };
+
   const runStream = async (endpoint, payload, restoreTextOnFail, targetMode = isTwinMode ? 'twin' : 'sai') => {
     const controller = new AbortController();
     abortRef.current = controller;
@@ -397,9 +406,19 @@ export default function SaiChatPage({ initialMode }) {
     autoScrollRef.current = true;
 
     const streamingMsgId = `stream_${Date.now()}`;
+    const isTask = targetMode === 'twin' && payload.mode === 'task';
+    let taskOutputReceived = false;
+    const finishExecution = (state, error) => {
+      if (!isTask || terminalTaskStatesRef.current.has(streamingMsgId)) return;
+      terminalTaskStatesRef.current.set(streamingMsgId, state);
+      if (state !== 'completed') taskAlertIdsRef.current.delete(streamingMsgId);
+      setThreadMessages(targetMode, (prev) => prev.map((message) => message.execution?.id === streamingMsgId
+        ? { ...message, execution: { ...message.execution, state, error, finishedAt: Date.now() } } : message));
+    };
     setThreadMessages(targetMode, (prev) => [
       ...prev,
-      { id: streamingMsgId, role: 'assistant', content: '', status: 'complete' },
+      { id: streamingMsgId, role: 'assistant', content: '', status: 'complete',
+        ...(isTask ? { execution: { id: streamingMsgId, startedAt: Date.now(), state: 'running', events: [] } } : {}) },
     ]);
 
     let activeSid = threads[targetMode].sessionId;
@@ -410,8 +429,9 @@ export default function SaiChatPage({ initialMode }) {
         payload,
         {
           onEvent: (event, data) => {
-            if (event === 'progress') {
-              setTaskProgress(data?.label || 'Working');
+            if (event === 'progress' && isTask) {
+              setThreadMessages(targetMode, (prev) => prev.map((message) => message.execution?.id === streamingMsgId
+                ? { ...message, execution: appendTwinProgress(message.execution, data) } : message));
             }
           },
           onSession: ({ sessionId: sid }) => {
@@ -424,9 +444,11 @@ export default function SaiChatPage({ initialMode }) {
           onSafety: ({ level }) => {
             if (level === 'crisis') {
               setCrisisActive(true);
+              finishExecution('cancelled', 'Task paused to provide a support response.');
             }
           },
           onToken: ({ t }) => {
+            if (isTask && parseTwinTask(t)) taskOutputReceived = true;
             setAwaitingFirstToken(false);
             setThreadMessages(targetMode, (prev) =>
               prev.map((m) =>
@@ -436,7 +458,11 @@ export default function SaiChatPage({ initialMode }) {
           },
           onDone: ({ messageId }) => {
             setAwaitingFirstToken(false);
-            setTaskProgress('');
+            finishExecution(controller.signal.aborted ? 'cancelled' : taskOutputReceived ? 'completed' : 'cancelled',
+              taskOutputReceived ? undefined : 'No task result was produced; see the Twin reply.');
+            if (terminalTaskStatesRef.current.get(streamingMsgId) === 'completed' && taskAlertIdsRef.current.delete(streamingMsgId)) {
+              sendTaskCompletionAlert(streamingMsgId);
+            }
             if (messageId) {
               setThreadMessages(targetMode, (prev) =>
                 prev.map((m) => (m.id === streamingMsgId ? { ...m, id: messageId } : m))
@@ -446,10 +472,10 @@ export default function SaiChatPage({ initialMode }) {
           },
           onError: ({ message }) => {
             setAwaitingFirstToken(false);
-            setTaskProgress('');
+            finishExecution('failed', message);
             setChatError(message);
             setThreadMessages(targetMode, (prev) =>
-              prev.filter((m) => m.id !== streamingMsgId || m.content.length > 0)
+              prev.filter((m) => m.id !== streamingMsgId || m.content.length > 0 || m.execution)
             );
             if (restoreTextOnFail) setInputText(restoreTextOnFail);
           },
@@ -457,17 +483,18 @@ export default function SaiChatPage({ initialMode }) {
         controller.signal
       );
     } catch (err) {
+      finishExecution(controller.signal.aborted ? 'cancelled' : 'failed', controller.signal.aborted ? 'Task stopped.' : err?.message);
       if (!controller.signal.aborted) {
         setChatError(err?.message || 'Failed to send message.');
         setThreadMessages(targetMode, (prev) =>
-          prev.filter((m) => m.id !== streamingMsgId || m.content.length > 0)
+          prev.filter((m) => m.id !== streamingMsgId || m.content.length > 0 || m.execution)
         );
         if (restoreTextOnFail) setInputText(restoreTextOnFail);
       }
     } finally {
       setIsStreaming(false);
       setAwaitingFirstToken(false);
-      setTaskProgress('');
+      finishExecution(controller.signal.aborted ? 'cancelled' : 'failed', controller.signal.aborted ? 'Task stopped.' : 'Connection closed before task completion. Please retry.');
       abortRef.current = null;
       if (activeSid) {
         void fetchSessions(null, false);
@@ -491,13 +518,10 @@ export default function SaiChatPage({ initialMode }) {
 
     const modeKey = isTwinMode ? 'twin' : 'sai';
     const effectiveTwinSubMode = isTwinMode
-      ? shouldUseTwinTaskMode(trimmed, Boolean(attachment), twinSubMode)
+      ? shouldUseTwinTaskMode(trimmed, Boolean(attachment))
       : 'reflect';
 
-    if (isTwinMode) {
-      if (effectiveTwinSubMode !== twinSubMode) setTwinSubMode(effectiveTwinSubMode);
-      setTaskProgress(effectiveTwinSubMode === 'task' ? 'Preparing your task' : '');
-    } else {
+    if (!isTwinMode) {
       const moodUpdate = analyzeMoodForWeather(trimmed, weatherState, neutralStreak);
       setWeatherState(moodUpdate.weatherState);
       setNeutralStreak(moodUpdate.neutralStreak);
@@ -532,7 +556,8 @@ export default function SaiChatPage({ initialMode }) {
     setIsStreaming(false);
     setAwaitingFirstToken(false);
     setMessages((prev) =>
-      prev.map((m, i) => (i === prev.length - 1 && m.role === 'assistant' ? { ...m, status: 'partial' } : m))
+      prev.map((m, i) => (i === prev.length - 1 && m.role === 'assistant'
+        ? { ...m, status: 'partial', ...(m.execution ? { execution: { ...m.execution, state: 'cancelled', finishedAt: Date.now() } } : {}) } : m))
     );
   };
 
@@ -836,8 +861,8 @@ export default function SaiChatPage({ initialMode }) {
               textAlign: 'center',
             }}
           >
-            Immediate support (India): <strong>Tele-MANAS 14416</strong> (1-800-891-4416) •{' '}
-            <strong>Emergency 112</strong> • Outside India: <strong>findahelpline.com</strong>
+            Immediate support (India): <a href={INDIA_SUPPORT.mentalHealthHref} className="underline">Tele-MANAS {INDIA_SUPPORT.mentalHealthPhone}</a> •{' '}
+            <a href={INDIA_SUPPORT.emergencyHref} className="underline">Emergency {INDIA_SUPPORT.emergencyPhone}</a> • Outside India: local emergency services
           </div>
         )}
 
@@ -859,7 +884,7 @@ export default function SaiChatPage({ initialMode }) {
                     style={{
                       overflow: 'hidden',
                       border: isTwinMode
-                        ? '1.5px solid rgba(168, 85, 247, 0.55)'
+                        ? '1.5px solid rgba(52, 211, 153, 0.55)'
                         : '1.5px solid rgba(255, 255, 255, 0.35)',
                       display: 'flex',
                       alignItems: 'center',
@@ -868,11 +893,14 @@ export default function SaiChatPage({ initialMode }) {
                       padding: isTwinMode ? 0 : 4,
                     }}
                   >
-                    <img
+                    {isTwinMode ? <MatrixTwinAvatar
+                      avatarUrl={twinAvatarUrl} alt="Digital Twin"
+                      filterMode={twinState?.profile?.filter || 'dramatic'}
+                      auraIntensity={twinState?.profile?.auraIntensity ?? 85}
+                      sizeClass="w-full h-full rounded-full" compact
+                    /> : <img
                       src={
-                        isTwinMode
-                          ? twinState?.profile?.avatarUrl || '/icons/twin-icon.png'
-                          : '/icons/sai-icon.svg'
+                        '/icons/sai-icon.svg'
                       }
                       alt={isTwinMode ? 'Digital Twin' : 'SAI'}
                       style={{
@@ -880,7 +908,7 @@ export default function SaiChatPage({ initialMode }) {
                         height: '100%',
                         objectFit: isTwinMode ? 'cover' : 'contain',
                       }}
-                    />
+                    />}
                   </div>
                 )}
 
@@ -890,7 +918,8 @@ export default function SaiChatPage({ initialMode }) {
                       <TwinTaskResult
                         content={msg.content}
                         pending={isLastAi && isStreaming}
-                        progress={taskProgress}
+                        execution={msg.execution}
+                        onEnableAlert={enableTaskAlert}
                       />
                     ) : msg.content ? (
                       <div dangerouslySetInnerHTML={{ __html: renderMarkdown(msg.content) }} />
@@ -1055,85 +1084,10 @@ export default function SaiChatPage({ initialMode }) {
         )}
 
         <footer className="input-footer">
-          {isTwinMode && (
-            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', marginBottom: 4 }}>
-              {[['reflect', 'Reflect together'], ['task', 'Create & analyze']].map(([value, label]) => (
-                <button
-                  type="button"
-                  key={value}
-                  disabled={isStreaming}
-                  aria-pressed={twinSubMode === value}
-                  onClick={() => setTwinSubMode(value)}
-                  style={{
-                    padding: '6px 12px',
-                    borderRadius: 16,
-                    border: `1px solid ${twinSubMode === value ? '#a855f7' : 'rgba(255,255,255,0.2)'}`,
-                    background: twinSubMode === value ? 'rgba(168, 85, 247, 0.22)' : 'rgba(0,0,0,0.3)',
-                    color: twinSubMode === value ? '#e9d5ff' : '#cbd5e1',
-                    cursor: 'pointer',
-                    fontSize: 12,
-                  }}
-                >
-                  {label}
-                </button>
-              ))}
-              <label style={{ fontSize: 12, color: '#cbd5e1', cursor: 'pointer', marginLeft: 4 }}>
-                ＋ Attach text / CSV
-                <input
-                  type="file"
-                  accept=".txt,.md,.csv,.json,.js,.ts,.py,.html,.css,.sql"
-                  disabled={isStreaming}
-                  style={{ display: 'none' }}
-                  onChange={async (event) => {
-                    const file = event.target.files?.[0];
-                    event.target.value = '';
-                    if (!file) return;
-                    if (file.size > 24_000 || file.name.length > 100) {
-                      setChatError('Use a text file up to 24 KB with a filename under 100 characters.');
-                      return;
-                    }
-                    try {
-                      const content = await file.text();
-                      if (!content.trim()) throw new Error('The file is empty.');
-                      setAttachment({ name: file.name, content });
-                      setTwinSubMode('task');
-                    } catch (err) {
-                      setChatError(err.message || 'Could not read file.');
-                    }
-                  }}
-                />
-              </label>
-              {attachment && (
-                <button
-                  type="button"
-                  disabled={isStreaming}
-                  onClick={() => setAttachment(null)}
-                  style={{ fontSize: 11, color: '#e9d5ff', background: 'none', border: 'none', cursor: 'pointer' }}
-                >
-                  {attachment.name} ×
-                </button>
-              )}
-              {twinState && !twinState.consented && (
-                <button
-                  type="button"
-                  onClick={() => navigate('/digital-twin')}
-                  style={{
-                    marginLeft: 'auto',
-                    padding: '5px 12px',
-                    borderRadius: 12,
-                    border: '1px solid rgba(168, 85, 247, 0.5)',
-                    background: 'rgba(168, 85, 247, 0.2)',
-                    color: '#f3e8ff',
-                    fontSize: 11.5,
-                    fontWeight: 600,
-                    cursor: 'pointer',
-                  }}
-                >
-                  Enable Digital Twin →
-                </button>
-              )}
-            </div>
-          )}
+          {isTwinMode && attachment && <button type="button" disabled={isStreaming} onClick={() => setAttachment(null)}
+            className="mb-2 text-xs text-purple-200 cursor-pointer" aria-label="Remove attachment">{attachment.name} ×</button>}
+          {isTwinMode && twinState && !twinState.consented && <button type="button" onClick={() => navigate('/digital-twin')}
+            className="mb-2 text-xs text-purple-200 underline cursor-pointer">Enable Digital Twin</button>}
           <div
             className="composer-row"
             style={{
@@ -1171,19 +1125,51 @@ export default function SaiChatPage({ initialMode }) {
                 />
               </span>
               <span className="chat-mode-toggle-slot">
-                <img
-                  src="/icons/twin-icon.png"
-                  alt="Digital Twin"
-                  draggable={false}
-                  style={{
+                <span style={{
+                    width: 26,
+                    height: 26,
+                    display: 'block',
                     opacity: isTwinMode ? 1 : 0.48,
                     transform: isTwinMode ? 'scale(1.06)' : 'scale(0.88)',
-                    filter: isTwinMode ? 'drop-shadow(0 0 6px rgba(255,255,255,0.75))' : 'none',
-                  }}
-                />
+                    transition: 'opacity 0.3s ease, transform 0.3s ease',
+                  }}>
+                  <MatrixTwinAvatar avatarUrl={twinAvatarUrl} alt="Digital Twin"
+                    filterMode={twinState?.profile?.filter || 'dramatic'}
+                    auraIntensity={twinState?.profile?.auraIntensity ?? 85}
+                    sizeClass="w-full h-full rounded-full" compact />
+                </span>
               </span>
             </button>
 
+            {isTwinMode && <>
+              <button type="button" aria-label="Attach file" title="Attach file" disabled={isStreaming}
+                onClick={() => attachmentInputRef.current?.click()}
+                className="shrink-0 w-10 h-10 rounded-full border border-purple-300/25 bg-black/25 text-purple-100 hover:bg-purple-500/20 flex items-center justify-center cursor-pointer disabled:opacity-40">
+                <Paperclip size={20} />
+              </button>
+                <input ref={attachmentInputRef} aria-label="Choose attachment"
+                  type="file"
+                  accept=".txt,.md,.csv,.json,.js,.ts,.py,.html,.css,.sql"
+                  disabled={isStreaming}
+                  style={{ display: 'none' }}
+                  onChange={async (event) => {
+                    const file = event.target.files?.[0];
+                    event.target.value = '';
+                    if (!file) return;
+                    if (file.size > 24_000 || file.name.length > 100) {
+                      setChatError('Use a text file up to 24 KB with a filename under 100 characters.');
+                      return;
+                    }
+                    try {
+                      const content = await file.text();
+                      if (!content.trim()) throw new Error('The file is empty.');
+                      setAttachment({ name: file.name, content });
+                    } catch (err) {
+                      setChatError(err.message || 'Could not read file.');
+                    }
+                  }}
+                />
+            </>}
             <form className="input-capsule" onSubmit={handleSend} style={{ flex: 1, minWidth: 0 }}>
             <textarea
               rows={1}
@@ -1194,9 +1180,7 @@ export default function SaiChatPage({ initialMode }) {
                     ? 'Digital Twin is working...'
                     : 'SAI is reflecting...'
                   : isTwinMode
-                    ? twinSubMode === 'task'
-                      ? 'Describe the file, code, presentation, or analysis you need…'
-                      : 'Ask your Digital Twin anything...'
+                    ? 'Ask your Digital Twin anything...'
                     : 'Share what is on your mind...'
               }
               value={inputText}

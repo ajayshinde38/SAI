@@ -1,13 +1,17 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate } from 'react-router-dom';
 import AuroraBackground from '../components/AuroraBackground';
 import { InputField } from '../components/FormControls';
 import ToastBanner from '../components/ToastBanner';
+import ProfilePhoto from '../components/ProfilePhoto';
 import { useAppAuth } from '../context/AuthWrapper';
 import { apiClient } from '../lib/api';
+import { DEFAULT_TIMEZONE, normalizeProfileTimezone, profileTimezones } from '../utils/profilePreferences';
+import { getProfileFullName } from '../utils/userDisplay';
+import { Download, LogOut, Trash2, RefreshCw, ShieldCheck } from 'lucide-react';
 
-const CONSENT_VERSION = '2026-12';
+const CONSENT_VERSION = '2026-12-profile-v2';
 const LANGUAGE_OPTIONS = [
   { id: 'en', label: 'English' },
   { id: 'hi', label: 'हिन्दी' },
@@ -18,23 +22,26 @@ const LANGUAGE_OPTIONS = [
 const TOGGLEABLE_CONSENTS = [
   {
     kind: 'chat_analysis',
-    label: 'Conversation Telemetry Analysis',
-    desc: 'Allow SAI to analyze completed sessions to build your Life Dashboard.',
+    label: 'Update my Life Dashboard',
+    desc: 'Use my chats to create reflection scores and insights. I can switch this off at any time.',
   },
   {
     kind: 'twin',
-    label: 'Digital Twin Workspace',
-    desc: 'Enable Soul Card computation and Digital Twin reflective chat.',
+    label: 'Personalise my Digital Twin',
+    desc: 'Use my saved profile, memories, and insights for Twin conversations and tasks.',
   },
 ];
 
 export default function SettingsPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const { profile, consents, refreshProfile, signOut } = useAppAuth();
+  const { profile, consents, refreshProfile, signOut, user, isSignedIn } = useAppAuth();
 
-  const [displayName, setDisplayName] = useState(profile?.displayName || '');
-  const [timezone, setTimezone] = useState(profile?.timezone || 'Asia/Kolkata');
+  const resolvedFullName = getProfileFullName(profile, user);
+  const [displayName, setDisplayName] = useState(resolvedFullName);
+  const [nameEdited, setNameEdited] = useState(false);
+  const [timezone, setTimezone] = useState(normalizeProfileTimezone(profile?.timezone));
+  const timezones = useMemo(profileTimezones, []);
   const [language, setLanguage] = useState(profile?.language || 'en');
   const [deleteText, setDeleteText] = useState('');
   const [editingId, setEditingId] = useState(null);
@@ -48,26 +55,34 @@ export default function SettingsPage() {
 
   useEffect(() => {
     if (profile) {
-      setDisplayName(profile.displayName || '');
-      setTimezone(profile.timezone || 'Asia/Kolkata');
+      setTimezone(normalizeProfileTimezone(profile.timezone));
       setLanguage(profile.language || 'en');
     }
   }, [profile]);
 
+  useEffect(() => {
+    if (!nameEdited) setDisplayName(resolvedFullName);
+  }, [resolvedFullName, nameEdited]);
+
   const memoryQuery = useQuery({
-    queryKey: ['memory'],
+    queryKey: ['memory', user?.id],
     queryFn: () => apiClient.listMemory(),
+    enabled: Boolean(isSignedIn && user?.id),
+    refetchInterval: editingId ? false : 15_000,
+    refetchIntervalInBackground: false,
+    refetchOnWindowFocus: true,
   });
 
   const saveProfileMutation = useMutation({
     mutationFn: () =>
       apiClient.patchMe({
-        displayName: displayName.trim(),
+        displayName: getProfileFullName({ displayName }, null),
         timezone: timezone.trim(),
         language,
       }),
     onSuccess: async () => {
       await refreshProfile();
+      setNameEdited(false);
       showToast('Profile settings saved.');
     },
     onError: (err) => showToast(err?.message || 'Failed to save profile.'),
@@ -90,6 +105,7 @@ export default function SettingsPage() {
       queryClient.invalidateQueries({ queryKey: ['memory'] });
       showToast('Memory updated.');
     },
+    onError: (err) => showToast(err?.message || 'Could not update this memory.'),
   });
 
   const deleteMemoryMutation = useMutation({
@@ -98,6 +114,7 @@ export default function SettingsPage() {
       queryClient.invalidateQueries({ queryKey: ['memory'] });
       showToast('Memory item removed.');
     },
+    onError: (err) => showToast(err?.message || 'Could not delete this memory.'),
   });
 
   const forgetAllMutation = useMutation({
@@ -106,6 +123,7 @@ export default function SettingsPage() {
       queryClient.invalidateQueries({ queryKey: ['memory'] });
       showToast('All memories, insights, and summaries cleared.');
     },
+    onError: (err) => showToast(err?.message || 'Could not clear saved memories.'),
   });
 
   const deleteAccountMutation = useMutation({
@@ -141,7 +159,7 @@ export default function SettingsPage() {
       <ToastBanner message={toastMsg} />
       <div className="register-container" style={{ maxWidth: 640 }}>
         <div className="register-header">
-          <h1 className="register-header-title">SETTINGS &amp; PRIVACY</h1>
+          <h1 className="register-header-title">USER PROFILE</h1>
           <span className="register-header-divider">— ✦ —</span>
           <p className="register-header-subtitle">Profile, Consents &amp; Memory Control</p>
         </div>
@@ -149,49 +167,65 @@ export default function SettingsPage() {
         {/* Profile */}
         <div className="register-form-card" style={{ marginBottom: 20 }}>
           <h2 className="register-step-title" style={{ fontSize: 18, marginBottom: 12 }}>
-            Profile Preferences
+            Personalisation
           </h2>
+          <div className="flex items-center gap-4 mb-5">
+            <ProfilePhoto size={72} />
+            <div>
+              <p className="text-sm text-white font-semibold">Profile photo</p>
+              <p className="text-xs text-white/55 mt-1">Click your photo to change it everywhere: seeker card, Digital Twin, and Settings.</p>
+              <p className="text-xs text-emerald-200/70 mt-2">Your Digital Twin uses an agent-inspired visual theme to enhance your experience, while your profile keeps the original photo.</p>
+            </div>
+          </div>
           <InputField
             label="✧ DISPLAY NAME"
             value={displayName}
-            onChangeText={setDisplayName}
-            placeholder="Your name"
+            onChangeText={(value) => { setNameEdited(true); setDisplayName(value); }}
+            placeholder="Your full name"
           />
-          <InputField
-            label="🌐 TIMEZONE"
-            value={timezone}
-            onChangeText={setTimezone}
-            placeholder="Asia/Kolkata"
-          />
+          <p className="text-xs text-white/55 -mt-2 mb-5">Enter your full name. We add “Seeker” before it in the app to personalise your experience; it is a display title, not part of your saved name.</p>
+          <div className="mb-5">
+            <label htmlFor="profile-timezone" className="gender-picker-label">TIME ZONE</label>
+            <select id="profile-timezone" value={timezone} onChange={(event) => setTimezone(event.target.value)}
+              className="w-full rounded-xl border border-white/10 bg-[#1b192a] px-4 py-3 text-sm text-white focus:outline-none focus:border-purple-300/60">
+              {!timezones.includes(timezone) && <option value={timezone}>{timezone.replaceAll('_', ' ')}</option>}
+              {timezones.map((zone) => <option key={zone} value={zone}>{zone === DEFAULT_TIMEZONE ? 'India · IST (UTC+05:30) — default' : zone.replaceAll('_', ' ')}</option>)}
+            </select>
+            <p className="text-xs text-white/50 mt-2">India is the default. Choose another time zone for your dashboard dates and times.</p>
+          </div>
           <div className="gender-picker-container">
-            <label className="gender-picker-label">✦ LANGUAGE</label>
-            <div className="gender-options-row">
+            <label className="gender-picker-label">DEFAULT REPLY LANGUAGE</label>
+            <div className="gender-options-row" role="radiogroup" aria-label="Default reply language">
               {LANGUAGE_OPTIONS.map((opt) => (
                 <button
                   key={opt.id}
                   type="button"
+                  role="radio"
+                  aria-checked={language === opt.id}
                   className={`gender-option-btn ${language === opt.id ? 'selected' : ''}`}
                   onClick={() => setLanguage(opt.id)}
                 >
-                  <span>{opt.label}</span>
+                  <span>{opt.label}{language === opt.id ? ' ✓' : ''}</span>
                 </button>
               ))}
             </div>
+            <p className="text-xs text-white/60 mt-2">Default replies: <strong className="text-purple-200">{LANGUAGE_OPTIONS.find((option) => option.id === language)?.label}</strong>. English is suggested. You can request another language in a conversation; save to apply this preference.</p>
           </div>
           <button
             className="register-primary-btn"
             onClick={() => saveProfileMutation.mutate()}
             disabled={saveProfileMutation.isPending}
           >
-            {saveProfileMutation.isPending ? 'Saving...' : 'Save Profile'}
+            {saveProfileMutation.isPending ? 'Saving…' : 'Save personalisation'}
           </button>
         </div>
 
         {/* Consents */}
         <div className="register-form-card" style={{ marginBottom: 20 }}>
           <h2 className="register-step-title" style={{ fontSize: 18, marginBottom: 12 }}>
-            Privacy Consents
+            <span className="inline-flex items-center gap-2"><ShieldCheck size={18} />Privacy Consents</span>
           </h2>
+          <p className="text-xs text-white/60 mb-4">Optional choices, off until you enable them. Switching off stops new use of that feature; it does not delete earlier records.</p>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
             {TOGGLEABLE_CONSENTS.map((item) => {
               const granted = consents?.[item.kind]?.granted === true;
@@ -216,6 +250,9 @@ export default function SettingsPage() {
                   </div>
                   <input
                     type="checkbox"
+                    role="switch"
+                    aria-label={item.label}
+                    aria-checked={granted}
                     checked={granted}
                     disabled={toggleConsentMutation.isPending}
                     onChange={(e) =>
@@ -226,6 +263,7 @@ export default function SettingsPage() {
               );
             })}
           </div>
+          <p className="text-xs text-white/50 mt-4">Ordinary chats still store messages and may save useful memories for future replies. Review or remove those below. Read the <Link to="/privacy" className="text-cyan-200 underline">privacy notice</Link> for the data used and your choices.</p>
         </div>
 
         {/* What SAI remembers */}
@@ -254,11 +292,17 @@ export default function SettingsPage() {
             )}
           </div>
 
+          <div className="flex items-center justify-between gap-3 mb-3 text-[11px] text-white/50">
+            <span>{memoryQuery.isFetching ? 'Updating saved memories…' : 'Refreshes every 15 seconds while this page is open'}</span>
+            <button type="button" onClick={() => void memoryQuery.refetch()} disabled={memoryQuery.isFetching}
+              className="inline-flex items-center gap-1 text-cyan-200 cursor-pointer disabled:opacity-40"><RefreshCw size={12} />Refresh</button>
+          </div>
+
           {memoryQuery.isLoading ? (
             <p style={{ fontSize: 13, color: '#9ca3af' }}>Loading memories...</p>
           ) : memoryQuery.isError ? (
             <p style={{ fontSize: 13, color: '#ff4d4d' }}>
-              Could not load memory items. Please try again.
+              Could not load saved memories. Use Refresh to try again.
             </p>
           ) : memories.length === 0 ? (
             <p style={{ fontSize: 13, color: '#9ca3af' }}>
@@ -358,16 +402,18 @@ export default function SettingsPage() {
               disabled={exportDataMutation.isPending}
               onClick={() => exportDataMutation.mutate()}
             >
-              {exportDataMutation.isPending ? 'Preparing Export...' : 'Export My Data (JSON)'}
+              <span className="inline-flex items-center gap-2"><Download size={16} />{exportDataMutation.isPending ? 'Preparing download…' : 'Download my data · JSON'}</span>
             </button>
+            <p className="text-xs text-white/50">A structured copy of your account data, chats, saved memories, and app records. Store the file privately.</p>
             <button
               type="button"
               className="register-secondary-btn"
               style={{ marginTop: 0 }}
-              onClick={() => void signOut('global')}
+              onClick={() => void signOut()}
             >
-              Sign Out Everywhere
+              <span className="inline-flex items-center gap-2"><LogOut size={16} />Sign out</span>
             </button>
+            <p className="text-xs text-white/50">End your current browser session. Your saved account data stays available when you sign in again.</p>
           </div>
 
           <div
@@ -378,7 +424,7 @@ export default function SettingsPage() {
             }}
           >
             <InputField
-              label="⚠ TYPE DELETE TO PERMANENTLY DELETE ACCOUNT"
+              label="TYPE DELETE TO REQUEST PERMANENT ACCOUNT DELETION"
               value={deleteText}
               onChangeText={setDeleteText}
               placeholder="DELETE"
@@ -393,8 +439,9 @@ export default function SettingsPage() {
               disabled={deleteText !== 'DELETE' || deleteAccountMutation.isPending}
               onClick={() => deleteAccountMutation.mutate()}
             >
-              {deleteAccountMutation.isPending ? 'Deleting Account...' : 'Delete My Account'}
+              <span className="inline-flex items-center gap-2"><Trash2 size={16} />{deleteAccountMutation.isPending ? 'Submitting request…' : 'Request account deletion'}</span>
             </button>
+            <p className="text-xs text-white/50 mt-2">This removes your account and associated app records after the request is processed. It is not instant and cannot be undone once completed. Download a copy first if needed.</p>
           </div>
 
           <div
@@ -413,10 +460,10 @@ export default function SettingsPage() {
               Methodology
             </Link>
             <Link to="/terms" style={{ color: '#00e5ff' }}>
-              Terms (Draft)
+              Terms
             </Link>
             <Link to="/privacy" style={{ color: '#00e5ff' }}>
-              Privacy (Draft)
+              Privacy notice
             </Link>
             <Link to="/crisis" style={{ color: '#f87171' }}>
               Crisis Resources

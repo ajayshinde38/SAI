@@ -1,15 +1,17 @@
 import {
-  computeEnergy,
   computeLifeScore,
+  applyLifeScoreModel,
+  LIFE_SCORE_VERSION,
   groupMaslow8To5,
   mergeMetric,
   selectWeakChakras,
-  type MetricScore,
   type TelemetryLatestResponse,
 } from '@sai/shared';
 import type { AppEnv } from '../../config/env.js';
 import { computeOverallConfidence } from './compute.js';
 import { mergeMaslowFactors, scoreMaslowFactors } from './maslow.js';
+import { deriveHumanEnergy, mergeHumanEnergyInputs } from './humanEnergy.js';
+import { mergeWorldProblem } from './worldProblems.js';
 
 function dedupeStrings(incoming: string[], previous: string[], limit = 5): string[] {
   const seen = new Set<string>();
@@ -36,15 +38,18 @@ export function mergeTelemetrySnapshots(
 ): TelemetryLatestResponse {
   if (!previous) {
     return {
-      ...incoming,
+      ...applyLifeScoreModel(incoming),
       sessionsAnalyzed: Math.max(1, incoming.sessionsAnalyzed),
     };
   }
 
+  previous = applyLifeScoreModel(previous);
+  incoming = applyLifeScoreModel(incoming);
+
   const world = {
-    business: mergeMetric(previous.world.business, incoming.world.business),
-    family: mergeMetric(previous.world.family, incoming.world.family),
-    friend: mergeMetric(previous.world.friend, incoming.world.friend),
+    business: mergeWorldProblem(previous.world.business, incoming.world.business),
+    family: mergeWorldProblem(previous.world.family, incoming.world.family),
+    friend: mergeWorldProblem(previous.world.friend, incoming.world.friend),
   };
 
   const maslow8 = {
@@ -89,17 +94,14 @@ export function mergeTelemetrySnapshots(
     ),
   };
 
-  const truth = mergeMetric(previous.karma.truth, incoming.karma.truth);
-  const consciousness = mergeMetric(previous.karma.consciousness, incoming.karma.consciousness);
-  const energyRes = computeEnergy(truth, consciousness, env.ENERGY_FORMULA);
-  const energy: MetricScore = {
-    score: energyRes.score,
-    confidence: energyRes.confidence,
-  };
+  // Always recompute from the source variables. Averaging E would violate E = T*C.
+  if (!incoming.humanEnergy) throw new Error('Recompute the incoming analysis with the Human Energy model before merging');
+  const energyRes = deriveHumanEnergy(mergeHumanEnergyInputs(previous.humanEnergy?.inputs, incoming.humanEnergy.inputs, maslow8, chakraScores), env);
+  const { truth, consciousness, energy } = energyRes;
 
   const weakChakras = selectWeakChakras(chakraScores);
   const maslow5 = groupMaslow8To5(maslow8);
-  const lifeScore = computeLifeScore(energy, world, maslow8, env.LIFE_SCORE_WEIGHTS);
+  const lifeScore = computeLifeScore({ truth, consciousness, energy }, world);
 
   const overallConfidence = computeOverallConfidence([
     truth,
@@ -115,9 +117,12 @@ export function mergeTelemetrySnapshots(
     asOf: incoming.asOf,
     analysisVersion: incoming.analysisVersion,
     formulaVersion: energyRes.formulaVersion,
+    humanEnergy: energyRes.details,
     overallConfidence,
-    earlyEstimate: overallConfidence < 40,
+    earlyEstimate: overallConfidence < 40 || energyRes.details.missingInputs.length > 0,
     lifeScore,
+    lifeScoreVersion: LIFE_SCORE_VERSION,
+    worldScoreMeaning: 'problem_severity',
     world,
     karma: { truth, consciousness, energy },
     maslow8,

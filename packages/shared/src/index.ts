@@ -5,4 +5,6 @@ export * from './schemas/api.js';
 export * from './schemas/telemetry.js';
 export * from './schemas/twinTask.js';
 export * from './logic/formula.js';
+export * from './logic/humanEnergy.js';
 export * from './logic/twin.js';
+export * from './constants/support.js';

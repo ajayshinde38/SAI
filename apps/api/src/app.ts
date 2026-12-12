@@ -57,7 +57,7 @@ export function createApp(env: AppEnv): Express {
   );
   app.use((req, res, next) => {
     const parser = express.json({
-      limit: req.path === '/api/v1/twin/avatar' ? '3mb' : BODY_LIMITS.default,
+      limit: ['/api/v1/twin/avatar', '/api/v1/me/avatar'].includes(req.path) ? '3mb' : BODY_LIMITS.default,
     });
     parser(req, res, next);
   });

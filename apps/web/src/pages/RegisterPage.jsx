@@ -3,6 +3,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import AuroraBackground from '../components/AuroraBackground';
 import { InputField, StepIndicator } from '../components/FormControls';
 import ToastBanner from '../components/ToastBanner';
+import BrandMark from '../components/BrandMark';
 import { useAppAuth } from '../context/AuthWrapper';
 import { apiClient } from '../lib/api';
 
@@ -17,11 +18,7 @@ const LANGUAGE_OPTIONS = [
 ];
 
 function getDefaultTimezone() {
-  try {
-    return Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Kolkata';
-  } catch {
-    return 'Asia/Kolkata';
-  }
+  return 'Asia/Kolkata';
 }
 
 function loadDraft() {
@@ -56,7 +53,7 @@ export default function RegisterPage() {
   const [consents, setConsents] = useState(() => ({
     terms: Boolean(draft?.consents?.terms),
     privacy: Boolean(draft?.consents?.privacy),
-    chatAnalysis: draft?.consents?.chatAnalysis ?? true,
+    chatAnalysis: draft?.consents?.chatAnalysis ?? false,
   }));
   const [errors, setErrors] = useState({});
 
@@ -188,9 +185,9 @@ export default function RegisterPage() {
     <AuroraBackground>
       <ToastBanner message={toastMsg} />
       <div className="register-container">
-        <div className="register-header">
-          <img src="/logo.png" alt="Kaal Quant Logo" className="register-logo-img" />
-          <h1 className="register-header-title">KAAL QUANT</h1>
+        <div className="register-header entry-brand-glass">
+          <BrandMark size={96} />
+          <h1 className="register-header-title" style={{ fontSize: 'clamp(20px, 5vw, 26px)', letterSpacing: '1.8px', textAlign: 'center' }}>KAAL QUANT SIGN UP</h1>
           <span className="register-header-divider">— ✦ —</span>
           <p className="register-header-subtitle">Begin Within</p>
         </div>
@@ -382,8 +379,7 @@ export default function RegisterPage() {
                   onChange={(e) => setConsents((c) => ({ ...c, chatAnalysis: e.target.checked }))}
                 />
                 <span>
-                  Allow SAI to analyze my conversations to build my Life Dashboard (Optional; can be
-                  revoked anytime in Settings)
+                  Update my Life Dashboard using my chats (Optional; switch off anytime in User Profile)
                 </span>
               </label>
 

@@ -1,8 +1,8 @@
 import {
   clampInt,
-  computeEnergy,
   computeLifeScore,
-  computeWeightedMetric,
+  LIFE_SCORE_VERSION,
+  evidenceBackedWorldProblems,
   groupMaslow8To5,
   selectWeakChakras,
   type MetricScore,
@@ -10,6 +10,7 @@ import {
   type TelemetryOutput,
 } from '@sai/shared';
 import type { AppEnv } from '../../config/env.js';
+import { createHumanEnergyInputs, deriveHumanEnergy } from './humanEnergy.js';
 
 export interface DerivedKarma {
   truth: MetricScore;
@@ -30,20 +31,6 @@ export function computeDerivedMetrics(
   asOfIso = new Date().toISOString(),
   sessionsAnalyzed = 1
 ): TelemetryLatestResponse {
-  const truth = computeWeightedMetric(
-    [validated.truth.Ti, validated.truth.Tw, validated.truth.Tk],
-    env.TRUTH_WEIGHTS
-  );
-  const consciousness = computeWeightedMetric(
-    [validated.consciousness.Ci, validated.consciousness.Cm, validated.consciousness.Cx],
-    env.CONSCIOUSNESS_WEIGHTS
-  );
-  const energyRes = computeEnergy(truth, consciousness, env.ENERGY_FORMULA);
-  const energy: MetricScore = {
-    score: energyRes.score,
-    confidence: energyRes.confidence,
-  };
-
   const chakraScores = {
     root: validated.chakras.root,
     sacral: validated.chakras.sacral,
@@ -56,19 +43,17 @@ export function computeDerivedMetrics(
 
   const weakChakras = selectWeakChakras(chakraScores);
   const maslow5 = groupMaslow8To5(validated.maslow);
-  const lifeScore = computeLifeScore(
-    energy,
-    validated.world_balance,
-    validated.maslow,
-    env.LIFE_SCORE_WEIGHTS
-  );
+  const energyRes = deriveHumanEnergy(createHumanEnergyInputs(validated, validated.maslow, chakraScores), env);
+  const { truth, consciousness, energy } = energyRes;
+  const world = evidenceBackedWorldProblems(validated.world_problems);
+  const lifeScore = computeLifeScore({ truth, consciousness, energy }, world);
 
   const overallConfidence = computeOverallConfidence([
     truth,
     consciousness,
-    validated.world_balance.business,
-    validated.world_balance.family,
-    validated.world_balance.friend,
+    world.business,
+    world.family,
+    world.friend,
     ...Object.values(chakraScores),
     ...Object.values(validated.maslow),
   ]);
@@ -77,14 +62,13 @@ export function computeDerivedMetrics(
     asOf: asOfIso,
     analysisVersion: validated.analysis_version,
     formulaVersion: energyRes.formulaVersion,
+    humanEnergy: energyRes.details,
     overallConfidence,
-    earlyEstimate: overallConfidence < 40,
+    earlyEstimate: overallConfidence < 40 || energyRes.details.missingInputs.length > 0,
     lifeScore,
-    world: {
-      business: validated.world_balance.business,
-      family: validated.world_balance.family,
-      friend: validated.world_balance.friend,
-    },
+    lifeScoreVersion: LIFE_SCORE_VERSION,
+    worldScoreMeaning: 'problem_severity',
+    world,
     karma: {
       truth,
       consciousness,

@@ -14,6 +14,7 @@ import { mockStore, type MockTwinProfile, type MockTwinSoulCard } from '../db/mo
 import { createUserClient, getServiceClient } from '../db/supabase.js';
 import { AppError } from '../middleware/error.js';
 import { hasConsent } from './consentService.js';
+import { randomUUID } from 'node:crypto';
 
 export type TwinFilter = 'none' | 'dramatic' | 'ethereal' | 'mystic';
 
@@ -224,11 +225,13 @@ export async function getTwinState(
   }
 
   const consented = await hasConsent(env, userId, 'twin', accessToken);
+  const lockedSoulCard: SoulCardDto = { unlocked: false, intuitiveAlignment: null, neuralFocus: null,
+    lifeScore: null, topChakra: null, tagline: null, asOf: null };
 
   if (env.USE_MOCK_DATA && !env.SUPABASE_URL) {
     const existing = mockStore.twinProfiles.get(userId) ?? null;
-    const soulCard = await computeSoulCard(env, userId, accessToken, existing?.soulCard ?? null);
-    if (existing) {
+    const soulCard = consented ? await computeSoulCard(env, userId, accessToken, existing?.soulCard ?? null) : lockedSoulCard;
+    if (existing && consented) {
       existing.soulCard = soulCard;
     }
 
@@ -267,7 +270,7 @@ export async function getTwinState(
     updated_at: string;
   } | null;
 
-  const soulCard = await computeSoulCard(env, userId, accessToken, twinRow?.soul_card ?? null);
+  const soulCard = consented ? await computeSoulCard(env, userId, accessToken, twinRow?.soul_card ?? null) : lockedSoulCard;
 
   let avatarUrl: string | null = null;
   if (twinRow?.avatar_path) {
@@ -280,7 +283,7 @@ export async function getTwinState(
     }
   }
 
-  if (twinRow && twinRow.soul_card?.asOf !== soulCard.asOf) {
+  if (consented && twinRow && twinRow.soul_card?.asOf !== soulCard.asOf) {
     await supabase
       .from('twin_profiles')
       .update({ soul_card: soulCard })
@@ -382,13 +385,14 @@ export async function uploadTwinAvatar(
   env: AppEnv,
   userId: string,
   accessToken: string,
-  input: { mimeType: string; base64: string }
+  input: { mimeType: string; base64: string },
+  scope: 'twin' | 'profile' = 'twin'
 ): Promise<{ avatarUrl: string; avatarPath: string }> {
-  if (!env.FEATURE_TWIN) {
+  if (scope === 'twin' && !env.FEATURE_TWIN) {
     throw new AppError('NOT_FOUND', 404, 'Digital Twin feature is disabled');
   }
 
-  const consented = await hasConsent(env, userId, 'twin', accessToken);
+  const consented = scope === 'profile' || await hasConsent(env, userId, 'twin', accessToken);
   if (!consented) {
     throw new AppError('CONSENT_REQUIRED', 403, 'Digital Twin consent is required.');
   }
@@ -407,14 +411,14 @@ export async function uploadTwinAvatar(
     throw new AppError('VALIDATION', 400, 'Invalid image file signature');
   }
 
-  const avatarPath = `${userId}/avatar.${ext}`;
+  const avatarPath = `${userId}/avatar-${randomUUID()}.${ext}`;
   const now = new Date().toISOString();
 
   if (env.USE_MOCK_DATA && !env.SUPABASE_URL) {
     const dataUrl = `data:${input.mimeType};base64,${buffer.toString('base64')}`;
     const prev = mockStore.twinProfiles.get(userId);
     const p = mockStore.getOrCreateProfile(userId);
-    p.twinEnabled = true;
+    if (scope === 'twin') p.twinEnabled = true;
 
     mockStore.twinProfiles.set(userId, {
       userId,
@@ -434,17 +438,6 @@ export async function uploadTwinAvatar(
   const service = getServiceClient(env);
   if (!service) {
     throw new AppError('INTERNAL', 500, 'Storage client unavailable');
-  }
-
-  // Clean up any older avatar extensions in the user folder
-  const { data: existingFiles } = await service.storage.from('twin-avatars').list(userId);
-  if (existingFiles && existingFiles.length > 0) {
-    const toRemove = existingFiles
-      .map((f) => `${userId}/${f.name}`)
-      .filter((p) => p !== avatarPath);
-    if (toRemove.length > 0) {
-      await service.storage.from('twin-avatars').remove(toRemove);
-    }
   }
 
   const { error: uploadErr } = await service.storage.from('twin-avatars').upload(avatarPath, buffer, {
@@ -471,10 +464,11 @@ export async function uploadTwinAvatar(
     .maybeSingle();
 
   if (existingRow) {
-    await supabase
+    const { error } = await supabase
       .from('twin_profiles')
       .update({ avatar_path: avatarPath, updated_at: now })
       .eq('user_id', userId);
+    if (error) throw new AppError('INTERNAL', 500, 'Failed to save profile photo');
   } else {
     const { data: prof } = await supabase
       .from('profiles')
@@ -482,14 +476,37 @@ export async function uploadTwinAvatar(
       .eq('id', userId)
       .maybeSingle();
     const displayName = (prof as { display_name?: string } | null)?.display_name || 'Seeker';
-    await supabase.from('twin_profiles').insert({
+    const { error } = await supabase.from('twin_profiles').insert({
       user_id: userId,
       twin_name: `${displayName} 2.0`,
       avatar_path: avatarPath,
       filter: 'dramatic',
       aura_intensity: 85,
     });
+    if (error) throw new AppError('INTERNAL', 500, 'Failed to save profile photo');
   }
 
+  // Remove previous versions only after the new photo has been stored and linked.
+  const { data: existingFiles } = await service.storage.from('twin-avatars').list(userId);
+  const oldPaths = (existingFiles ?? []).filter((file) => /^avatar[.-]/.test(file.name))
+    .map((file) => `${userId}/${file.name}`).filter((path) => path !== avatarPath);
+  if (oldPaths.length) await service.storage.from('twin-avatars').remove(oldPaths);
+
   return { avatarUrl: signed.signedUrl, avatarPath };
+}
+
+/** Shared account photo: reads the same stored avatar as Digital Twin without generating a Soul Card. */
+export async function getProfileAvatar(env: AppEnv, userId: string, accessToken: string): Promise<{ avatarUrl: string | null }> {
+  if (env.USE_MOCK_DATA && !env.SUPABASE_URL) {
+    return { avatarUrl: mockStore.twinProfiles.get(userId)?.avatarDataUrl ?? null };
+  }
+  const supabase = createUserClient(env, accessToken);
+  const { data, error } = await supabase.from('twin_profiles').select('avatar_path').eq('user_id', userId).maybeSingle();
+  if (error) throw new AppError('INTERNAL', 500, 'Failed to load profile photo');
+  if (!data?.avatar_path) return { avatarUrl: null };
+  const service = getServiceClient(env);
+  if (!service) throw new AppError('INTERNAL', 500, 'Storage client unavailable');
+  const { data: signed, error: signError } = await service.storage.from('twin-avatars').createSignedUrl(data.avatar_path, 3600);
+  if (signError || !signed?.signedUrl) throw new AppError('INTERNAL', 500, 'Failed to load profile photo');
+  return { avatarUrl: signed.signedUrl };
 }

@@ -1,4 +1,4 @@
-import type { TelemetryLatestResponse, TelemetryOutput } from '@sai/shared';
+import { applyLifeScoreModel, LIFE_SCORE_VERSION, HUMAN_ENERGY_VERSION, normalizeHumanWeights, type TelemetryLatestResponse, type TelemetryOutput } from '@sai/shared';
 import { buildTelemetryTimeline, type AnalysisReading } from '../ai/analysis/history.js';
 import type { AppEnv } from '../config/env.js';
 import { mockStore } from '../db/mockStore.js';
@@ -8,6 +8,29 @@ import { AppError } from '../middleware/error.js';
 import { hasConsent } from './consentService.js';
 
 export type TelemetryRange = '7d' | '30d' | '90d';
+
+function isCurrentFormula(snapshot: TelemetryLatestResponse, env: AppEnv): boolean {
+  return snapshot.lifeScoreVersion === LIFE_SCORE_VERSION && snapshot.worldScoreMeaning === 'problem_severity' &&
+    snapshot.formulaVersion === HUMAN_ENERGY_VERSION &&
+    JSON.stringify(snapshot.humanEnergy?.truthWeights) === JSON.stringify(normalizeHumanWeights(env.HUMAN_TRUTH_WEIGHTS)) &&
+    JSON.stringify(snapshot.humanEnergy?.consciousnessWeights) === JSON.stringify(normalizeHumanWeights(env.HUMAN_CONSCIOUSNESS_WEIGHTS));
+}
+
+async function storedTimeline(env: AppEnv, userId: string, accessToken: string) {
+  const supabase = createUserClient(env, accessToken);
+  const rows: AnalysisReading[] = [];
+  for (let offset = 0; ; offset += 500) {
+    const { data, error } = await supabase.from('session_analysis')
+      .select('session_id, created_at, result').eq('user_id', userId)
+      .order('created_at', { ascending: true }).order('id', { ascending: true }).range(offset, offset + 499);
+    if (error) throw new AppError('INTERNAL', 500, 'Failed to load analysis history');
+    const batch = (data ?? []) as Array<{ session_id: string; created_at: string; result: TelemetryOutput }>;
+    rows.push(...batch.map((row) => ({ sessionId: row.session_id, createdAt: row.created_at, result: row.result })));
+    if (batch.length < 500) break;
+  }
+  const { data: profile } = await supabase.from('profiles').select('timezone').eq('id', userId).maybeSingle();
+  return buildTelemetryTimeline(rows, env, (profile as { timezone?: string } | null)?.timezone || 'Asia/Kolkata');
+}
 
 export interface TelemetryStatusDto {
   status: 'idle' | 'queued' | 'running' | 'done' | 'failed';
@@ -233,7 +256,15 @@ export async function getLatestTelemetry(
     const latest = [...mockStore.telemetrySnapshots]
       .filter((s) => s.userId === userId)
       .sort((a, b) => b.snapshotDate.localeCompare(a.snapshotDate))[0];
-    return latest ? latest.data : null;
+    if (latest && !isCurrentFormula(latest.data, env)) {
+      const readings = mockStore.sessionAnalyses.filter((row) => row.userId === userId);
+      const updated = buildTelemetryTimeline(readings, env, mockStore.profiles.get(userId)?.timezone || 'Asia/Kolkata').at(-1)?.snapshot;
+      if (updated) { latest.data = updated; latest.lifeScore = updated.lifeScore; return updated; }
+    }
+    if (!latest) return null;
+    latest.data = applyLifeScoreModel(latest.data);
+    latest.lifeScore = latest.data.lifeScore;
+    return latest.data;
   }
 
   const supabase = createUserClient(env, accessToken);
@@ -249,7 +280,11 @@ export async function getLatestTelemetry(
     throw new AppError('INTERNAL', 500, 'Failed to load latest telemetry');
   }
   if (!data) return null;
-  return (data as { data: TelemetryLatestResponse }).data;
+  const snapshot = (data as { data: TelemetryLatestResponse }).data;
+  if (!isCurrentFormula(snapshot, env)) {
+    return (await storedTimeline(env, userId, accessToken)).at(-1)?.snapshot ?? applyLifeScoreModel(snapshot);
+  }
+  return snapshot;
 }
 
 export async function getTelemetryHistory(
@@ -276,7 +311,7 @@ export async function getTelemetryHistory(
       .sort((a, b) => a.snapshotDate.localeCompare(b.snapshotDate))
       .map((s) => ({
         date: s.snapshotDate,
-        lifeScore: s.data.lifeScore,
+        lifeScore: applyLifeScoreModel(s.data).lifeScore,
         energy: s.data.karma.energy.score,
         truth: s.data.karma.truth.score,
         consciousness: s.data.karma.consciousness.score,
@@ -313,7 +348,7 @@ export async function getTelemetryHistory(
   return ((data ?? []) as Array<{ snapshot_date: string; data: TelemetryLatestResponse }>).map(
     (row) => ({
       date: row.snapshot_date,
-      lifeScore: row.data.lifeScore,
+      lifeScore: applyLifeScoreModel(row.data).lifeScore,
       energy: row.data.karma.energy.score,
       truth: row.data.karma.truth.score,
       consciousness: row.data.karma.consciousness.score,

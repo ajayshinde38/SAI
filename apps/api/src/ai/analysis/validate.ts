@@ -9,6 +9,7 @@ import {
   type TelemetryOutput,
 } from '@sai/shared';
 import { scoreMaslowFactors } from './maslow.js';
+import { validateWorldProblemEvidence } from './worldProblems.js';
 
 function clampMetricCandidate(value: unknown): MetricScore {
   const obj = typeof value === 'object' && value !== null ? (value as Record<string, unknown>) : {};
@@ -34,6 +35,8 @@ function clampStringList(value: unknown, maxItems: number, maxLen: number): stri
 export function sanitizeTelemetryCandidate(raw: unknown): unknown {
   if (typeof raw !== 'object' || raw === null) return raw;
   const obj = raw as Record<string, unknown>;
+  const humanEnergy = obj.human_energy as Record<string, unknown> | undefined;
+  const proposedProblems = obj.world_problems as Record<string, Record<string, unknown>> | undefined;
   const factorGroups = obj.maslow_factors as Record<string, Record<string, unknown>> | undefined;
   const factorMetrics = factorGroups && Object.fromEntries(MASLOW_LEVEL_DEFINITIONS.map((level) => [
     level.key, Object.fromEntries(level.factors.map((label) => {
@@ -81,7 +84,11 @@ export function sanitizeTelemetryCandidate(raw: unknown): unknown {
 
   return {
     analysis_version: obj.analysis_version === '1.1' ? '1.1' : '1.0',
+    ...(proposedProblems ? { world_problems: Object.fromEntries(['business', 'family', 'friend'].map((key) => [key, {
+      ...clampMetricCandidate(proposedProblems[key]), evidence: clampStringList(proposedProblems[key]?.evidence, 3, 300), verified: false,
+    }])) } : {}),
     ...(factorMetrics ? { maslow_factors: factorMetrics } : {}),
+    ...(humanEnergy ? { human_energy: { P: clampMetricCandidate(humanEnergy.P), Ex: clampMetricCandidate(humanEnergy.Ex) } } : {}),
     analysis_status: obj.analysis_status === 'insufficient_data' ? 'insufficient_data' : 'complete',
     maslow: {
       physiological: clampMetricCandidate(maslow.physiological),
@@ -137,15 +144,20 @@ export function sanitizeTelemetryCandidate(raw: unknown): unknown {
   };
 }
 
-export function validateAndCapTelemetry(raw: unknown, userTurns: number): TelemetryOutput {
+export function validateAndCapTelemetry(raw: unknown, userTurns: number, userMessages: string[] = []): TelemetryOutput {
   const parsed = TelemetryOutputSchema.parse(sanitizeTelemetryCandidate(raw));
   const confCap = maxConfidenceForUserTurns(userTurns);
   const factors = parsed.maslow_factors ? scoreMaslowFactors(parsed.maslow_factors, userTurns) : null;
 
   return {
     analysis_version: parsed.analysis_version,
+    world_problems: validateWorldProblemEvidence(parsed.world_problems, userTurns, userMessages),
     analysis_status: userTurns < 3 ? 'insufficient_data' : parsed.analysis_status,
     ...(factors ? { maslow_factors: factors.factors } : {}),
+    ...(parsed.human_energy ? { human_energy: {
+      P: capMetricByEvidence(parsed.human_energy.P, userTurns),
+      Ex: capMetricByEvidence(parsed.human_energy.Ex, userTurns),
+    } } : {}),
     maslow: factors?.levels ?? {
       physiological: capMetricByEvidence(parsed.maslow.physiological, userTurns),
       safety: capMetricByEvidence(parsed.maslow.safety, userTurns),

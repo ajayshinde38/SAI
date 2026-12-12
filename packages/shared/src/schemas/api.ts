@@ -24,7 +24,9 @@ export type MemoryKind = z.infer<typeof MemoryKindSchema>;
 export const ProfilePatchSchema = z
   .object({
     displayName: z.string().trim().min(1).max(80).optional(),
-    timezone: z.string().trim().min(1).max(64).optional(),
+    timezone: z.string().trim().min(1).max(64).refine((value) => {
+      try { new Intl.DateTimeFormat('en', { timeZone: value }); return true; } catch { return false; }
+    }, 'Choose a valid time zone').optional(),
     language: LanguageSchema.optional(),
     ageConfirmed18: z.boolean().optional(),
     onboardingCompleted: z.boolean().optional(),
