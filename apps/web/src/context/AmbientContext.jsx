@@ -8,6 +8,25 @@ import {
 
 const AmbientContext = createContext(null);
 
+export const LOCAL_SAI_GREETING =
+  'Namaste _/\\_, I am SAI — here to enrich your personal "i" — Insights as you move from Point A to Point B.';
+
+export const TWIN_GREETING =
+  "Hello! I'm your Digital Twin — here to replicate your work consciousness and incorporate your qualitative insights into quantitative work — so that you have more mental space and time.";
+
+function createDefaultThreads() {
+  return {
+    sai: {
+      sessionId: null,
+      messages: [{ id: 'local-greeting', role: 'assistant', content: LOCAL_SAI_GREETING, status: 'complete' }],
+    },
+    twin: {
+      sessionId: null,
+      messages: [{ id: 'twin-greeting', role: 'assistant', content: TWIN_GREETING, status: 'complete' }],
+    },
+  };
+}
+
 export function AmbientProvider({ children }) {
   const [timeSlotIdx, setTimeSlotIdx] = useState(null);
   const [manualAurora, setManualAurora] = useState(() => {
@@ -17,6 +36,8 @@ export function AmbientProvider({ children }) {
   const [autoAurora, setAutoAurora] = useState(false);
   const [weatherState, setWeatherState] = useState('clear');
   const [chatMode, setChatMode] = useState('sai');
+  const [threads, setThreads] = useState(createDefaultThreads);
+  const [streamingByMode, setStreamingByMode] = useState({ sai: false, twin: false });
   const [healingChakra, setHealingChakra] = useState('heart');
   const [liveHour, setLiveHour] = useState(() => getFractionalHour(new Date()));
 
@@ -70,6 +91,28 @@ export function AmbientProvider({ children }) {
     setChatMode((prev) => (prev === 'sai' ? 'twin' : 'sai'));
   }, []);
 
+  const setThreadSessionId = useCallback((modeKey, sid) => {
+    setThreads((prev) => ({
+      ...prev,
+      [modeKey]: { ...prev[modeKey], sessionId: sid },
+    }));
+  }, []);
+
+  const setThreadMessages = useCallback((modeKey, updater) => {
+    setThreads((prev) => {
+      const curr = prev[modeKey].messages;
+      const next = typeof updater === 'function' ? updater(curr) : updater;
+      return {
+        ...prev,
+        [modeKey]: { ...prev[modeKey], messages: next },
+      };
+    });
+  }, []);
+
+  const setStreamingForMode = useCallback((modeKey, active) => {
+    setStreamingByMode((prev) => (prev[modeKey] === active ? prev : { ...prev, [modeKey]: active }));
+  }, []);
+
   const value = useMemo(
     () => ({
       solarState,
@@ -85,6 +128,11 @@ export function AmbientProvider({ children }) {
       chatMode,
       setChatMode,
       toggleChatMode,
+      threads,
+      setThreadSessionId,
+      setThreadMessages,
+      streamingByMode,
+      setStreamingForMode,
       healingChakra,
       setHealingChakra,
     }),
@@ -100,6 +148,11 @@ export function AmbientProvider({ children }) {
       weatherState,
       chatMode,
       toggleChatMode,
+      threads,
+      setThreadSessionId,
+      setThreadMessages,
+      streamingByMode,
+      setStreamingForMode,
       healingChakra,
     ]
   );

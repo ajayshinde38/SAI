@@ -69,42 +69,25 @@ export default function SaiChatPage({ initialMode }) {
   const location = useLocation();
   const { sessionId: routeSessionId } = useParams();
   const { user, profile } = useAppAuth();
-  const { solarState, weatherState, setWeatherState, chatMode, setChatMode, toggleChatMode } = useAmbient();
+  const {
+    solarState,
+    weatherState,
+    setWeatherState,
+    chatMode,
+    setChatMode,
+    toggleChatMode,
+    threads,
+    setThreadSessionId,
+    setThreadMessages,
+    streamingByMode,
+    setStreamingForMode,
+  } = useAmbient();
 
   const isTwinMode = chatMode === 'twin';
-
-  const [threads, setThreads] = useState({
-    sai: {
-      sessionId: null,
-      messages: [{ id: 'local-greeting', role: 'assistant', content: LOCAL_SAI_GREETING, status: 'complete' }],
-    },
-    twin: {
-      sessionId: null,
-      messages: [{ id: 'twin-greeting', role: 'assistant', content: TWIN_GREETING, status: 'complete' }],
-    },
-  });
-
   const activeThread = threads[isTwinMode ? 'twin' : 'sai'];
   const sessionId = activeThread.sessionId;
   const messages = activeThread.messages;
-
-  const setThreadSessionId = useCallback((modeKey, sid) => {
-    setThreads((prev) => ({
-      ...prev,
-      [modeKey]: { ...prev[modeKey], sessionId: sid },
-    }));
-  }, []);
-
-  const setThreadMessages = useCallback((modeKey, updater) => {
-    setThreads((prev) => {
-      const current = prev[modeKey].messages;
-      const next = typeof updater === 'function' ? updater(current) : updater;
-      return {
-        ...prev,
-        [modeKey]: { ...prev[modeKey], messages: next },
-      };
-    });
-  }, []);
+  const isStreaming = Boolean(streamingByMode[isTwinMode ? 'twin' : 'sai']);
 
   const setMessages = useCallback(
     (updater) => setThreadMessages(isTwinMode ? 'twin' : 'sai', updater),
@@ -129,7 +112,6 @@ export default function SaiChatPage({ initialMode }) {
   const [renameText, setRenameText] = useState('');
 
   const [inputText, setInputText] = useState('');
-  const [isStreaming, setIsStreaming] = useState(false);
   const [awaitingFirstToken, setAwaitingFirstToken] = useState(false);
   const [chatError, setChatError] = useState(null);
   const [copiedId, setCopiedId] = useState(null);
@@ -290,7 +272,7 @@ export default function SaiChatPage({ initialMode }) {
   }, [routeSessionId, sessionId, loadSession]);
 
   useEffect(() => {
-    if (routeSessionId || threads.sai.sessionId) return;
+    if (routeSessionId || threads.sai.sessionId || threads.sai.messages.length > 1) return;
     let active = true;
     apiClient
       .getWelcome()
@@ -400,7 +382,7 @@ export default function SaiChatPage({ initialMode }) {
   const runStream = async (endpoint, payload, restoreTextOnFail, targetMode = isTwinMode ? 'twin' : 'sai') => {
     const controller = new AbortController();
     abortRef.current = controller;
-    setIsStreaming(true);
+    setStreamingForMode(targetMode, true);
     setAwaitingFirstToken(true);
     setChatError(null);
     autoScrollRef.current = true;
@@ -439,7 +421,11 @@ export default function SaiChatPage({ initialMode }) {
           onSession: ({ sessionId: sid }) => {
             activeSid = sid;
             setThreadSessionId(targetMode, sid);
-            if (routeSessionId !== sid) {
+            if (
+              routeSessionId !== sid &&
+              typeof window !== 'undefined' &&
+              window.location.pathname.startsWith('/chat')
+            ) {
               navigate(`/chat/${sid}`, { replace: true });
             }
           },
@@ -494,7 +480,7 @@ export default function SaiChatPage({ initialMode }) {
         if (restoreTextOnFail) setInputText(restoreTextOnFail);
       }
     } finally {
-      setIsStreaming(false);
+      setStreamingForMode(targetMode, false);
       setAwaitingFirstToken(false);
       finishExecution(controller.signal.aborted ? 'cancelled' : 'failed', controller.signal.aborted ? 'Task stopped.' : 'Connection closed before task completion. Please retry.');
       abortRef.current = null;
