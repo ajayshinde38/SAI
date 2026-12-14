@@ -3,16 +3,16 @@ import React, { useEffect, useRef } from 'react';
 const CONSTELLATIONS = [
   {
     name: 'CASSIOPEIA',
-    // ~ +60° dec (upper-left)
-    anchor: { x: 0.21, y: 0.19 },
-    scale: 0.84,
+    // Northern circumpolar sky (upper-left)
+    anchor: { x: 0.18, y: 0.21 },
+    scale: 0.9,
     delaySec: 0.15,
     stars: [
-      { dx: -62, dy: -14, r: 2.4 },
-      { dx: -31, dy: 18, r: 2.6 },
-      { dx: 0, dy: -9, r: 2.3 },
-      { dx: 32, dy: 20, r: 2.2 },
-      { dx: 62, dy: -18, r: 2.1 },
+      { dx: -66, dy: -16, r: 2.4 }, // Caph
+      { dx: -33, dy: 20, r: 2.6 },  // Schedar
+      { dx: 0, dy: -10, r: 2.3 },   // Gamma Cas
+      { dx: 34, dy: 22, r: 2.2 },   // Ruchbah
+      { dx: 66, dy: -20, r: 2.1 },  // Segin
     ],
     edges: [
       [0, 1],
@@ -22,19 +22,37 @@ const CONSTELLATIONS = [
     ],
   },
   {
-    name: 'LEO',
-    // ~ +12° dec (far-left)
-    anchor: { x: 0.10, y: 0.41 },
-    scale: 0.78,
-    delaySec: 0.5,
+    name: 'ARIES',
+    // Northern zodiac above celestial equator (mid-left)
+    anchor: { x: 0.13, y: 0.39 },
+    scale: 0.88,
+    delaySec: 0.55,
     stars: [
-      { dx: -46, dy: 28, r: 2.7 },
-      { dx: -42, dy: -2, r: 2.0 },
-      { dx: -31, dy: -30, r: 2.3 },
-      { dx: -44, dy: -46, r: 1.9 },
-      { dx: -19, dy: -50, r: 2.0 },
-      { dx: 22, dy: -12, r: 2.2 },
-      { dx: 54, dy: 18, r: 2.5 },
+      { dx: -64, dy: -18, r: 2.0 }, // Mesarthim
+      { dx: -24, dy: -13, r: 2.4 }, // Sheratan
+      { dx: 32, dy: -3, r: 2.8 },   // Hamal
+      { dx: 64, dy: 24, r: 1.9 },   // 41 Arietis
+    ],
+    edges: [
+      [0, 1],
+      [1, 2],
+      [2, 3],
+    ],
+  },
+  {
+    name: 'LEO',
+    // Northern/equatorial zodiac (mid-right)
+    anchor: { x: 0.86, y: 0.43 },
+    scale: 0.86,
+    delaySec: 0.95,
+    stars: [
+      { dx: -50, dy: 30, r: 2.8 },  // Regulus
+      { dx: -46, dy: -2, r: 2.1 },  // Eta Leonis
+      { dx: -34, dy: -32, r: 2.4 }, // Algieba
+      { dx: -48, dy: -50, r: 1.9 }, // Adhafera
+      { dx: -21, dy: -55, r: 2.0 }, // Ras Elased
+      { dx: 24, dy: -14, r: 2.3 },  // Zosma
+      { dx: 60, dy: 20, r: 2.6 },   // Denebola
     ],
     edges: [
       [0, 1],
@@ -47,35 +65,17 @@ const CONSTELLATIONS = [
     ],
   },
   {
-    name: 'ARIES',
-    // ~ +20° dec (mid-left)
-    anchor: { x: 0.25, y: 0.34 },
-    scale: 0.78,
-    delaySec: 0.85,
-    stars: [
-      { dx: -54, dy: -15, r: 2.0 },
-      { dx: -20, dy: -11, r: 2.3 },
-      { dx: 28, dy: -2, r: 2.7 },
-      { dx: 54, dy: 20, r: 1.9 },
-    ],
-    edges: [
-      [0, 1],
-      [1, 2],
-      [2, 3],
-    ],
-  },
-  {
     name: 'LIBRA',
-    // ~ -15° dec (right below celestial equator)
-    anchor: { x: 0.87, y: 0.59 },
-    scale: 0.84,
-    delaySec: 1.2,
+    // Southern zodiac below celestial equator (lower-left)
+    anchor: { x: 0.14, y: 0.63 },
+    scale: 0.88,
+    delaySec: 1.35,
     stars: [
-      { dx: 0, dy: -44, r: 2.6 },
-      { dx: -44, dy: -3, r: 2.4 },
-      { dx: 46, dy: 2, r: 2.2 },
-      { dx: -24, dy: 44, r: 1.9 },
-      { dx: 28, dy: 48, r: 2.0 },
+      { dx: 0, dy: -46, r: 2.6 },   // Zubeneschamali
+      { dx: -46, dy: -3, r: 2.5 },  // Zubenelgenubi
+      { dx: 48, dy: 2, r: 2.2 },    // Zubenelhakrabi
+      { dx: -26, dy: 46, r: 1.9 },  // Brachium
+      { dx: 30, dy: 50, r: 2.0 },   // Upsilon Librae
     ],
     edges: [
       [0, 1],
@@ -83,6 +83,25 @@ const CONSTELLATIONS = [
       [1, 2],
       [1, 3],
       [2, 4],
+    ],
+  },
+  {
+    name: 'OCTANS',
+    // Southern polar constellation (lower-right)
+    anchor: { x: 0.85, y: 0.72 },
+    scale: 0.85,
+    delaySec: 1.75,
+    stars: [
+      { dx: -42, dy: -28, r: 2.3 }, // Nu Octantis
+      { dx: 12, dy: -34, r: 2.2 },  // Beta Octantis
+      { dx: 48, dy: 8, r: 2.1 },    // Delta Octantis
+      { dx: -8, dy: 30, r: 2.4 },   // Sigma Octantis (Polaris Australis)
+    ],
+    edges: [
+      [0, 1],
+      [1, 2],
+      [2, 3],
+      [3, 0],
     ],
   },
 ];
@@ -93,14 +112,14 @@ function drawGalaxy(ctx, x, y, scale, pulse, title, subtitle) {
   ctx.rotate(-0.42);
   ctx.scale(1.85 * scale, 0.72 * scale);
 
-  const outerGrad = ctx.createRadialGradient(0, 0, 4, 0, 0, 52);
+  const outerGrad = ctx.createRadialGradient(0, 0, 4, 0, 0, 56);
   outerGrad.addColorStop(0, `rgba(255, 255, 255, ${0.78 + pulse * 0.14})`);
   outerGrad.addColorStop(0.24, 'rgba(241, 245, 249, 0.42)');
   outerGrad.addColorStop(0.55, 'rgba(226, 232, 240, 0.18)');
   outerGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
   ctx.fillStyle = outerGrad;
   ctx.beginPath();
-  ctx.arc(0, 0, 52, 0, Math.PI * 2);
+  ctx.arc(0, 0, 56, 0, Math.PI * 2);
   ctx.fill();
 
   ctx.strokeStyle = 'rgba(255, 255, 255, 0.34)';
@@ -108,7 +127,7 @@ function drawGalaxy(ctx, x, y, scale, pulse, title, subtitle) {
   for (let arm = 0; arm < 2; arm++) {
     ctx.beginPath();
     for (let t = 0.2; t < Math.PI * 2.1; t += 0.14) {
-      const r = 5 + t * 6.0;
+      const r = 5 + t * 6.5;
       const angle = t + arm * Math.PI;
       const px = Math.cos(angle) * r;
       const py = Math.sin(angle) * r;
@@ -118,32 +137,32 @@ function drawGalaxy(ctx, x, y, scale, pulse, title, subtitle) {
     ctx.stroke();
   }
 
-  const coreGrad = ctx.createRadialGradient(0, 0, 0.5, 0, 0, 13);
+  const coreGrad = ctx.createRadialGradient(0, 0, 0.5, 0, 0, 14);
   coreGrad.addColorStop(0, 'rgba(255, 255, 255, 1)');
   coreGrad.addColorStop(0.45, 'rgba(255, 255, 255, 0.78)');
   coreGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
   ctx.fillStyle = coreGrad;
   ctx.beginPath();
-  ctx.arc(0, 0, 13, 0, Math.PI * 2);
+  ctx.arc(0, 0, 14, 0, Math.PI * 2);
   ctx.fill();
   ctx.restore();
 
   ctx.save();
   ctx.font = '600 9.5px Inter, system-ui, sans-serif';
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.88)';
   ctx.textAlign = 'center';
-  ctx.fillText(title, x, y + 36 * scale);
+  ctx.fillText(title, x, y + 40 * scale);
   if (subtitle) {
     ctx.font = '500 8.5px Inter, system-ui, sans-serif';
     ctx.fillStyle = 'rgba(255, 255, 255, 0.62)';
-    ctx.fillText(subtitle, x, y + 49 * scale);
+    ctx.fillText(subtitle, x, y + 53 * scale);
   }
   ctx.restore();
 }
 
-function drawPoleStar(ctx, x, y, scale, pulse, label, labelAbove = false) {
+function drawPolaris(ctx, x, y, scale, pulse) {
   ctx.save();
-  const glowR = (18 + pulse * 4) * scale;
+  const glowR = (20 + pulse * 4) * scale;
   const grad = ctx.createRadialGradient(x, y, 0.5, x, y, glowR);
   grad.addColorStop(0, 'rgba(255, 255, 255, 1)');
   grad.addColorStop(0.28, 'rgba(255, 255, 255, 0.72)');
@@ -154,7 +173,7 @@ function drawPoleStar(ctx, x, y, scale, pulse, label, labelAbove = false) {
   ctx.arc(x, y, glowR, 0, Math.PI * 2);
   ctx.fill();
 
-  const spikeLen = (14 + pulse * 3) * scale;
+  const spikeLen = (16 + pulse * 3) * scale;
   ctx.strokeStyle = `rgba(255, 255, 255, ${0.88 + pulse * 0.12})`;
   ctx.lineWidth = 1.3;
   ctx.beginPath();
@@ -165,41 +184,14 @@ function drawPoleStar(ctx, x, y, scale, pulse, label, labelAbove = false) {
   ctx.stroke();
 
   ctx.beginPath();
-  ctx.arc(x, y, 2.6 * scale, 0, Math.PI * 2);
+  ctx.arc(x, y, 2.8 * scale, 0, Math.PI * 2);
   ctx.fillStyle = '#ffffff';
   ctx.fill();
 
   ctx.font = '600 9.5px Inter, system-ui, sans-serif';
   ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
   ctx.textAlign = 'center';
-  ctx.fillText(label, x, labelAbove ? y - 16 * scale : y + 21 * scale);
-  ctx.restore();
-}
-
-function drawVoyagerProbe(ctx, x, y, scale, label) {
-  ctx.save();
-  // High-gain parabolic dish icon
-  ctx.fillStyle = 'rgba(253, 224, 132, 0.92)';
-  ctx.strokeStyle = 'rgba(253, 224, 132, 0.92)';
-  ctx.lineWidth = 1.3;
-
-  ctx.beginPath();
-  ctx.ellipse(x, y - 2 * scale, 8 * scale, 3.2 * scale, 0, Math.PI, Math.PI * 2);
-  ctx.closePath();
-  ctx.fill();
-
-  // Feed horn / mast + magnetometer boom
-  ctx.beginPath();
-  ctx.moveTo(x, y - 5 * scale);
-  ctx.lineTo(x, y + 6 * scale);
-  ctx.moveTo(x - 6 * scale, y + 2 * scale);
-  ctx.lineTo(x + 6 * scale, y + 2 * scale);
-  ctx.stroke();
-
-  ctx.font = '600 9px Inter, system-ui, sans-serif';
-  ctx.fillStyle = 'rgba(253, 224, 132, 0.92)';
-  ctx.textAlign = 'center';
-  ctx.fillText(label, x, y - 12 * scale);
+  ctx.fillText('POLARIS — NORTH STAR', x, y + 23 * scale);
   ctx.restore();
 }
 
@@ -262,36 +254,15 @@ export default function UniverseConstellationBg({ children, className = '' }) {
       }
       ctx.stroke();
 
-      // Celestial equator (0° declination)
+      // Subtle dashed celestial equator
       ctx.save();
       ctx.setLineDash([5, 7]);
-      ctx.strokeStyle = 'rgba(148, 163, 184, 0.14)';
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.12)';
       ctx.beginPath();
       ctx.moveTo(0, Math.round(height * 0.5) + 0.5);
       ctx.lineTo(width, Math.round(height * 0.5) + 0.5);
       ctx.stroke();
       ctx.restore();
-
-      // Declination scale & pole labels
-      if (width >= 768) {
-        ctx.save();
-        ctx.font = '500 8.5px Inter, system-ui, sans-serif';
-        ctx.fillStyle = 'rgba(148, 163, 184, 0.48)';
-        ctx.textAlign = 'left';
-        const decMarks = [
-          { label: '+90°', y: 0.06 },
-          { label: '+60°', y: 0.2 },
-          { label: '+30°', y: 0.35 },
-          { label: '0°', y: 0.5 },
-          { label: '-30°', y: 0.65 },
-          { label: '-60°', y: 0.8 },
-          { label: '-90°', y: 0.94 },
-        ];
-        for (const m of decMarks) {
-          ctx.fillText(m.label, 10, height * m.y);
-        }
-        ctx.restore();
-      }
 
       // Twinkling universe stars
       for (let i = 0; i < stars.length; i++) {
@@ -307,43 +278,38 @@ export default function UniverseConstellationBg({ children, className = '' }) {
       const responsiveScale = width < 640 ? 0.62 : width < 1024 ? 0.82 : 1;
       const pulse = 0.5 + 0.5 * Math.sin(elapsedSec * 1.4);
 
-      // Northern Celestial Pole (+90°): Polaris
-      drawPoleStar(ctx, width * 0.44, Math.max(24, height * 0.055), responsiveScale, pulse, 'POLARIS');
+      // North Celestial Pole: Polaris
+      drawPolaris(ctx, width * 0.5, Math.max(24, height * 0.045), responsiveScale, pulse);
 
-      // Northern Sky (~ +41°): Andromeda · M31 (upper-right)
+      // Northern Sky: Andromeda — M31 (upper-right)
       drawGalaxy(
         ctx,
         width * 0.81,
-        height * 0.25,
-        responsiveScale * 0.88,
+        height * 0.21,
+        responsiveScale * 0.9,
         pulse,
-        'ANDROMEDA · M31',
-        '2.54M LY'
+        'ANDROMEDA — M31',
+        '2.54M LIGHT-YEARS'
       );
 
-      // Voyager 1 (~ +12° dec, Ophiuchus, right side above equator)
-      drawVoyagerProbe(ctx, width * 0.82, height * 0.43, responsiveScale, 'VOYAGER 1 · 165 AU');
-
-      // Voyager 2 (~ -58° dec, Pavo/Telescopium, lower-right)
-      drawVoyagerProbe(ctx, width * 0.78, height * 0.78, responsiveScale, 'VOYAGER 2 · 138 AU');
-
-      // Southern Celestial Pole (~ -89°): NGC 2573 & Sigma Octantis
+      // South Celestial Pole: NGC 2573 — Polarissima Australis (bottom-center)
       drawGalaxy(
         ctx,
-        width * 0.43,
-        height * 0.90,
-        responsiveScale * 0.8,
+        width * 0.5,
+        height * 0.89,
+        responsiveScale * 0.85,
         pulse,
-        'NGC 2573',
-        '≈ 98M LY'
+        'NGC 2573 — POLARISSIMA AUSTRALIS',
+        '≈ 98 MILLION LIGHT-YEARS'
       );
-      drawPoleStar(ctx, width * 0.61, height * 0.92, responsiveScale, pulse, 'SIGMA OCTANTIS', true);
 
-      // Bottom-right consciousness marker
+      // Bottom corner markers
       if (width >= 768) {
         ctx.save();
         ctx.font = '600 9.5px Inter, system-ui, sans-serif';
-        ctx.fillStyle = 'rgba(255, 255, 255, 0.72)';
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.68)';
+        ctx.textAlign = 'left';
+        ctx.fillText('COSMIC CLIFFS — 7,500 LIGHT-YEARS AWAY', 18, height - 18);
         ctx.textAlign = 'right';
         ctx.fillText('YOUR CONSCIOUSNESS', width - 18, height - 18);
         ctx.restore();
@@ -400,7 +366,7 @@ export default function UniverseConstellationBg({ children, className = '' }) {
         ctx.font = '600 9.5px Inter, system-ui, sans-serif';
         ctx.fillStyle = `rgba(255, 255, 255, ${labelAlpha})`;
         ctx.textAlign = 'center';
-        ctx.fillText(c.name, cx, cy + 62 * s);
+        ctx.fillText(c.name, cx, cy + 68 * s);
       });
 
       rafId = requestAnimationFrame(draw);
