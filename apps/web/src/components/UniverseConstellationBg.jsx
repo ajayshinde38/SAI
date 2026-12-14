@@ -93,20 +93,20 @@ function drawAndromedaGalaxy(ctx, x, y, scale, pulse) {
   ctx.rotate(-0.42);
   ctx.scale(1.9 * scale, 0.72 * scale);
 
-  // Outer blue-violet galactic halo
-  const outerGrad = ctx.createRadialGradient(0, 0, 4, 0, 0, 62);
-  outerGrad.addColorStop(0, `rgba(255, 244, 214, ${0.42 + pulse * 0.1})`);
-  outerGrad.addColorStop(0.22, 'rgba(186, 210, 255, 0.24)');
-  outerGrad.addColorStop(0.55, 'rgba(129, 140, 248, 0.11)');
+  // Outer plush white galactic halo
+  const outerGrad = ctx.createRadialGradient(0, 0, 4, 0, 0, 66);
+  outerGrad.addColorStop(0, `rgba(255, 255, 255, ${0.78 + pulse * 0.14})`);
+  outerGrad.addColorStop(0.24, 'rgba(241, 245, 249, 0.45)');
+  outerGrad.addColorStop(0.55, 'rgba(226, 232, 240, 0.2)');
   outerGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
   ctx.fillStyle = outerGrad;
   ctx.beginPath();
-  ctx.arc(0, 0, 62, 0, Math.PI * 2);
+  ctx.arc(0, 0, 66, 0, Math.PI * 2);
   ctx.fill();
 
-  // Subtle spiral dust/arm rings
-  ctx.strokeStyle = 'rgba(191, 219, 254, 0.14)';
-  ctx.lineWidth = 1.1;
+  // Crisp plush white spiral arms
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.34)';
+  ctx.lineWidth = 1.25;
   for (let arm = 0; arm < 2; arm++) {
     ctx.beginPath();
     for (let t = 0.2; t < Math.PI * 2.2; t += 0.12) {
@@ -121,21 +121,21 @@ function drawAndromedaGalaxy(ctx, x, y, scale, pulse) {
   }
 
   // Bright galactic nucleus
-  const coreGrad = ctx.createRadialGradient(0, 0, 0.5, 0, 0, 14);
-  coreGrad.addColorStop(0, 'rgba(255, 252, 240, 0.95)');
-  coreGrad.addColorStop(0.45, 'rgba(253, 224, 155, 0.55)');
-  coreGrad.addColorStop(1, 'rgba(253, 224, 155, 0)');
+  const coreGrad = ctx.createRadialGradient(0, 0, 0.5, 0, 0, 16);
+  coreGrad.addColorStop(0, 'rgba(255, 255, 255, 1)');
+  coreGrad.addColorStop(0.45, 'rgba(255, 255, 255, 0.78)');
+  coreGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
   ctx.fillStyle = coreGrad;
   ctx.beginPath();
-  ctx.arc(0, 0, 14, 0, Math.PI * 2);
+  ctx.arc(0, 0, 16, 0, Math.PI * 2);
   ctx.fill();
 
   ctx.restore();
 
   // Scientific label
   ctx.save();
-  ctx.font = '600 9px Inter, system-ui, sans-serif';
-  ctx.fillStyle = 'rgba(191, 219, 254, 0.58)';
+  ctx.font = '600 9.5px Inter, system-ui, sans-serif';
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
   ctx.textAlign = 'center';
   ctx.fillText('M31 · ANDROMEDA GALAXY · 2.54M LY', x, y + 48 * scale);
   ctx.restore();
@@ -143,11 +143,11 @@ function drawAndromedaGalaxy(ctx, x, y, scale, pulse) {
 
 function drawPolaris(ctx, x, y, scale, pulse) {
   ctx.save();
-  const glowR = (18 + pulse * 4) * scale;
+  const glowR = (22 + pulse * 5) * scale;
   const grad = ctx.createRadialGradient(x, y, 0.5, x, y, glowR);
-  grad.addColorStop(0, 'rgba(255, 255, 255, 0.98)');
-  grad.addColorStop(0.28, 'rgba(254, 240, 138, 0.55)');
-  grad.addColorStop(0.65, 'rgba(56, 189, 248, 0.18)');
+  grad.addColorStop(0, 'rgba(255, 255, 255, 1)');
+  grad.addColorStop(0.28, 'rgba(255, 255, 255, 0.72)');
+  grad.addColorStop(0.65, 'rgba(241, 245, 249, 0.26)');
   grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
   ctx.fillStyle = grad;
   ctx.beginPath();
@@ -155,9 +155,9 @@ function drawPolaris(ctx, x, y, scale, pulse) {
   ctx.fill();
 
   // 4-point astronomical diffraction spikes
-  const spikeLen = (15 + pulse * 3) * scale;
-  ctx.strokeStyle = `rgba(255, 251, 235, ${0.72 + pulse * 0.2})`;
-  ctx.lineWidth = 1.1;
+  const spikeLen = (18 + pulse * 3.5) * scale;
+  ctx.strokeStyle = `rgba(255, 255, 255, ${0.86 + pulse * 0.14})`;
+  ctx.lineWidth = 1.3;
   ctx.beginPath();
   ctx.moveTo(x - spikeLen, y);
   ctx.lineTo(x + spikeLen, y);
@@ -166,14 +166,14 @@ function drawPolaris(ctx, x, y, scale, pulse) {
   ctx.stroke();
 
   ctx.beginPath();
-  ctx.arc(x, y, 2.6 * scale, 0, Math.PI * 2);
+  ctx.arc(x, y, 2.9 * scale, 0, Math.PI * 2);
   ctx.fillStyle = '#ffffff';
   ctx.fill();
 
-  ctx.font = '600 9px Inter, system-ui, sans-serif';
-  ctx.fillStyle = 'rgba(254, 240, 138, 0.68)';
+  ctx.font = '600 9.5px Inter, system-ui, sans-serif';
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.88)';
   ctx.textAlign = 'center';
-  ctx.fillText('POLARIS · NORTH STAR · 433 LY', x, y + 24 * scale);
+  ctx.fillText('POLARIS · NORTH STAR · 433 LY', x, y + 25 * scale);
   ctx.restore();
 }
 
@@ -262,19 +262,19 @@ export default function UniverseConstellationBg({ children, className = '' }) {
       drawPolaris(ctx, width * 0.5, Math.max(24, height * 0.045), responsiveScale, pulse);
       drawAndromedaGalaxy(ctx, width * 0.5, height * 0.91, responsiveScale, pulse);
 
-      // Subtle science frontier markers on the cosmic matrix
+      // Subtle science & consciousness frontier markers on the cosmic matrix
       if (width >= 768) {
         ctx.save();
-        ctx.font = '500 9px Inter, system-ui, sans-serif';
-        ctx.fillStyle = 'rgba(148, 163, 184, 0.42)';
+        ctx.font = '600 9.5px Inter, system-ui, sans-serif';
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.65)';
         ctx.textAlign = 'left';
         ctx.fillText('VOYAGER 1 · 165 AU', 18, height - 18);
         ctx.textAlign = 'right';
-        ctx.fillText('JWST L2 · 1.5M KM  |  COSMIC HORIZON · 13.8B LY', width - 18, height - 18);
+        ctx.fillText('YOUR CONSCIOUSNESS', width - 18, height - 18);
         ctx.restore();
       }
 
-      // Constellations form via sequential edge animation and stay drawn
+      // Constellations form via sequential edge animation and stay drawn in plush white
       CONSTELLATIONS.forEach((c, idx) => {
         const cx = c.anchor.x * width;
         const cy = c.anchor.y * height;
@@ -282,11 +282,11 @@ export default function UniverseConstellationBg({ children, className = '' }) {
         const localTime = Math.max(0, elapsedSec - c.delaySec);
         const totalEdges = c.edges.length;
         const edgeDuration = 0.45;
-        const steadyWave = 0.72 + 0.28 * Math.sin(elapsedSec * 0.9 + idx * 1.4);
+        const steadyWave = 0.8 + 0.2 * Math.sin(elapsedSec * 0.9 + idx * 1.4);
 
         // Draw edges progressively and keep them permanently once drawn
-        ctx.strokeStyle = `rgba(${c.color}, ${0.34 * steadyWave})`;
-        ctx.lineWidth = 1.2;
+        ctx.strokeStyle = `rgba(255, 255, 255, ${0.58 * steadyWave})`;
+        ctx.lineWidth = 1.35;
         ctx.beginPath();
         for (let eIdx = 0; eIdx < totalEdges; eIdx++) {
           const edgeProgress = Math.min(1, Math.max(0, (localTime - eIdx * edgeDuration) / edgeDuration));
@@ -303,26 +303,29 @@ export default function UniverseConstellationBg({ children, className = '' }) {
         }
         ctx.stroke();
 
-        // Constellation stars
+        // Constellation stars in plush white glow
         c.stars.forEach((pt, sIdx) => {
           const sx = cx + pt.dx * s;
           const sy = cy + pt.dy * s;
-          const starPulse = 0.7 + 0.3 * Math.sin(elapsedSec * 2 + idx + sIdx);
+          const starPulse = 0.78 + 0.22 * Math.sin(elapsedSec * 2 + idx + sIdx);
 
+          const starGlow = ctx.createRadialGradient(sx, sy, 0, sx, sy, pt.r * 3.2);
+          starGlow.addColorStop(0, `rgba(255, 255, 255, ${0.55 * starPulse})`);
+          starGlow.addColorStop(1, 'rgba(255, 255, 255, 0)');
           ctx.beginPath();
-          ctx.arc(sx, sy, pt.r * 2.5, 0, Math.PI * 2);
-          ctx.fillStyle = `rgba(${c.color}, ${0.16 * starPulse})`;
+          ctx.arc(sx, sy, pt.r * 3.2, 0, Math.PI * 2);
+          ctx.fillStyle = starGlow;
           ctx.fill();
 
           ctx.beginPath();
-          ctx.arc(sx, sy, pt.r * 0.95, 0, Math.PI * 2);
-          ctx.fillStyle = `rgba(255, 255, 255, ${0.72 + 0.28 * starPulse})`;
+          ctx.arc(sx, sy, pt.r * 1.05, 0, Math.PI * 2);
+          ctx.fillStyle = `rgba(255, 255, 255, ${0.88 + 0.12 * starPulse})`;
           ctx.fill();
         });
 
-        const labelAlpha = Math.min(1, localTime / 1.2) * (0.45 + 0.2 * steadyWave);
+        const labelAlpha = Math.min(1, localTime / 1.2) * (0.76 + 0.18 * steadyWave);
         ctx.font = '600 10px Inter, system-ui, sans-serif';
-        ctx.fillStyle = `rgba(${c.color}, ${labelAlpha})`;
+        ctx.fillStyle = `rgba(255, 255, 255, ${labelAlpha})`;
         ctx.textAlign = 'center';
         ctx.fillText(c.name, cx, cy + 78 * s);
       });
