@@ -69,15 +69,6 @@ export default function InterfaceSplashScreen({ onFinish }) {
             STAGE 1
           </span>
 
-          <span
-            aria-hidden="true"
-            style={{
-              width: 28,
-              height: 1,
-              background: 'linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.42), transparent)',
-            }}
-          />
-
           <p
             style={{
               margin: 0,
