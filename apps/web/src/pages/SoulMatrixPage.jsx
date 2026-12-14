@@ -585,8 +585,8 @@ export default function SoulMatrixPage() {
   const recommendedChakra = useMemo(() => pickEarlyFocusChakra(snapshot), [snapshot]);
 
   const statusPill = (() => {
-    if (isAnalyzing && !pollExpired) {
-      return { dot: 'bg-cyan-400 animate-pulse', text: 'Analyzing…', color: 'text-cyan-300' };
+    if (latestQuery.isLoading || (isAnalyzing && !pollExpired)) {
+      return { dot: 'bg-cyan-400 animate-pulse', text: 'Syncing data…', color: 'text-cyan-300' };
     }
     if (isDelayed || pollExpired || latestQuery.isError) {
       return { dot: 'bg-amber-400', text: 'Analysis delayed', color: 'text-amber-300' };
@@ -674,62 +674,33 @@ export default function SoulMatrixPage() {
                     </div>
                   )}
 
-                  {latestQuery.isLoading ? (
-                    <div className="w-full aspect-[4/3] rounded-2xl bg-white/5 animate-pulse border border-white/10" />
-                  ) : !snapshot ? (
-                    <div className="w-full rounded-2xl bg-black/45 border border-white/10 p-6 sm:p-8 flex flex-col items-center text-center gap-4">
-                      <div className="text-3xl">✨</div>
-                      <h2 className="text-base font-bold text-white font-['Poppins']">
-                        Your Life Dashboard is ready
-                      </h2>
-                      <p className="text-xs sm:text-sm text-white/75 max-w-md">
-                        Share at least 3 messages in one conversation. With Chat Analysis enabled in Settings, your scores update automatically as you reflect.
-                      </p>
-                      <button
-                        type="button"
-                        onClick={() => navigate('/chat')}
-                        className="px-5 py-2.5 rounded-full bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold cursor-pointer transition-colors"
-                      >
-                        Start Reflecting with SAI →
-                      </button>
-                    </div>
-                  ) : (
-                    <div className="w-full">
-                      {activeTab === 'chakra' ? (
-                        <UniversalEnergyCard
-                          chakras={snapshot.chakras}
-                          focusChakraId={recommendedChakra}
-                          psychology={snapshot.psychology}
-                          overallConfidence={snapshot.overallConfidence}
-                          onHealChakra={(chakraId) => navigate(`/healing?chakra=${chakraId}`)}
-                        />
-                      ) : (
-                        <MaslowMatrixCard
-                          maslow8={snapshot.maslow8}
-                          maslow={snapshot.maslow}
-                          chakras={snapshot.chakras}
-                          world={snapshot.world}
-                          growth={snapshot.growth}
-                          karma={snapshot.karma}
-                          maslowFactors={snapshot.maslowFactors}
-                        />
-                      )}
-                    </div>
-                  )}
+                  <div className="w-full">
+                    {activeTab === 'chakra' ? (
+                      <UniversalEnergyCard
+                        chakras={snapshot.chakras}
+                        focusChakraId={recommendedChakra}
+                        psychology={snapshot.psychology}
+                        overallConfidence={snapshot.overallConfidence}
+                        onHealChakra={(chakraId) => navigate(`/healing?chakra=${chakraId}`)}
+                      />
+                    ) : (
+                      <MaslowMatrixCard
+                        maslow8={snapshot.maslow8}
+                        maslow={snapshot.maslow}
+                        chakras={snapshot.chakras}
+                        world={snapshot.world}
+                        growth={snapshot.growth}
+                        karma={snapshot.karma}
+                        maslowFactors={snapshot.maslowFactors}
+                      />
+                    )}
+                  </div>
                 </header>
               </div>
             </div>
 
             <div className="md:col-span-5 flex flex-col gap-3 md:h-full md:overflow-y-auto scrollbar-thin pr-1">
-              {latestQuery.isLoading ? (
-                <>
-                  <div className="h-20 rounded-3xl bg-[#0D0A21]/80 border border-white/10 animate-pulse" />
-                  <div className="h-36 rounded-3xl bg-[#0D0A21]/80 border border-white/10 animate-pulse" />
-                  <div className="h-36 rounded-3xl bg-[#0D0A21]/80 border border-white/10 animate-pulse" />
-                </>
-              ) : (
-                <>
-                  <div className="bg-[#0D0A21]/80 backdrop-blur-2xl p-4 rounded-3xl border border-white/10 shadow-xl flex items-center justify-between gap-3">
+              <div className="bg-[#0D0A21]/80 backdrop-blur-2xl p-4 rounded-3xl border border-white/10 shadow-xl flex items-center justify-between gap-3">
                     <div className="flex items-center gap-4">
                       <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-purple-500 to-indigo-600 p-0.5 shadow-lg flex items-center justify-center">
                         <div className="w-full h-full bg-[#06060C] rounded-[14px] flex items-center justify-center">
@@ -792,10 +763,8 @@ export default function SoulMatrixPage() {
                     }
                     error={historyQuery.isError}
                     onRetry={() => void historyQuery.refetch()}
-                    loading={historyQuery.isLoading}
+                    loading={false}
                   />
-                </>
-              )}
             </div>
           </div>
 
