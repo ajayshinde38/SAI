@@ -615,28 +615,6 @@ export default function SoulMatrixPage() {
                     </div>
                   )}
                 </header>
-
-                <div className="mt-3 flex flex-col sm:flex-row gap-3 justify-center">
-                  <button
-                    type="button"
-                    onClick={() => navigate(recommendedChakra ? `/healing?chakra=${recommendedChakra}` : '/heal-me')}
-                    className="flex-1 py-3 px-5 rounded-2xl bg-gradient-to-r from-purple-600 via-indigo-600 to-cyan-500 hover:from-purple-500 hover:to-cyan-400 text-white font-extrabold text-xs sm:text-sm tracking-wider uppercase shadow-[0_0_25px_rgba(168,85,247,0.4)] transition-all transform hover:scale-[1.02] cursor-pointer flex items-center justify-center gap-2 border border-white/20 font-['Poppins']"
-                  >
-                    <span>✨ HEAL MY CHAKRA →</span>
-                  </button>
-                  <button
-                    type="button"
-                    disabled={analyzingTrigger || (isAnalyzing && !pollExpired)}
-                    onClick={() => void handleInstantAnalyze()}
-                    className="flex-1 py-3 px-5 rounded-2xl bg-gradient-to-r from-cyan-600 via-teal-600 to-emerald-500 hover:from-cyan-500 hover:to-emerald-400 disabled:opacity-60 disabled:cursor-not-allowed text-white font-extrabold text-xs sm:text-sm tracking-wider uppercase shadow-[0_0_25px_rgba(20,184,166,0.4)] transition-all transform hover:scale-[1.02] cursor-pointer flex items-center justify-center gap-2 border border-white/20 font-['Poppins']"
-                  >
-                    <span>
-                      {analyzingTrigger || (isAnalyzing && !pollExpired)
-                        ? '⏳ ANALYZING…'
-                        : '⚡ INSTANT AI ANALYSIS'}
-                    </span>
-                  </button>
-                </div>
               </div>
             </div>
 
