@@ -303,15 +303,51 @@ export default function UniverseConstellationBg({ children, className = '' }) {
         '≈ 98 MILLION LIGHT-YEARS'
       );
 
-      // Bottom corner markers
+      // Bottom corner markers with iconography
       if (width >= 768) {
         ctx.save();
+        // Cosmic Cliffs nebula ridge + star-forming peak icon (bottom-left)
+        const cliffX = 18;
+        const cliffY = height - 22;
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.78)';
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.16)';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(cliffX, cliffY + 4);
+        ctx.lineTo(cliffX + 5, cliffY - 4);
+        ctx.lineTo(cliffX + 9, cliffY);
+        ctx.lineTo(cliffX + 14, cliffY - 7);
+        ctx.lineTo(cliffX + 20, cliffY + 4);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        // Protostar sparkle above peak
+        ctx.beginPath();
+        ctx.arc(cliffX + 14, cliffY - 10, 1.4, 0, Math.PI * 2);
+        ctx.fillStyle = '#ffffff';
+        ctx.fill();
+
+        // Consciousness observer / concentric aura icon (bottom-right)
+        const eyeX = width - 26;
+        const eyeY = height - 21;
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.78)';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(eyeX - 9, eyeY);
+        ctx.quadraticCurveTo(eyeX, eyeY - 6.5, eyeX + 9, eyeY);
+        ctx.quadraticCurveTo(eyeX, eyeY + 6.5, eyeX - 9, eyeY);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(eyeX, eyeY, 2.3, 0, Math.PI * 2);
+        ctx.fillStyle = '#ffffff';
+        ctx.fill();
+
         ctx.font = '600 9.5px Inter, system-ui, sans-serif';
-        ctx.fillStyle = 'rgba(255, 255, 255, 0.68)';
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.72)';
         ctx.textAlign = 'left';
-        ctx.fillText('COSMIC CLIFFS — 7,500 LIGHT-YEARS AWAY', 18, height - 18);
+        ctx.fillText('COSMIC CLIFFS — 7,500 LIGHT-YEARS AWAY', 44, height - 18);
         ctx.textAlign = 'right';
-        ctx.fillText('YOUR CONSCIOUSNESS', width - 18, height - 18);
+        ctx.fillText('YOUR CONSCIOUSNESS', width - 42, height - 18);
         ctx.restore();
       }
 
