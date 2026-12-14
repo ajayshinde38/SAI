@@ -47,7 +47,8 @@ export function formatSeekerProfileName(
 ): string {
   const username = extractUsername(profile, user);
   if (/^seeker$/i.test(username)) return 'SEEKER';
-  return `SEEKER ${username}`;
+  const firstNameOnly = username.split(/\s+/)[0] || username;
+  return `SEEKER ${firstNameOnly}`;
 }
 
 export function formatDigitalTwinName(

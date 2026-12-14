@@ -1109,7 +1109,18 @@ export default function SaiChatPage({ initialMode }) {
                   : 'SAI active — click to switch to Digital Twin'
               }
               className={`chat-mode-toggle ${isTwinMode ? 'is-twin' : 'is-sai'}`}
-              onClick={toggleChatMode}
+              onClick={() => {
+                const isTwinConfigured = Boolean(
+                  twinState?.twin?.soulCard?.unlocked ||
+                    twinState?.twin?.avatarUrl ||
+                    twinAvatarUrl
+                );
+                if (!isTwinMode && !isTwinConfigured) {
+                  navigate('/digital-twin');
+                  return;
+                }
+                toggleChatMode();
+              }}
             >
               <span className="chat-mode-toggle-knob" />
               <span className="chat-mode-toggle-slot">

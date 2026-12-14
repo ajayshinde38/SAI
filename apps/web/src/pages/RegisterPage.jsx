@@ -43,7 +43,7 @@ export default function RegisterPage() {
     useAppAuth();
   const draft = loadDraft();
   const rawFrom = location.state?.from?.pathname;
-  const redirectTo = rawFrom && rawFrom !== '/register' ? rawFrom : '/soul-matrix';
+  const redirectTo = rawFrom && rawFrom !== '/register' ? rawFrom : '/chat';
 
   const [saving, setSaving] = useState(false);
   const [showInterfaceSplash, setShowInterfaceSplash] = useState(false);

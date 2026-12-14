@@ -200,9 +200,7 @@ export default function Navbar() {
               style={{
                 fontSize: isMobileNav ? '17px' : '22px',
                 fontWeight: '800',
-                background: 'linear-gradient(90deg, #ffffff 0%, #bae6fd 50%, #e9d5ff 100%)',
-                WebkitBackgroundClip: 'text',
-                WebkitTextFillColor: 'transparent',
+                color: '#ffffff',
                 letterSpacing: '0.3px',
                 fontFamily: 'Poppins, sans-serif',
                 lineHeight: '1.2',

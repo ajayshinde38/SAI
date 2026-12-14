@@ -30,7 +30,7 @@ function AppRoutes() {
     <>
       {pathname !== '/register' && <Navbar />}
       <Routes>
-        <Route path="/" element={<Navigate to="/soul-matrix" replace />} />
+        <Route path="/" element={<Navigate to="/chat" replace />} />
         <Route path="/scan" element={<Navigate to="/soul-matrix" replace />} />
         <Route path="/aura" element={<Navigate to="/soul-matrix" replace />} />
         <Route path="/register" element={<RegisterPage />} />
