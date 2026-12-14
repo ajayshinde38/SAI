@@ -47,6 +47,7 @@ export default function RegisterPage() {
 
   const [saving, setSaving] = useState(false);
   const [showInterfaceSplash, setShowInterfaceSplash] = useState(false);
+  const [onboardingReady, setOnboardingReady] = useState(false);
   const [toastMsg, setToastMsg] = useState(null);
   const [form, setForm] = useState(() => ({
     ageConfirmed18: Boolean(draft?.ageConfirmed18 || profile?.ageConfirmed18),
@@ -103,6 +104,7 @@ export default function RegisterPage() {
       } catch {
         // ignore
       }
+      setOnboardingReady(true);
       if (!showInterfaceSplash) {
         setShowInterfaceSplash(true);
       }
@@ -111,6 +113,7 @@ export default function RegisterPage() {
 
     if (hasPendingAutoComplete && !autoCompletingRef.current && validateAll()) {
       autoCompletingRef.current = true;
+      setShowInterfaceSplash(true);
       try {
         window.sessionStorage?.removeItem('kq_auto_complete_onboarding');
       } catch {
@@ -180,6 +183,7 @@ export default function RegisterPage() {
       if (typeof window !== 'undefined' && window.localStorage) {
         window.localStorage.removeItem(DRAFT_KEY);
       }
+      setOnboardingReady(true);
       setShowInterfaceSplash(true);
     } catch (err) {
       const msg = err?.message || 'Could not complete onboarding. Please try again.';
@@ -196,11 +200,10 @@ export default function RegisterPage() {
     (isSignedIn && (profile?.onboardingCompletedAt || saving))
   ) {
     return (
-      <div style={{ minHeight: '100dvh', width: '100%', backgroundColor: '#000000' }}>
-        {showInterfaceSplash && (
-          <InterfaceSplashScreen onFinish={() => navigate(redirectTo, { replace: true })} />
-        )}
-      </div>
+      <InterfaceSplashScreen
+        readyToExit={Boolean(profile?.onboardingCompletedAt || onboardingReady)}
+        onFinish={() => navigate(redirectTo, { replace: true })}
+      />
     );
   }
 

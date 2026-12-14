@@ -1,22 +1,26 @@
 import React, { useEffect, useRef, useState } from 'react';
 
-export default function InterfaceSplashScreen({ onFinish }) {
+export default function InterfaceSplashScreen({ onFinish, readyToExit = true }) {
   const [fadingOut, setFadingOut] = useState(false);
+  const [minTimeElapsed, setMinTimeElapsed] = useState(false);
   const onFinishRef = useRef(onFinish);
   onFinishRef.current = onFinish;
   const triggeredRef = useRef(false);
 
   useEffect(() => {
-    const t1 = setTimeout(() => {
-      if (triggeredRef.current) return;
-      triggeredRef.current = true;
-      setFadingOut(true);
-      setTimeout(() => {
-        onFinishRef.current?.();
-      }, 350);
-    }, 2200);
-    return () => clearTimeout(t1);
+    const t = setTimeout(() => setMinTimeElapsed(true), 2200);
+    return () => clearTimeout(t);
   }, []);
+
+  useEffect(() => {
+    if (!minTimeElapsed || !readyToExit || triggeredRef.current) return;
+    triggeredRef.current = true;
+    setFadingOut(true);
+    const t = setTimeout(() => {
+      onFinishRef.current?.();
+    }, 350);
+    return () => clearTimeout(t);
+  }, [minTimeElapsed, readyToExit]);
 
   return (
     <div
@@ -67,7 +71,7 @@ export default function InterfaceSplashScreen({ onFinish }) {
             width: 'clamp(165px, 28vh, 230px)',
           }}
         >
-          {/* AI middle section in original aspect ratio */}
+          {/* AI middle section in original aspect ratio (old halo fully clipped out) */}
           <img
             src="/splash_logo.png"
             alt="Spiritualise AI"
@@ -75,7 +79,7 @@ export default function InterfaceSplashScreen({ onFinish }) {
               width: '100%',
               height: 'auto',
               display: 'block',
-              clipPath: 'inset(31% 0% 27% 0%)',
+              clipPath: 'inset(38% 0% 27% 0%)',
             }}
           />
 
