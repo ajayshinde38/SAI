@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { InputField } from '../components/FormControls';
-import KaalQuantLogo from '../components/KaalQuantLogo';
 import ToastBanner from '../components/ToastBanner';
 import UniverseConstellationBg from '../components/UniverseConstellationBg';
 import { useAppAuth } from '../context/AuthWrapper';
@@ -200,7 +199,29 @@ export default function RegisterPage() {
             gap: 20,
           }}
         >
-          <KaalQuantLogo size={112} compact />
+          <div
+            style={{
+              width: '100%',
+              maxWidth: 680,
+              display: 'flex',
+              justifyContent: 'center',
+              alignItems: 'center',
+              padding: '4px 0',
+            }}
+          >
+            <img
+              src="/consciousness-computing.png"
+              alt="Consciousness Computing"
+              style={{
+                width: '100%',
+                height: 'auto',
+                display: 'block',
+                filter: 'invert(1) hue-rotate(180deg) contrast(1.12) brightness(1.06)',
+                mixBlendMode: 'screen',
+                animation: 'reveal-left-to-right 2.8s cubic-bezier(0.22, 1, 0.36, 1) forwards',
+              }}
+            />
+          </div>
 
           <form
             onSubmit={handleSubmit}
