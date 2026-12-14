@@ -7,63 +7,70 @@ const MOVIE_STAGES = [
     id: 'energy-icon',
     clip: 'inset(77% 96.2% 0% 0%)',
     delay: '0.2s',
-    duration: '0.6s',
+    duration: '0.55s',
     anim: 'movie-stage-fade',
   },
   {
     id: 'energy-text',
     clip: 'inset(58% 90.5% 11% 2.8%)',
-    delay: '0.75s',
-    duration: '0.7s',
+    delay: '0.65s',
+    duration: '0.65s',
     anim: 'movie-wipe-ltr',
   },
+  // 2. Film reel starts & sweeps smoothly box by box (1.3s -> 3.8s)
   {
     id: 'filmstrip',
     clip: 'inset(26% 47% 27% 6.5%)',
-    delay: '1.45s',
-    duration: '1.55s',
+    delay: '1.3s',
+    duration: '2.5s',
     anim: 'movie-wipe-ltr',
   },
+  // 3. As music rises in the reel -> Space text & 3D cube appear
   {
     id: 'space',
     clip: 'inset(0% 78% 72% 4%)',
-    delay: '2.95s',
-    duration: '0.85s',
+    delay: '2.15s',
+    duration: '0.75s',
     anim: 'movie-wipe-ltr',
   },
+  // 4. As music dips in the reel -> Time & gravity appear
   {
     id: 'time',
     clip: 'inset(72% 76% 0% 10%)',
-    delay: '3.75s',
-    duration: '0.95s',
+    delay: '2.85s',
+    duration: '0.85s',
     anim: 'movie-stage-fade',
   },
+  // 5. Consciousness heading on top
   {
     id: 'consciousness-title',
     clip: 'inset(0% 54% 74% 21%)',
-    delay: '4.7s',
-    duration: '0.8s',
+    delay: '4.1s',
+    duration: '0.75s',
     anim: 'movie-wipe-ltr',
   },
+  // 6. Three-faced Consciousness icon
   {
     id: 'consciousness-faces',
     clip: 'inset(5% 37% 36% 46%)',
-    delay: '5.45s',
-    duration: '0.95s',
+    delay: '4.85s',
+    duration: '0.9s',
     anim: 'movie-wipe-ltr',
   },
+  // 7. Computing heading on top
   {
     id: 'computing-title',
     clip: 'inset(0% 10% 74% 62%)',
-    delay: '6.4s',
-    duration: '0.8s',
+    delay: '5.75s',
+    duration: '0.75s',
     anim: 'movie-wipe-ltr',
   },
+  // 8. Thought, AI, Interface, Lightbulb, NFT & Marketplace
   {
     id: 'computing-flow',
     clip: 'inset(24% 0% 29% 59%)',
-    delay: '7.15s',
-    duration: '1.3s',
+    delay: '6.5s',
+    duration: '1.25s',
     anim: 'movie-wipe-ltr',
   },
 ];
@@ -121,7 +128,7 @@ export default function ConsciousnessDiagram() {
                 height: 'auto',
                 transform: 'translateX(-50%)',
                 opacity: 0,
-                animation: 'movie-stage-fade 0.95s cubic-bezier(0.25, 0.1, 0.25, 1) 3.75s forwards',
+                animation: 'movie-stage-fade 0.85s cubic-bezier(0.25, 0.1, 0.25, 1) 2.85s forwards',
                 filter: 'drop-shadow(0 0 4px rgba(255, 255, 255, 0.35))',
               }}
             >
@@ -145,7 +152,7 @@ export default function ConsciousnessDiagram() {
                 background: 'linear-gradient(90deg, rgba(186, 230, 253, 0.15), rgba(186, 230, 253, 0.55), rgba(186, 230, 253, 0.15))',
                 transformOrigin: 'left center',
                 opacity: 0,
-                animation: 'movie-line-draw 0.8s ease-out 8.35s forwards',
+                animation: 'movie-line-draw 0.75s ease-out 7.75s forwards',
               }}
             />
 
@@ -157,7 +164,7 @@ export default function ConsciousnessDiagram() {
                 top: '76%',
                 transform: 'translateX(-50%)',
                 opacity: 0,
-                animation: 'movie-stage-fade 0.9s ease-out 8.95s forwards',
+                animation: 'movie-stage-fade 0.85s ease-out 8.35s forwards',
               }}
             >
               <BrandMark size={42} continuous />
