@@ -79,12 +79,24 @@ export default function ConsciousnessDiagram() {
   const splashReady = useSplashReady();
 
   return (
-    <div style={{ width: '100%', maxWidth: 680, margin: '0 auto' }}>
+    <div style={{ width: '100%', maxWidth: 680, margin: '0 auto', position: 'relative' }}>
+      <div
+        aria-hidden="true"
+        style={{
+          position: 'absolute',
+          inset: '-10% -6%',
+          background:
+            'radial-gradient(ellipse 90% 82% at 50% 50%, rgba(2, 3, 7, 0.86) 35%, rgba(2, 3, 7, 0.48) 68%, rgba(2, 3, 7, 0) 100%)',
+          pointerEvents: 'none',
+          zIndex: 0,
+        }}
+      />
       <div
         key={splashReady ? 'ready' : 'waiting'}
         style={{
           width: '100%',
           position: 'relative',
+          zIndex: 1,
           aspectRatio: '946 / 296',
           opacity: splashReady ? 1 : 0,
         }}
