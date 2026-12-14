@@ -37,7 +37,7 @@ export default function TelemetryTrendCard({ range, onRangeChange, points = [], 
             className={`px-2.5 py-1 text-[10px] font-bold rounded-full cursor-pointer ${range === value ? 'bg-purple-600 text-white' : 'text-white/60 hover:text-white'}`}>{label}</button>)}
         </div>
       </div>
-      {loading ? <div className="h-40 rounded-xl bg-white/5 animate-pulse" /> : error ? (
+      {loading ? <div className="h-40 rounded-xl bg-white/5 animate-pulse" /> : !reading && error ? (
         <div className="text-xs text-amber-200 py-4">Could not load your trend. <button className="underline cursor-pointer" onClick={onRetry}>Try again</button></div>
       ) : !reading ? <p className="text-xs text-white/55 py-5 text-center">No readings in this period. Analyze a conversation to start your trend.</p> : <>
         <div className="flex items-baseline justify-between gap-3 text-xs">
