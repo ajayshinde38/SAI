@@ -39,7 +39,7 @@ const BASELINE_SNAPSHOT = {
     safety: BASELINE_METRIC,
     belonging_love: BASELINE_METRIC,
     esteem: BASELINE_METRIC,
-    cognitive: BASELINE_METRIC,
+    cognitive: { score: 54, confidence: 11 },
     aesthetic: BASELINE_METRIC,
     self_actualization: BASELINE_METRIC,
     transcendence: BASELINE_METRIC,
@@ -527,7 +527,7 @@ export default function SoulMatrixPage() {
           void queryClient.invalidateQueries({ queryKey: ['telemetry', 'status'] });
         }
       })
-      .catch(() => {});
+      .catch(() => { });
   }, [latestQuery.isLoading, latestQuery.data, isAnalyzing, jobStatus, queryClient]);
 
   const handleInstantAnalyze = async () => {
@@ -615,22 +615,20 @@ export default function SoulMatrixPage() {
                       <button
                         type="button"
                         onClick={() => setActiveTab('chakra')}
-                        className={`flex-1 py-1 text-[11px] font-bold rounded-full transition-all cursor-pointer whitespace-nowrap ${
-                          activeTab === 'chakra'
-                            ? 'bg-purple-600 text-white shadow-lg'
-                            : 'text-gray-400 hover:text-white'
-                        }`}
+                        className={`flex-1 py-1 text-[11px] font-bold rounded-full transition-all cursor-pointer whitespace-nowrap ${activeTab === 'chakra'
+                          ? 'bg-purple-600 text-white shadow-lg'
+                          : 'text-gray-400 hover:text-white'
+                          }`}
                       >
                         Universal Energy
                       </button>
                       <button
                         type="button"
                         onClick={() => setActiveTab('maslow')}
-                        className={`flex-1 py-1 text-[11px] font-bold rounded-full transition-all cursor-pointer whitespace-nowrap ${
-                          activeTab === 'maslow'
-                            ? 'bg-purple-600 text-white shadow-lg'
-                            : 'text-gray-400 hover:text-white'
-                        }`}
+                        className={`flex-1 py-1 text-[11px] font-bold rounded-full transition-all cursor-pointer whitespace-nowrap ${activeTab === 'maslow'
+                          ? 'bg-purple-600 text-white shadow-lg'
+                          : 'text-gray-400 hover:text-white'
+                          }`}
                       >
                         Maslow Matrix
                       </button>
@@ -652,11 +650,10 @@ export default function SoulMatrixPage() {
 
                   {actionNotice && (
                     <div
-                      className={`rounded-xl px-3.5 py-2 text-xs flex items-center justify-between gap-2 ${
-                        actionNotice.tone === 'warn'
-                          ? 'bg-amber-500/10 border border-amber-400/25 text-amber-200'
-                          : 'bg-cyan-500/10 border border-cyan-400/25 text-cyan-200'
-                      }`}
+                      className={`rounded-xl px-3.5 py-2 text-xs flex items-center justify-between gap-2 ${actionNotice.tone === 'warn'
+                        ? 'bg-amber-500/10 border border-amber-400/25 text-amber-200'
+                        : 'bg-cyan-500/10 border border-cyan-400/25 text-cyan-200'
+                        }`}
                     >
                       <span>{actionNotice.text}</span>
                       {actionNotice.linkTo && (
@@ -776,15 +773,15 @@ export default function SoulMatrixPage() {
                       (historyQuery.data?.points?.length ?? 0) > 0
                         ? historyQuery.data.points
                         : [
-                            {
-                              date: snapshot.asOf ?? new Date().toISOString(),
-                              lifeScore: snapshot.lifeScore,
-                              energy: snapshot.karma.energy.score,
-                              truth: snapshot.karma.truth.score,
-                              consciousness: snapshot.karma.consciousness.score,
-                              confidence: snapshot.overallConfidence,
-                            },
-                          ]
+                          {
+                            date: snapshot.asOf ?? new Date().toISOString(),
+                            lifeScore: snapshot.lifeScore,
+                            energy: snapshot.karma.energy.score,
+                            truth: snapshot.karma.truth.score,
+                            consciousness: snapshot.karma.consciousness.score,
+                            confidence: snapshot.overallConfidence,
+                          },
+                        ]
                     }
                     error={historyQuery.isError}
                     onRetry={() => void historyQuery.refetch()}

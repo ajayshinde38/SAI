@@ -22,7 +22,7 @@ export default function MaslowMatrixCard({ maslow8, maslowFactors }) {
             const active = need?.key === level.key;
             return <polygon key={level.key} data-need={level.key} data-highlighted={active}
               points={`${120 - top * .375},${top} ${120 + top * .375},${top} ${120 + bottom * .375},${bottom} ${120 - bottom * .375},${bottom}`}
-              fill={level.color} fillOpacity={active ? 1 : .22}
+              fill={level.color} fillOpacity={active ? 1 : 0.62}
               stroke={active ? '#fff' : '#0d0a21'} strokeWidth={active ? 2 : 1}
               style={active ? { filter: `drop-shadow(0 0 6px ${level.color}88)` } : undefined}>
               <title>{`${level.label}${active ? ' · Best-supported need' : ' · Framework level'}`}</title>
@@ -34,8 +34,8 @@ export default function MaslowMatrixCard({ maslow8, maslowFactors }) {
             const active = need?.key === level.key;
             return <div key={level.key} className="h-10 flex flex-col justify-center px-2 rounded-lg min-w-0"
               style={{ backgroundColor: active ? `${level.color}20` : undefined, borderTop: index === 4 ? '1px solid #ffffff20' : undefined }}>
-              <span className="text-[10px] sm:text-xs font-bold truncate" style={{ color: active ? level.color : '#ffffff88' }}>{level.label}</span>
-              {(active || index === 0 || index === 4) && <span className="text-[9px] text-white/50">{active ? '● Best-supported need · ' : ''}{index < 4 ? 'Growth needs' : 'Deficiency needs'}</span>}
+              <span className="text-[10px] sm:text-xs font-bold truncate" style={{ color: active ? level.color : '#ffffffdc' }}>{level.label}</span>
+              {(active || index === 0 || index === 4) && <span className="text-[9px] text-white/70">{active ? '● Best-supported need · ' : ''}{index < 4 ? 'Growth needs' : 'Deficiency needs'}</span>}
             </div>;
           })}
         </div>
