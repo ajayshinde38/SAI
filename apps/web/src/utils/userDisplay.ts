@@ -46,9 +46,11 @@ export function formatSeekerProfileName(
   user?: UserNameLike | null
 ): string {
   const username = extractUsername(profile, user);
-  if (/^seeker$/i.test(username)) return 'SEEKER';
+  if (/^seeker$/i.test(username)) return 'Seeker';
   const firstNameOnly = username.split(/\s+/)[0] || username;
-  return `SEEKER ${firstNameOnly}`;
+  const formattedName =
+    firstNameOnly.charAt(0).toUpperCase() + firstNameOnly.slice(1).toLowerCase();
+  return `Seeker ${formattedName}`;
 }
 
 export function formatDigitalTwinName(

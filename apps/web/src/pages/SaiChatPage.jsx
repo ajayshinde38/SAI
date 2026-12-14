@@ -1088,8 +1088,6 @@ export default function SaiChatPage({ initialMode }) {
         <footer className="input-footer">
           {isTwinMode && attachment && <button type="button" disabled={isStreaming} onClick={() => setAttachment(null)}
             className="mb-2 text-xs text-purple-200 cursor-pointer" aria-label="Remove attachment">{attachment.name} ×</button>}
-          {isTwinMode && twinState && !twinState.consented && <button type="button" onClick={() => navigate('/digital-twin')}
-            className="mb-2 text-xs text-purple-200 underline cursor-pointer">Enable Digital Twin</button>}
           <div
             className="composer-row"
             style={{
@@ -1112,12 +1110,21 @@ export default function SaiChatPage({ initialMode }) {
               }
               className={`chat-mode-toggle ${isTwinMode ? 'is-twin' : 'is-sai'}`}
               onClick={() => {
+                const twinVisitedKey = `sai_twin_edit_visited_${user?.id || 'anon'}`;
+                const hasVisitedTwinEdit =
+                  typeof window !== 'undefined' &&
+                  window.localStorage?.getItem(twinVisitedKey) === '1';
                 const isTwinConfigured = Boolean(
                   twinState?.twin?.soulCard?.unlocked ||
                   twinState?.twin?.avatarUrl ||
                   twinAvatarUrl
                 );
-                if (!isTwinMode && !isTwinConfigured) {
+                if (!isTwinMode && (!hasVisitedTwinEdit || !isTwinConfigured)) {
+                  try {
+                    window.localStorage?.setItem(twinVisitedKey, '1');
+                  } catch {
+                    // ignore storage errors
+                  }
                   navigate('/digital-twin');
                   return;
                 }

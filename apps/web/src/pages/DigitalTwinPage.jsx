@@ -540,6 +540,14 @@ export default function DigitalTwinPage() {
 
   const twinName = formatDigitalTwinName(authProfile, authUser);
 
+  useEffect(() => {
+    try {
+      window.localStorage?.setItem(`sai_twin_edit_visited_${authUser?.id || 'anon'}`, '1');
+    } catch {
+      // ignore storage errors
+    }
+  }, [authUser?.id]);
+
   const [step, setStep] = useState(1);
   const { avatarUrl, uploadPhoto, uploading: uploadingAvatar } = useProfilePhoto();
   const [filterMode, setFilterMode] = useState('dramatic');

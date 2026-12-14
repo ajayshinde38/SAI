@@ -213,9 +213,9 @@ export default function Navbar() {
               <span
                 style={{
                   fontSize: isMobileNav ? '10px' : '11.5px',
-                  background: 'linear-gradient(90deg, #38bdf8 0%, #c084fc 60%, #f0abfc 100%)',
-                  WebkitBackgroundClip: 'text',
-                  WebkitTextFillColor: 'transparent',
+                  color: '#ffffff',
+
+
                   fontWeight: '700',
                   letterSpacing: '0.4px',
                   lineHeight: '1.2',

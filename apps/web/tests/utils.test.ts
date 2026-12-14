@@ -75,10 +75,10 @@ describe('userDisplay formatting', () => {
     expect(getProfileFullName(null, { firstName: 'Ajay', lastName: 'Shinde' })).toBe('Ajay Shinde');
     expect(getProfileFullName(null, { fullName: 'Seeker' })).toBe('');
   });
-  it('formats SEEKER+username for profile and username+2.0 for Digital Twin', () => {
-    expect(formatSeekerProfileName({ displayName: 'Seeker SHINDE' }, null)).toBe('SEEKER SHINDE');
+  it('formats Seeker+username for profile and username+2.0 for Digital Twin', () => {
+    expect(formatSeekerProfileName({ displayName: 'Seeker SHINDE' }, null)).toBe('Seeker Shinde');
     expect(formatDigitalTwinName({ displayName: 'Seeker SHINDE' }, null)).toBe('SHINDE 2.0');
-    expect(formatSeekerProfileName({ displayName: 'Ajay' }, null)).toBe('SEEKER Ajay');
+    expect(formatSeekerProfileName({ displayName: 'Ajay' }, null)).toBe('Seeker Ajay');
     expect(formatDigitalTwinName({ displayName: 'Ajay' }, null)).toBe('Ajay 2.0');
   });
 });
