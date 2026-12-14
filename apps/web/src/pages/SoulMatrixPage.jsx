@@ -267,7 +267,7 @@ export function UniversalEnergyCard({ chakras, focusChakraId, psychology, overal
             onClick={() => onHealChakra(focusChakraId)}
             className="shrink-0 px-3 py-1.5 rounded-full bg-purple-600/80 hover:bg-purple-500 text-white text-[11px] font-bold tracking-wide cursor-pointer transition-colors"
           >
-            Heal {focusDef.name.replace(' Chakra', '')} →
+            Heal Me →
           </button>
         </div>
       )}
@@ -299,28 +299,11 @@ export function UniversalEnergyCard({ chakras, focusChakraId, psychology, overal
             onClick={() => onHealChakra(selectedDef.id)}
             className="px-4 py-2 rounded-xl bg-purple-600/80 hover:bg-purple-500 text-white font-semibold cursor-pointer transition-colors whitespace-nowrap"
           >
-            Heal this chakra →
+            Heal It →
           </button>
         </div>
       )}
 
-      {focusDef ? (
-        <button
-          type="button"
-          onClick={() => onHealChakra(focusDef.id)}
-          className="w-full rounded-2xl border border-amber-200/35 bg-amber-100/5 p-3 text-left flex items-center gap-3 cursor-pointer hover:bg-amber-100/10 focus-visible:outline-2 focus-visible:outline-amber-200 transition-colors"
-        >
-          <span className="w-3 h-3 rounded-full shrink-0" style={{ backgroundColor: focusDef.glowColor, boxShadow: `0 0 18px ${focusDef.glowColor}` }} />
-          <span className="flex-1">
-            <span className="block text-[10px] font-bold uppercase tracking-widest text-amber-200">Recommended focus</span>
-            <span className="block font-bold text-white text-sm mt-0.5">{focusDef.name}</span>
-            <span className="block text-xs text-white/60 mt-0.5">{focusMetric.score}% score · {focusMetric.confidence}% confidence · Based on your conversation</span>
-          </span>
-          <span className="text-sm font-semibold text-amber-100">Heal →</span>
-        </button>
-      ) : (
-        <p className="text-xs text-white/60 text-center">No clear chakra focus yet. Keep reflecting with SAI to build a clearer picture.</p>
-      )}
     </div>
   );
 }
