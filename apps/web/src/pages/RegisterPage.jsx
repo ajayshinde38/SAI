@@ -39,7 +39,7 @@ function loadDraft() {
 export default function RegisterPage() {
   const navigate = useNavigate();
   const location = useLocation();
-  const { isSignedIn, user, profile, isClerkAuthActive, refreshProfile, openAuthModal, signInWithGoogle } =
+  const { isSignedIn, isLoaded, user, profile, isClerkAuthActive, refreshProfile, openAuthModal, signInWithGoogle } =
     useAppAuth();
   const draft = loadDraft();
   const rawFrom = location.state?.from?.pathname;
@@ -84,18 +84,41 @@ export default function RegisterPage() {
     }
   }, [form.ageConfirmed18, form.timezone, form.language, consents]);
 
+  const autoCompletingRef = React.useRef(false);
+  const hasPendingAutoComplete = (() => {
+    try {
+      return typeof window !== 'undefined' && window.sessionStorage?.getItem('kq_auto_complete_onboarding') === '1';
+    } catch {
+      return false;
+    }
+  })();
+
   useEffect(() => {
-    if (isSignedIn && profile?.onboardingCompletedAt && !showInterfaceSplash) {
+    if (!isLoaded || !isSignedIn) return;
+
+    if (profile?.onboardingCompletedAt) {
       try {
-        if (typeof window !== 'undefined' && window.localStorage) {
-          window.localStorage.removeItem(DRAFT_KEY);
-        }
+        window.sessionStorage?.removeItem('kq_auto_complete_onboarding');
+        window.localStorage?.removeItem(DRAFT_KEY);
       } catch {
         // ignore
       }
-      setShowInterfaceSplash(true);
+      if (!showInterfaceSplash) {
+        setShowInterfaceSplash(true);
+      }
+      return;
     }
-  }, [isSignedIn, profile?.onboardingCompletedAt, showInterfaceSplash]);
+
+    if (hasPendingAutoComplete && !autoCompletingRef.current && validateAll()) {
+      autoCompletingRef.current = true;
+      try {
+        window.sessionStorage?.removeItem('kq_auto_complete_onboarding');
+      } catch {
+        // ignore
+      }
+      void handleSubmit();
+    }
+  }, [isLoaded, isSignedIn, profile?.onboardingCompletedAt, showInterfaceSplash, hasPendingAutoComplete]);
 
   const updateField = (key, val) => {
     setForm((prev) => ({ ...prev, [key]: val }));
@@ -167,11 +190,22 @@ export default function RegisterPage() {
     }
   };
 
+  if (
+    showInterfaceSplash ||
+    hasPendingAutoComplete ||
+    (isSignedIn && (profile?.onboardingCompletedAt || saving))
+  ) {
+    return (
+      <div style={{ minHeight: '100dvh', width: '100%', backgroundColor: '#000000' }}>
+        {showInterfaceSplash && (
+          <InterfaceSplashScreen onFinish={() => navigate(redirectTo, { replace: true })} />
+        )}
+      </div>
+    );
+  }
+
   return (
     <UniverseConstellationBg>
-      {showInterfaceSplash && (
-        <InterfaceSplashScreen onFinish={() => navigate(redirectTo, { replace: true })} />
-      )}
       <ToastBanner message={toastMsg} />
       <div
         style={{
@@ -416,6 +450,11 @@ export default function RegisterPage() {
                     }}
                     onClick={() => {
                       if (!validateAll()) return;
+                      try {
+                        window.sessionStorage?.setItem('kq_auto_complete_onboarding', '1');
+                      } catch {
+                        // ignore
+                      }
                       void signInWithGoogle();
                     }}
                   >
@@ -432,6 +471,11 @@ export default function RegisterPage() {
                       type="button"
                       onClick={() => {
                         if (!validateAll()) return;
+                        try {
+                          window.sessionStorage?.setItem('kq_auto_complete_onboarding', '1');
+                        } catch {
+                          // ignore
+                        }
                         openAuthModal('signup');
                       }}
                       style={{
@@ -450,6 +494,11 @@ export default function RegisterPage() {
                       type="button"
                       onClick={() => {
                         if (!validateAll()) return;
+                        try {
+                          window.sessionStorage?.setItem('kq_auto_complete_onboarding', '1');
+                        } catch {
+                          // ignore
+                        }
                         openAuthModal('signin');
                       }}
                       style={{
