@@ -64,12 +64,12 @@ export default function InterfaceSplashScreen({ onFinish }) {
           style={{
             margin: '-6px 0 4px',
             textAlign: 'center',
-            fontFamily: "'Cormorant Garamond', 'Poppins', Georgia, cursive, serif",
+            fontFamily: 'Poppins, Inter, system-ui, sans-serif',
             fontStyle: 'italic',
-            fontSize: 17,
-            fontWeight: 600,
-            letterSpacing: '0.12em',
-            color: '#ffffff',
+            fontSize: 13,
+            fontWeight: 500,
+            letterSpacing: '0.06em',
+            color: 'rgba(255, 255, 255, 0.92)',
             textShadow: '0 0 12px rgba(255, 255, 255, 0.22)',
           }}
         >
