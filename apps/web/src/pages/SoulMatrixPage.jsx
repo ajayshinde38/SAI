@@ -429,6 +429,13 @@ function KarmaRatingsCard({ karma }) {
 }
 
 export default function SoulMatrixPage() {
+  useEffect(() => {
+    document.title = 'Life on Dashboard — Kaal Quant';
+    return () => {
+      document.title = 'Kaal Quant — Consciousness Computing via Spiritual AI';
+    };
+  }, []);
+
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [searchParams, setSearchParams] = useSearchParams();
