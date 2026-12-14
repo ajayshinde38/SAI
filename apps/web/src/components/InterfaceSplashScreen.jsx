@@ -67,7 +67,7 @@ export default function InterfaceSplashScreen({ onFinish }) {
             width: 'clamp(165px, 28vh, 230px)',
           }}
         >
-          {/* AI middle section in original aspect ratio */}
+          {/* AI + smile in original aspect ratio (no effect on smile) */}
           <img
             src="/splash_logo.png"
             alt="Spiritualise AI"
@@ -75,11 +75,11 @@ export default function InterfaceSplashScreen({ onFinish }) {
               width: '100%',
               height: 'auto',
               display: 'block',
-              clipPath: 'inset(37% 0% 28% 0%)',
+              clipPath: 'inset(37% 0% 0% 0%)',
             }}
           />
 
-          {/* White circulating halo matching Kaal Quant's orbital tilt */}
+          {/* White halo rotating horizontally once on entry */}
           <span
             className="navbar-halo-plane"
             style={{
@@ -92,22 +92,6 @@ export default function InterfaceSplashScreen({ onFinish }) {
           >
             <span className="spiritual-halo-ring" />
           </span>
-
-          {/* Original smile arc with smooth fading effect */}
-          <img
-            src="/splash_logo.png"
-            alt=""
-            aria-hidden="true"
-            style={{
-              position: 'absolute',
-              inset: 0,
-              width: '100%',
-              height: 'auto',
-              display: 'block',
-              clipPath: 'inset(73% 0% 0% 0%)',
-              animation: 'smile-fade-pulse 2.2s ease-in-out infinite',
-            }}
-          />
         </div>
 
         <span
