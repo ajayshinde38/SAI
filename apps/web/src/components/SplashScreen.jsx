@@ -56,37 +56,7 @@ export default function SplashScreen({ onFinish }) {
             position: 'relative',
           }}
         >
-          <div
-            style={{
-              display: 'flex',
-              flexDirection: 'column',
-              alignItems: 'center',
-              gap: 24,
-            }}
-          >
-            <KaalQuantLogo size={78} />
-
-            <div
-              aria-label="Loading Kaal Quant"
-              style={{
-                width: 170,
-                height: 2,
-                borderRadius: 999,
-                background: 'rgba(255, 255, 255, 0.12)',
-                overflow: 'hidden',
-                position: 'relative',
-              }}
-            >
-              <div
-                style={{
-                  position: 'absolute',
-                  inset: 0,
-                  background: 'linear-gradient(90deg, transparent, #38bdf8, #a855f7, transparent)',
-                  animation: 'splash-load-sweep 1.3s ease-in-out infinite',
-                }}
-              />
-            </div>
-          </div>
+          <KaalQuantLogo size={148} />
 
           <p
             style={{

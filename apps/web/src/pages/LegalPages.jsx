@@ -93,7 +93,9 @@ export function TermsPage() {
     </Section>
     <Section title="3. Your content and responsible use">
       <p>You retain your rights in the content you provide. By submitting it, you authorise the processing
-        needed for your requested chat, file task, or enabled feature. Share only data you have permission
+        needed for your requested chat, file task, or enabled feature, including using your name and
+        uploaded photo for personalisation (such as your Seeker profile and Digital Twin) and service
+        data usage as described in the Privacy Notice. Share only data you have permission
         to use; avoid other people’s confidential details. Do not use the service for impersonation,
         unlawful activity, harmful instructions, or unauthorised access. Review generated files and code
         before running or sharing them. Availability and usage limits may change.</p>
@@ -128,14 +130,16 @@ export function PrivacyPage() {
     <Section title="1. Data used and why">
       <ul className="list-disc pl-5 space-y-2">
         <li><strong>Account:</strong> your sign-in identifier/email, display name, profile photo, time zone,
-          reply language, age confirmation, and recorded privacy choices support sign-in and personalisation.</li>
+          reply language, age confirmation, and recorded privacy choices are collected and used for sign-in,
+          personalisation (including your Seeker profile, greetings, and Digital Twin), and service data usage.</li>
         <li><strong>Conversations:</strong> messages, session titles/summaries, and selected saved memories
           support chat continuity. Memory suggestions may be extracted automatically from chats;
           the User Profile page lets you review, correct, and remove saved memories.</li>
         <li><strong>Optional features:</strong> enabled Dashboard analysis uses chats to create reflection
           scores and insights. Enabled Twin use draws on your profile, memories and insights, plus text
           attachments you choose to provide. Healing activity records support the practice features you use.</li>
-        <li><strong>Photos and voice:</strong> an uploaded photo is shared across your profile and Twin;
+        <li><strong>Photos and voice:</strong> your uploaded photo and name are taken for personalisation and
+          data usage across your profile and Digital Twin;
           the green Twin filter is a display effect. The app does not extract face templates or perform
           face recognition. If enabled, browser speech recognition processes voice input through the browser/provider.</li>
         <li><strong>Service records:</strong> consent history, operational jobs, usage and security records
@@ -151,7 +155,7 @@ export function PrivacyPage() {
         or disable future memory extraction. Delete source chats or your account for broader removal.</p>
     </Section>
     <Section title="3. Providers and processing locations">
-      <p>The configured service uses Clerk for sign-in, DeepSeek for AI generation, and Supabase for
+      <p>The configured service uses Clerk for sign-in, DeepSeek for AI generation, and Neon Postgres for
         hosted application data and photo storage; local development may use local storage on the server.
         Relevant messages, summaries, selected memories and attachment text may be sent to the AI provider
         to answer your request. The app does not train its own model on these conversations. Provider

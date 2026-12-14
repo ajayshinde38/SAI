@@ -200,7 +200,7 @@ export default function RegisterPage() {
             gap: 20,
           }}
         >
-          <KaalQuantLogo size={64} compact />
+          <KaalQuantLogo size={112} compact />
 
           <form
             onSubmit={handleSubmit}

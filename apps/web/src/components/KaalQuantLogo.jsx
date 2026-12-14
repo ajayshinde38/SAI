@@ -1,7 +1,7 @@
 import React from 'react';
 import BrandMark from './BrandMark';
 
-export default function KaalQuantLogo({ size = 76, compact = false }) {
+export default function KaalQuantLogo({ size = 148, compact = false }) {
   return (
     <div
       style={{
@@ -9,7 +9,7 @@ export default function KaalQuantLogo({ size = 76, compact = false }) {
         flexDirection: 'column',
         alignItems: 'center',
         justifyContent: 'center',
-        gap: compact ? 10 : 14,
+        gap: compact ? 6 : 8,
         textAlign: 'center',
       }}
     >
@@ -17,15 +17,15 @@ export default function KaalQuantLogo({ size = 76, compact = false }) {
       <span
         style={{
           fontFamily: 'Poppins, Inter, system-ui, sans-serif',
-          fontSize: compact ? 'clamp(22px, 4vw, 28px)' : 'clamp(28px, 5vw, 38px)',
+          fontSize: compact ? 'clamp(22px, 3.8vw, 28px)' : 'clamp(28px, 4.5vw, 36px)',
           fontWeight: 700,
-          letterSpacing: '0.12em',
+          letterSpacing: '0.1em',
           textTransform: 'uppercase',
           background: 'linear-gradient(135deg, #ffffff 0%, #bae6fd 55%, #c4b5fd 100%)',
           WebkitBackgroundClip: 'text',
           WebkitTextFillColor: 'transparent',
           filter: 'drop-shadow(0 0 12px rgba(125, 211, 252, 0.28))',
-          lineHeight: 1.15,
+          lineHeight: 1.05,
         }}
       >
         Kaal Quant

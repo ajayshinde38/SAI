@@ -258,9 +258,9 @@ export default function UniverseConstellationBg({ children, className = '' }) {
       const responsiveScale = width < 640 ? 0.62 : width < 1024 ? 0.82 : 1;
       const pulse = 0.5 + 0.5 * Math.sin(elapsedSec * 1.4);
 
-      // Polaris (North Star) & Andromeda Galaxy (M31)
-      drawPolaris(ctx, width * 0.5, height * 0.13, responsiveScale, pulse);
-      drawAndromedaGalaxy(ctx, width * 0.5, height * 0.86, responsiveScale, pulse);
+      // Polaris (North Star) at top & Andromeda Galaxy (M31) near bottom
+      drawPolaris(ctx, width * 0.5, Math.max(24, height * 0.045), responsiveScale, pulse);
+      drawAndromedaGalaxy(ctx, width * 0.5, height * 0.91, responsiveScale, pulse);
 
       // Subtle science frontier markers on the cosmic matrix
       if (width >= 768) {
