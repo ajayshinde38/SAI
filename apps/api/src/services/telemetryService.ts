@@ -3,7 +3,8 @@ import { buildTelemetryTimeline, type AnalysisReading } from '../ai/analysis/his
 import type { AppEnv } from '../config/env.js';
 import { mockStore } from '../db/mockStore.js';
 import { createUserClient, getServiceClient } from '../db/supabase.js';
-import { enqueueJob } from '../jobs/queue.js';
+import { enqueueJob, completeJob, failJob } from '../jobs/queue.js';
+import { handleSessionAnalysisJob } from '../jobs/handlers/sessionAnalysis.js';
 import { AppError } from '../middleware/error.js';
 import { hasConsent } from './consentService.js';
 
@@ -184,6 +185,24 @@ export async function triggerInstantAnalysis(
     payload: { trigger: 'instant' },
   });
 
+  if (jobId) {
+    const inlineJob = {
+      id: jobId,
+      kind: 'session_analysis' as const,
+      userId,
+      sessionId: targetSessionId,
+      payload: { trigger: 'instant' },
+      attempts: 1,
+    };
+    try {
+      await handleSessionAnalysisJob(env, inlineJob);
+      await completeJob(env, jobId);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Inline analysis failed';
+      await failJob(env, inlineJob, msg);
+    }
+  }
+
   return { status: 'queued', jobId, sessionId: targetSessionId };
 }
 
@@ -261,7 +280,40 @@ export async function getLatestTelemetry(
       const updated = buildTelemetryTimeline(readings, env, mockStore.profiles.get(userId)?.timezone || 'Asia/Kolkata').at(-1)?.snapshot;
       if (updated) { latest.data = updated; latest.lifeScore = updated.lifeScore; return updated; }
     }
-    if (!latest) return null;
+    if (!latest) {
+      try {
+        const allowed = await hasConsent(env, userId, 'chat_analysis', accessToken);
+        if (allowed) {
+          const latestSess = [...mockStore.sessions.values()]
+            .filter((s) => s.userId === userId)
+            .sort((a, b) => b.lastMessageAt.localeCompare(a.lastMessageAt))[0];
+          const userTurnCount = latestSess
+            ? (mockStore.messages.get(latestSess.id) ?? []).filter((m) => m.role === 'user').length
+            : 0;
+          if (latestSess && userTurnCount >= 1) {
+            await handleSessionAnalysisJob(env, {
+              id: 'inline-latest',
+              kind: 'session_analysis',
+              userId,
+              sessionId: latestSess.id,
+              payload: { trigger: 'inline_latest' },
+              attempts: 1,
+            });
+            const refreshed = [...mockStore.telemetrySnapshots]
+              .filter((s) => s.userId === userId)
+              .sort((a, b) => b.snapshotDate.localeCompare(a.snapshotDate))[0];
+            if (refreshed) {
+              refreshed.data = applyLifeScoreModel(refreshed.data);
+              refreshed.lifeScore = refreshed.data.lifeScore;
+              return refreshed.data;
+            }
+          }
+        }
+      } catch {
+        // Fall through to null if inline analysis could not run yet.
+      }
+      return null;
+    }
     latest.data = applyLifeScoreModel(latest.data);
     latest.lifeScore = latest.data.lifeScore;
     return latest.data;
@@ -279,7 +331,53 @@ export async function getLatestTelemetry(
   if (error) {
     throw new AppError('INTERNAL', 500, 'Failed to load latest telemetry');
   }
-  if (!data) return null;
+  if (!data) {
+    try {
+      const allowed = await hasConsent(env, userId, 'chat_analysis', accessToken);
+      if (allowed) {
+        const { data: latestSess } = await supabase
+          .from('chat_sessions')
+          .select('id')
+          .eq('user_id', userId)
+          .order('last_message_at', { ascending: false })
+          .limit(1)
+          .maybeSingle();
+        const latestSessId = (latestSess as { id: string } | null)?.id;
+        if (latestSessId) {
+          const { count } = await supabase
+            .from('chat_messages')
+            .select('id', { count: 'exact', head: true })
+            .eq('session_id', latestSessId)
+            .eq('user_id', userId)
+            .eq('role', 'user');
+          if ((count ?? 0) >= 1) {
+            await handleSessionAnalysisJob(env, {
+              id: 'inline-latest',
+              kind: 'session_analysis',
+              userId,
+              sessionId: latestSessId,
+              payload: { trigger: 'inline_latest' },
+              attempts: 1,
+            });
+            const { data: refreshed } = await supabase
+              .from('telemetry_snapshots')
+              .select('data')
+              .eq('user_id', userId)
+              .order('snapshot_date', { ascending: false })
+              .limit(1)
+              .maybeSingle();
+            if (refreshed) {
+              const snap = (refreshed as { data: TelemetryLatestResponse }).data;
+              return isCurrentFormula(snap, env) ? snap : applyLifeScoreModel(snap);
+            }
+          }
+        }
+      }
+    } catch {
+      // Fall through to null if inline analysis could not run yet.
+    }
+    return null;
+  }
   const snapshot = (data as { data: TelemetryLatestResponse }).data;
   if (!isCurrentFormula(snapshot, env)) {
     return (await storedTimeline(env, userId, accessToken)).at(-1)?.snapshot ?? applyLifeScoreModel(snapshot);

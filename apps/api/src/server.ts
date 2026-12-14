@@ -15,8 +15,8 @@ const isLocalStore = env.NODE_ENV === 'development' && env.USE_MOCK_DATA && !env
 const stopPersistence = isLocalStore
   ? startLocalPersistence(path.resolve(process.cwd(), '../../.sai-local/data.json'))
   : null;
-// In-memory queues must be consumed inside this process, not by a separate worker.
-const stopWorker = isLocalStore ? startWorker(env, 500) : null;
+// Run the background worker inside the dev server process for both local store and dev DB.
+const stopWorker = env.NODE_ENV === 'development' ? startWorker(env, isLocalStore ? 500 : 2500) : null;
 const app = createApp(env);
 
 const server = app.listen(env.PORT, () => {
