@@ -54,7 +54,8 @@ export default function RegisterPage() {
   const [consents, setConsents] = useState(() => ({
     terms: Boolean(draft?.consents?.terms),
     privacy: Boolean(draft?.consents?.privacy),
-    chatAnalysis: draft?.consents?.chatAnalysis ?? true,
+    chatAnalysis: Boolean(draft?.consents?.chatAnalysis),
+    marketing: Boolean(draft?.consents?.marketing),
   }));
   const [errors, setErrors] = useState({});
 
@@ -109,6 +110,8 @@ export default function RegisterPage() {
     }
     if (!consents.terms) nextErrors.terms = 'Terms acceptance is required';
     if (!consents.privacy) nextErrors.privacy = 'Privacy Policy acceptance is required';
+    if (!consents.chatAnalysis) nextErrors.chatAnalysis = 'Life Dashboard consent is required';
+    if (!consents.marketing) nextErrors.marketing = 'Marketing communication consent is required';
     setErrors(nextErrors);
     return Object.keys(nextErrors).length === 0;
   };
@@ -190,6 +193,21 @@ export default function RegisterPage() {
           }}
         >
           <ConsciousnessDiagram />
+
+          <p
+            style={{
+              margin: '0 0 -6px',
+              textAlign: 'center',
+              fontFamily: 'Inter, system-ui, sans-serif',
+              fontSize: 11.5,
+              fontWeight: 500,
+              letterSpacing: '0.2em',
+              textTransform: 'uppercase',
+              color: 'rgba(186, 230, 253, 0.72)',
+            }}
+          >
+            Consciousness Computing via Spiritual AI
+          </p>
 
           <form
             onSubmit={handleSubmit}
@@ -314,13 +332,37 @@ export default function RegisterPage() {
                 <input
                   type="checkbox"
                   checked={consents.chatAnalysis}
-                  onChange={(e) => setConsents((c) => ({ ...c, chatAnalysis: e.target.checked }))}
+                  onChange={(e) => {
+                    setConsents((c) => ({ ...c, chatAnalysis: e.target.checked }));
+                    if (errors.chatAnalysis) setErrors((prev) => ({ ...prev, chatAnalysis: null }));
+                  }}
                   style={{ marginTop: 2 }}
                 />
                 <span>
-                  Update my Life Dashboard using my chats (Optional; toggle anytime in User Profile)
+                  Update my Life Dashboard using my chats (Required; manage anytime in User Profile)
                 </span>
               </label>
+              {errors.chatAnalysis && (
+                <span className="input-field-error-text">⚠ {errors.chatAnalysis}</span>
+              )}
+
+              <label style={{ display: 'flex', alignItems: 'flex-start', gap: 10, fontSize: 13, color: '#e5e7eb', cursor: 'pointer' }}>
+                <input
+                  type="checkbox"
+                  checked={consents.marketing}
+                  onChange={(e) => {
+                    setConsents((c) => ({ ...c, marketing: e.target.checked }));
+                    if (errors.marketing) setErrors((prev) => ({ ...prev, marketing: null }));
+                  }}
+                  style={{ marginTop: 2 }}
+                />
+                <span>
+                  I agree to receive occasional product updates, insights, and marketing communications. (Required)
+                </span>
+              </label>
+              {errors.marketing && (
+                <span className="input-field-error-text">⚠ {errors.marketing}</span>
+              )}
             </div>
 
             {errors.submit && (
@@ -373,7 +415,10 @@ export default function RegisterPage() {
                       color: '#0f172a',
                       fontWeight: 600,
                     }}
-                    onClick={() => void signInWithGoogle()}
+                    onClick={() => {
+                      if (!validateAll()) return;
+                      void signInWithGoogle();
+                    }}
                   >
                     <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
                       <path fill="#EA4335" d="M12 10.2v3.9h5.5c-.2 1.3-1.5 3.9-5.5 3.9-3.3 0-6-2.7-6-6s2.7-6 6-6c1.9 0 3.1.8 3.8 1.5l2.6-2.5C16.7 3.4 14.6 2.5 12 2.5 6.8 2.5 2.5 6.8 2.5 12s4.3 9.5 9.5 9.5c5.5 0 9.1-3.9 9.1-9.3 0-.6-.1-1.1-.2-1.6H12z" />
@@ -386,7 +431,10 @@ export default function RegisterPage() {
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 16, flexWrap: 'wrap' }}>
                     <button
                       type="button"
-                      onClick={() => openAuthModal('signup')}
+                      onClick={() => {
+                        if (!validateAll()) return;
+                        openAuthModal('signup');
+                      }}
                       style={{
                         background: 'none',
                         border: 'none',
@@ -420,21 +468,6 @@ export default function RegisterPage() {
             </div>
           </form>
         </div>
-
-        <p
-          style={{
-            margin: 0,
-            textAlign: 'center',
-            fontFamily: 'Inter, system-ui, sans-serif',
-            fontSize: 11,
-            fontWeight: 500,
-            letterSpacing: '0.2em',
-            textTransform: 'uppercase',
-            color: 'rgba(186, 230, 253, 0.55)',
-          }}
-        >
-          Consciousness Computing via Spiritual AI
-        </p>
       </div>
     </UniverseConstellationBg>
   );
