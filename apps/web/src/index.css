@@ -431,6 +431,39 @@ a {
   animation: navbar-halo-orbit 60s linear 60s infinite, brand-entry-orbit 1.5s ease-out;
 }
 
+.brand-mark-continuous .navbar-energy-bolt {
+  animation: kaal-bolt-pulse 1.6s ease-in-out infinite;
+}
+
+.brand-mark-continuous .navbar-halo-ring {
+  animation: kaal-halo-clockwise 3.2s linear infinite;
+}
+
+@keyframes kaal-bolt-pulse {
+  0%, 100% {
+    opacity: 1;
+    filter: drop-shadow(0 0 8px rgba(125, 211, 252, 0.85));
+  }
+  45% {
+    opacity: 0.25;
+    filter: drop-shadow(0 0 2px rgba(125, 211, 252, 0.25));
+  }
+  55% {
+    opacity: 1;
+    filter: drop-shadow(0 0 14px rgba(186, 230, 253, 1));
+  }
+}
+
+@keyframes kaal-halo-clockwise {
+  from { transform: rotateZ(0deg); }
+  to { transform: rotateZ(360deg); }
+}
+
+@keyframes splash-load-sweep {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(100%); }
+}
+
 @keyframes brand-entry-flash {
   0%, 30%, 100% { opacity: 1; }
   15% { opacity: 0.2; }

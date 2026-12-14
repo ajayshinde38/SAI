@@ -1,9 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import AuroraBackground from '../components/AuroraBackground';
-import { InputField, StepIndicator } from '../components/FormControls';
+import { InputField } from '../components/FormControls';
+import KaalQuantLogo from '../components/KaalQuantLogo';
 import ToastBanner from '../components/ToastBanner';
-import BrandMark from '../components/BrandMark';
+import UniverseConstellationBg from '../components/UniverseConstellationBg';
 import { useAppAuth } from '../context/AuthWrapper';
 import { apiClient } from '../lib/api';
 
@@ -12,13 +12,17 @@ const CONSENT_VERSION = '2026-12';
 
 const LANGUAGE_OPTIONS = [
   { id: 'en', label: 'English' },
-  { id: 'hi', label: 'हिन्दी (Hindi)' },
-  { id: 'mr', label: 'मराठी (Marathi)' },
+  { id: 'hi', label: 'हिन्दी' },
+  { id: 'mr', label: 'मराठी' },
   { id: 'hinglish', label: 'Hinglish' },
 ];
 
 function getDefaultTimezone() {
-  return 'Asia/Kolkata';
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Kolkata';
+  } catch {
+    return 'Asia/Kolkata';
+  }
 }
 
 function loadDraft() {
@@ -40,7 +44,6 @@ export default function RegisterPage() {
   const rawFrom = location.state?.from?.pathname;
   const redirectTo = rawFrom && rawFrom !== '/register' ? rawFrom : '/soul-matrix';
 
-  const [step, setStep] = useState(() => (typeof draft?.step === 'number' ? draft.step : 0));
   const [saving, setSaving] = useState(false);
   const [toastMsg, setToastMsg] = useState(null);
   const [form, setForm] = useState(() => ({
@@ -53,7 +56,7 @@ export default function RegisterPage() {
   const [consents, setConsents] = useState(() => ({
     terms: Boolean(draft?.consents?.terms),
     privacy: Boolean(draft?.consents?.privacy),
-    chatAnalysis: draft?.consents?.chatAnalysis ?? false,
+    chatAnalysis: draft?.consents?.chatAnalysis ?? true,
   }));
   const [errors, setErrors] = useState({});
 
@@ -62,14 +65,12 @@ export default function RegisterPage() {
     setTimeout(() => setToastMsg(null), 3200);
   };
 
-  // Persist wizard progress if user leaves mid-onboarding
   useEffect(() => {
     try {
-      if (typeof window !== 'undefined' && window.localStorage && step < 3) {
+      if (typeof window !== 'undefined' && window.localStorage) {
         window.localStorage.setItem(
           DRAFT_KEY,
           JSON.stringify({
-            step,
             firstName: form.firstName,
             lastName: form.lastName,
             ageConfirmed18: form.ageConfirmed18,
@@ -82,7 +83,7 @@ export default function RegisterPage() {
     } catch {
       // ignore
     }
-  }, [step, form.firstName, form.lastName, form.ageConfirmed18, form.timezone, form.language, consents]);
+  }, [form.firstName, form.lastName, form.ageConfirmed18, form.timezone, form.language, consents]);
 
   useEffect(() => {
     if (user?.firstName && !form.firstName) {
@@ -95,7 +96,7 @@ export default function RegisterPage() {
   }, [user?.firstName, user?.lastName, form.firstName]);
 
   useEffect(() => {
-    if (isSignedIn && profile?.onboardingCompletedAt && step < 3) {
+    if (isSignedIn && profile?.onboardingCompletedAt) {
       try {
         if (typeof window !== 'undefined' && window.localStorage) {
           window.localStorage.removeItem(DRAFT_KEY);
@@ -105,7 +106,7 @@ export default function RegisterPage() {
       }
       navigate(redirectTo, { replace: true });
     }
-  }, [isSignedIn, profile?.onboardingCompletedAt, step, navigate, redirectTo]);
+  }, [isSignedIn, profile?.onboardingCompletedAt, navigate, redirectTo]);
 
   const updateField = (key, val) => {
     setForm((prev) => ({ ...prev, [key]: val }));
@@ -114,36 +115,28 @@ export default function RegisterPage() {
     }
   };
 
-  const goToStep = (nextStep) => {
-    setErrors({});
-    setStep(nextStep);
-  };
-
-  const validateStep0 = () => {
+  const validateAll = () => {
     const nextErrors = {};
     if (!form.firstName.trim()) nextErrors.firstName = 'First name is required';
-    if (!form.ageConfirmed18) {
-      nextErrors.ageConfirmed18 = 'You must confirm you are 18 years or older to use SAI';
-    }
     if (!form.timezone.trim()) nextErrors.timezone = 'Timezone is required';
+    if (!form.ageConfirmed18) {
+      nextErrors.ageConfirmed18 = 'You must confirm you are 18 years or older';
+    }
+    if (!consents.terms) nextErrors.terms = 'Terms acceptance is required';
+    if (!consents.privacy) nextErrors.privacy = 'Privacy Policy acceptance is required';
     setErrors(nextErrors);
     return Object.keys(nextErrors).length === 0;
   };
 
-  const handleStep0Continue = () => {
-    if (validateStep0()) {
-      goToStep(1);
-    }
-  };
+  const handleSubmit = async (e) => {
+    if (e) e.preventDefault();
 
-  const handleCompleteOnboarding = async () => {
-    const nextErrors = {};
-    if (!consents.terms) nextErrors.terms = 'Terms acceptance is required';
-    if (!consents.privacy) nextErrors.privacy = 'Privacy Policy acceptance is required';
-    if (Object.keys(nextErrors).length > 0) {
-      setErrors(nextErrors);
+    if (!isSignedIn) {
+      openAuthModal('signup');
       return;
     }
+
+    if (!validateAll()) return;
 
     setSaving(true);
     setErrors({});
@@ -171,7 +164,7 @@ export default function RegisterPage() {
       if (typeof window !== 'undefined' && window.localStorage) {
         window.localStorage.removeItem(DRAFT_KEY);
       }
-      goToStep(3);
+      navigate(redirectTo, { replace: true });
     } catch (err) {
       const msg = err?.message || 'Could not complete onboarding. Please try again.';
       setErrors({ submit: msg });
@@ -182,273 +175,237 @@ export default function RegisterPage() {
   };
 
   return (
-    <AuroraBackground>
+    <UniverseConstellationBg>
       <ToastBanner message={toastMsg} />
-      <div className="register-container">
-        <div className="register-header entry-brand-glass">
-          <BrandMark size={96} />
-          <h1 className="register-header-title" style={{ fontSize: 'clamp(20px, 5vw, 26px)', letterSpacing: '1.8px', textAlign: 'center' }}>KAAL QUANT SIGN UP</h1>
-          <span className="register-header-divider">— ✦ —</span>
-          <p className="register-header-subtitle">Begin Within</p>
-        </div>
+      <div
+        style={{
+          flex: 1,
+          minHeight: '100dvh',
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'center',
+          justifyContent: 'center',
+          padding: '28px 16px',
+          gap: 22,
+        }}
+      >
+        <KaalQuantLogo size={48} compact />
 
-        <StepIndicator currentStep={step} totalSteps={4} />
-
-        {step === 0 && (
-          <div style={{ width: '100%' }}>
-            <h2 className="register-step-title">Begin Your Journey</h2>
-            <p className="register-step-subtitle">
-              &quot;Know thyself&quot; — the first step to transformation
-            </p>
-            <div className="register-form-card">
-              <div className="register-name-row">
-                <InputField
-                  label="✧ FIRST NAME"
-                  value={form.firstName}
-                  onChangeText={(v) => updateField('firstName', v)}
-                  placeholder="Your first name"
-                  error={errors.firstName}
-                />
-                <InputField
-                  label="✧ LAST NAME"
-                  value={form.lastName}
-                  onChangeText={(v) => updateField('lastName', v)}
-                  placeholder="Optional"
-                  error={errors.lastName}
-                />
+        <form
+          onSubmit={handleSubmit}
+          className="register-form-card"
+          style={{
+            width: '100%',
+            maxWidth: 520,
+            padding: '22px 24px',
+            borderRadius: 20,
+            border: '1px solid rgba(255, 255, 255, 0.12)',
+            background: 'rgba(6, 10, 20, 0.72)',
+            backdropFilter: 'blur(16px)',
+            WebkitBackdropFilter: 'blur(16px)',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 16,
+          }}
+        >
+          {/* 1. Clerk Sign-In / Account Status */}
+          <div
+            style={{
+              paddingBottom: 14,
+              borderBottom: '1px solid rgba(255, 255, 255, 0.08)',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 10,
+            }}
+          >
+            {isSignedIn ? (
+              <div className="register-verified-badge" style={{ margin: 0 }}>
+                ✓ Signed In: {user?.email || user?.fullName}
               </div>
-
-              <InputField
-                label="🌐 TIMEZONE"
-                value={form.timezone}
-                onChangeText={(v) => updateField('timezone', v)}
-                placeholder="Asia/Kolkata"
-                error={errors.timezone}
-              />
-
-              <div className="gender-picker-container">
-                <label className="gender-picker-label">✦ PREFERRED LANGUAGE</label>
-                <div className="gender-options-row">
-                  {LANGUAGE_OPTIONS.map((opt) => (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      className={`gender-option-btn ${form.language === opt.id ? 'selected' : ''}`}
-                      onClick={() => updateField('language', opt.id)}
-                    >
-                      <span>{opt.label}</span>
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <label
-                style={{
-                  display: 'flex',
-                  alignItems: 'flex-start',
-                  gap: 10,
-                  marginTop: 14,
-                  fontSize: 13,
-                  color: '#e5e7eb',
-                  cursor: 'pointer',
-                }}
-              >
-                <input
-                  type="checkbox"
-                  checked={form.ageConfirmed18}
-                  onChange={(e) => updateField('ageConfirmed18', e.target.checked)}
-                  style={{ marginTop: 3 }}
-                />
-                <span>I confirm I am 18 years or older.</span>
-              </label>
-              {errors.ageConfirmed18 && (
-                <span className="input-field-error-text">⚠ {errors.ageConfirmed18}</span>
-              )}
-            </div>
-            <button className="register-primary-btn" onClick={handleStep0Continue}>
-              Continue →
-            </button>
-            {!isSignedIn && (
-              <div style={{ marginTop: 14, textAlign: 'center' }}>
-                <button
-                  type="button"
-                  className="register-secondary-btn"
-                  onClick={() => openAuthModal('signin')}
-                >
-                  Already have an account? Sign In
-                </button>
-              </div>
-            )}
-          </div>
-        )}
-
-        {step === 1 && (
-          <div style={{ width: '100%' }}>
-            <h2 className="register-step-title">Sign In or Create Account</h2>
-            <p className="register-step-subtitle">
-              Secured by Clerk — verify your email or continue with your account
-            </p>
-            <div className="register-form-card">
-              {isSignedIn ? (
-                <div style={{ textAlign: 'center', padding: '12px 0' }}>
-                  <div className="register-verified-badge">
-                    ✓ Signed In: {user?.email || user?.fullName}
-                  </div>
-                  <button
-                    className="register-primary-btn"
-                    onClick={() => goToStep(2)}
-                    style={{ marginTop: 16 }}
-                  >
-                    Continue to Consents →
-                  </button>
-                </div>
-              ) : (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-                  {!isClerkAuthActive && (
-                    <p style={{ fontSize: 12, color: '#fbbf24', margin: 0, textAlign: 'center' }}>
-                      Add <code>VITE_CLERK_PUBLISHABLE_KEY</code> to <code>.env</code> to enable Clerk sign-up/sign-in.
-                    </p>
-                  )}
+            ) : (
+              <>
+                {!isClerkAuthActive && (
+                  <p style={{ fontSize: 12, color: '#fbbf24', margin: 0, textAlign: 'center' }}>
+                    Add <code>VITE_CLERK_PUBLISHABLE_KEY</code> to enable Clerk sign-in.
+                  </p>
+                )}
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
                   <button
                     type="button"
                     className="register-primary-btn"
+                    style={{ flex: '1 1 180px', marginTop: 0 }}
                     onClick={() => openAuthModal('signup')}
                   >
-                    Create Account with Clerk →
+                    Create Account with Clerk
                   </button>
                   <button
                     type="button"
                     className="register-secondary-btn"
-                    style={{ marginTop: 0 }}
+                    style={{ flex: '1 1 180px', marginTop: 0 }}
                     onClick={() => openAuthModal('signin')}
                   >
                     Already have an account? Sign In
                   </button>
                 </div>
-              )}
-            </div>
-            <button className="register-back-btn" onClick={() => goToStep(0)}>
-              ← Back
-            </button>
+              </>
+            )}
           </div>
-        )}
 
-        {step === 2 && (
-          <div style={{ width: '100%' }}>
-            <h2 className="register-step-title">Privacy &amp; Consents</h2>
-            <p className="register-step-subtitle">
-              You stay in full control of your data and insights
-            </p>
-            <div className="register-form-card" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-              <label style={{ display: 'flex', gap: 10, fontSize: 13, color: '#e5e7eb', cursor: 'pointer' }}>
-                <input
-                  type="checkbox"
-                  checked={consents.terms}
-                  onChange={(e) => setConsents((c) => ({ ...c, terms: e.target.checked }))}
-                />
-                <span>
-                  I accept the{' '}
-                  <a href="/terms" target="_blank" rel="noreferrer" style={{ color: '#00e5ff', textDecoration: 'underline' }}>
-                    Terms of Service
-                  </a>{' '}
-                  (Required)
-                </span>
-              </label>
-              {errors.terms && <span className="input-field-error-text">⚠ {errors.terms}</span>}
-
-              <label style={{ display: 'flex', gap: 10, fontSize: 13, color: '#e5e7eb', cursor: 'pointer' }}>
-                <input
-                  type="checkbox"
-                  checked={consents.privacy}
-                  onChange={(e) => setConsents((c) => ({ ...c, privacy: e.target.checked }))}
-                />
-                <span>
-                  I accept the{' '}
-                  <a href="/privacy" target="_blank" rel="noreferrer" style={{ color: '#00e5ff', textDecoration: 'underline' }}>
-                    Privacy Policy
-                  </a>{' '}
-                  (Required)
-                </span>
-              </label>
-              {errors.privacy && <span className="input-field-error-text">⚠ {errors.privacy}</span>}
-
-              <label style={{ display: 'flex', gap: 10, fontSize: 13, color: '#e5e7eb', cursor: 'pointer' }}>
-                <input
-                  type="checkbox"
-                  checked={consents.chatAnalysis}
-                  onChange={(e) => setConsents((c) => ({ ...c, chatAnalysis: e.target.checked }))}
-                />
-                <span>
-                  Update my Life Dashboard using my chats (Optional; switch off anytime in User Profile)
-                </span>
-              </label>
-
-              <p style={{ fontSize: 11, color: '#9ca3af', lineHeight: 1.5, margin: '4px 0 0' }}>
-                SAI is a Consciousness Computing guide for self-reflection — not a licensed
-                therapist, medical device, or clinical diagnosis tool.
-              </p>
-
-              {errors.submit && (
-                <span className="input-field-error-text">⚠ {errors.submit}</span>
-              )}
-
-              <button
-                className="register-primary-btn"
-                onClick={handleCompleteOnboarding}
-                disabled={saving}
-                style={{ marginTop: 8 }}
-              >
-                {saving ? 'Saving Preferences...' : 'Complete Onboarding →'}
-              </button>
-            </div>
-            <button className="register-back-btn" onClick={() => goToStep(1)}>
-              ← Back
-            </button>
+          {/* 2. Profile Fields */}
+          <div className="register-name-row">
+            <InputField
+              label="FIRST NAME"
+              value={form.firstName}
+              onChangeText={(v) => updateField('firstName', v)}
+              placeholder="Your first name"
+              error={errors.firstName}
+            />
+            <InputField
+              label="LAST NAME"
+              value={form.lastName}
+              onChangeText={(v) => updateField('lastName', v)}
+              placeholder="Optional"
+              error={errors.lastName}
+            />
           </div>
-        )}
 
-        {step === 3 && (
-          <div className="register-success-container">
-            <span className="register-success-symbol">☽</span>
-            <span className="register-lotus-icon">✦ ⬟ ✦</span>
-            <h2 className="register-success-title">Welcome, {form.firstName || 'Seeker'}</h2>
-            <p className="register-success-subtitle">Your journey of self-discovery begins now</p>
-
-            <div className="register-success-card">
-              <div className="register-success-row">
-                <span className="register-success-label">Name</span>
-                <span className="register-success-value">
-                  {`${form.firstName} ${form.lastName}`.trim() || 'Seeker'}
-                </span>
-              </div>
-              <div className="register-success-divider" />
-              <div className="register-success-row">
-                <span className="register-success-label">Language</span>
-                <span className="register-success-value">{form.language}</span>
-              </div>
-              <div className="register-success-divider" />
-              <div className="register-success-row">
-                <span className="register-success-label">Timezone</span>
-                <span className="register-success-value">{form.timezone}</span>
-              </div>
-              <div className="register-success-divider" />
-              <div className="register-success-row">
-                <span className="register-success-label">Dashboard Analysis</span>
-                <span className="register-success-verified">
-                  {consents.chatAnalysis ? '✓ Enabled' : 'Disabled'}
-                </span>
+          <div
+            style={{
+              display: 'flex',
+              flexWrap: 'wrap',
+              gap: 12,
+              alignItems: 'flex-end',
+            }}
+          >
+            <div style={{ flex: '1 1 240px' }}>
+              <label className="gender-picker-label" style={{ display: 'block', marginBottom: 6 }}>
+                PREFERRED LANGUAGE
+              </label>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                {LANGUAGE_OPTIONS.map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    className={`gender-option-btn ${form.language === opt.id ? 'selected' : ''}`}
+                    style={{ padding: '7px 11px', fontSize: 12 }}
+                    onClick={() => updateField('language', opt.id)}
+                  >
+                    <span>{opt.label}</span>
+                  </button>
+                ))}
               </div>
             </div>
 
-            <button
-              className="register-primary-btn"
-              onClick={() => navigate('/soul-matrix')}
-            >
-              Proceed to Life on Dashboard →
-            </button>
+            <div style={{ flex: '1 1 160px' }}>
+              <InputField
+                label="TIMEZONE"
+                value={form.timezone}
+                onChangeText={(v) => updateField('timezone', v)}
+                placeholder="Asia/Kolkata"
+                error={errors.timezone}
+              />
+            </div>
           </div>
-        )}
+
+          {/* 3. All Checkboxes on Single Page */}
+          <div
+            style={{
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 9,
+              paddingTop: 10,
+              borderTop: '1px solid rgba(255, 255, 255, 0.08)',
+            }}
+          >
+            <label style={{ display: 'flex', alignItems: 'flex-start', gap: 10, fontSize: 13, color: '#e5e7eb', cursor: 'pointer' }}>
+              <input
+                type="checkbox"
+                checked={form.ageConfirmed18}
+                onChange={(e) => updateField('ageConfirmed18', e.target.checked)}
+                style={{ marginTop: 2 }}
+              />
+              <span>I confirm I am 18 years or older. (Required)</span>
+            </label>
+            {errors.ageConfirmed18 && (
+              <span className="input-field-error-text">⚠ {errors.ageConfirmed18}</span>
+            )}
+
+            <label style={{ display: 'flex', alignItems: 'flex-start', gap: 10, fontSize: 13, color: '#e5e7eb', cursor: 'pointer' }}>
+              <input
+                type="checkbox"
+                checked={consents.terms}
+                onChange={(e) => {
+                  setConsents((c) => ({ ...c, terms: e.target.checked }));
+                  if (errors.terms) setErrors((prev) => ({ ...prev, terms: null }));
+                }}
+                style={{ marginTop: 2 }}
+              />
+              <span>
+                I accept the{' '}
+                <a href="/terms" target="_blank" rel="noreferrer" style={{ color: '#38bdf8', textDecoration: 'underline' }}>
+                  Terms of Service
+                </a>{' '}
+                (Required)
+              </span>
+            </label>
+            {errors.terms && <span className="input-field-error-text">⚠ {errors.terms}</span>}
+
+            <label style={{ display: 'flex', alignItems: 'flex-start', gap: 10, fontSize: 13, color: '#e5e7eb', cursor: 'pointer' }}>
+              <input
+                type="checkbox"
+                checked={consents.privacy}
+                onChange={(e) => {
+                  setConsents((c) => ({ ...c, privacy: e.target.checked }));
+                  if (errors.privacy) setErrors((prev) => ({ ...prev, privacy: null }));
+                }}
+                style={{ marginTop: 2 }}
+              />
+              <span>
+                I accept the{' '}
+                <a href="/privacy" target="_blank" rel="noreferrer" style={{ color: '#38bdf8', textDecoration: 'underline' }}>
+                  Privacy Policy
+                </a>{' '}
+                (Required)
+              </span>
+            </label>
+            {errors.privacy && <span className="input-field-error-text">⚠ {errors.privacy}</span>}
+
+            <label style={{ display: 'flex', alignItems: 'flex-start', gap: 10, fontSize: 13, color: '#e5e7eb', cursor: 'pointer' }}>
+              <input
+                type="checkbox"
+                checked={consents.chatAnalysis}
+                onChange={(e) => setConsents((c) => ({ ...c, chatAnalysis: e.target.checked }))}
+                style={{ marginTop: 2 }}
+              />
+              <span>
+                Update my Life Dashboard using my chats (Optional; toggle anytime in User Profile)
+              </span>
+            </label>
+          </div>
+
+          {errors.submit && (
+            <span className="input-field-error-text">⚠ {errors.submit}</span>
+          )}
+
+          {/* 4. Single CTA */}
+          <button
+            type="submit"
+            className="register-primary-btn"
+            disabled={saving}
+            style={{ marginTop: 2 }}
+          >
+            {!isSignedIn
+              ? 'Continue with Clerk →'
+              : saving
+                ? 'Entering Kaal Quant...'
+                : 'Enter Kaal Quant →'}
+          </button>
+
+          <p style={{ fontSize: 11, color: '#9ca3af', lineHeight: 1.45, margin: 0, textAlign: 'center' }}>
+            SAI is a Consciousness Computing guide for self-reflection — not a medical or clinical diagnosis tool.
+          </p>
+        </form>
       </div>
-    </AuroraBackground>
+    </UniverseConstellationBg>
   );
 }

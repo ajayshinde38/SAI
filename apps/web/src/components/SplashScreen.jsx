@@ -1,7 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import KaalQuantLogo from './KaalQuantLogo';
+import UniverseConstellationBg from './UniverseConstellationBg';
 
-export default function SplashScreen({ isOverlay = false, onFinish }) {
+export default function SplashScreen({ onFinish }) {
   const navigate = useNavigate();
   const [fadingOut, setFadingOut] = useState(false);
   const onFinishRef = useRef(onFinish);
@@ -25,57 +27,59 @@ export default function SplashScreen({ isOverlay = false, onFinish }) {
   };
 
   useEffect(() => {
-    const t1 = setTimeout(() => dismiss(), 2200);
-    const t2 = setTimeout(() => dismiss(), 3200);
-    return () => {
-      clearTimeout(t1);
-      clearTimeout(t2);
-    };
+    const t1 = setTimeout(() => dismiss(), 2100);
+    return () => clearTimeout(t1);
   }, []);
-
-  const handleInteraction = (e) => {
-    if (e && e.preventDefault) e.preventDefault();
-    dismiss();
-  };
 
   return (
     <div
       className={`splash-wrapper ${fadingOut ? 'splash-fade-out' : ''}`}
       style={{
-        backgroundColor: '#000000',
         minHeight: '100dvh',
         width: '100%',
         transition: 'opacity 0.35s ease, transform 0.35s ease',
         opacity: fadingOut ? 0 : 1,
         transform: fadingOut ? 'scale(1.02)' : 'scale(1)',
-        pointerEvents: fadingOut ? 'none' : 'auto',
+        pointerEvents: 'none',
       }}
     >
-      <div
-        className="splash-container"
-        onClick={handleInteraction}
-        onTouchEnd={handleInteraction}
-        role="button"
-        tabIndex={0}
-        aria-label="Enter Kaal Quant"
-      >
-        <div className="splash-centered-content">
-          <div className="entry-brand-glass splash-entry-brand">
-          <div className="splash-logo-container">
-            <img src="/splash_logo.png" alt="Spiritualise AI logo" style={{ width: 'clamp(140px, 26vh, 220px)', height: 'auto', display: 'block' }} />
-          </div>
+      <UniverseConstellationBg>
+        <div
+          style={{
+            flex: 1,
+            minHeight: '100dvh',
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: '24px',
+            gap: 28,
+          }}
+        >
+          <KaalQuantLogo size={58} />
 
-          <div className="splash-text-container">
-            <h1 className="splash-title-text">SPIRITUALIZE AI</h1>
-            <p className="splash-subtitle-text">Thought Realisation</p>
-          </div>
-          </div>
-
-          <div className="splash-footer-container">
-            <span className="splash-tap-hint">Tap anywhere to continue</span>
+          <div
+            aria-label="Loading Kaal Quant"
+            style={{
+              width: 180,
+              height: 2,
+              borderRadius: 999,
+              background: 'rgba(255, 255, 255, 0.12)',
+              overflow: 'hidden',
+              position: 'relative',
+            }}
+          >
+            <div
+              style={{
+                position: 'absolute',
+                inset: 0,
+                background: 'linear-gradient(90deg, transparent, #38bdf8, #a855f7, transparent)',
+                animation: 'splash-load-sweep 1.3s ease-in-out infinite',
+              }}
+            />
           </div>
         </div>
-      </div>
+      </UniverseConstellationBg>
     </div>
   );
 }
