@@ -439,7 +439,7 @@ function SoulMatrixCardStep({
             alt="Digital Twin"
             className="w-5 h-5 rounded-full object-cover"
           />
-          <span>{soulCard?.unlocked ? 'MY DIGITAL TWIN' : 'TWIN READY'}</span>
+          <span>{soulCard?.unlocked ? 'MY DIGITAL TWIN' : 'DIGITAL TWIN'}</span>
         </div>
       </div>
 
@@ -463,7 +463,7 @@ function SoulMatrixCardStep({
         >
           <div className="w-full flex items-center justify-center border-b border-white/10 pb-3 mb-6">
             <span className="text-[10px] sm:text-xs font-bold tracking-widest text-white whitespace-nowrap uppercase">
-              Get More Time and Energy per moment
+              Get More Mental Space and Time
             </span>
           </div>
 
@@ -523,9 +523,9 @@ function SoulMatrixCardStep({
             playHaptic();
             navigate('/twin-chat');
           }}
-          className="w-full py-3.5 px-4 rounded-xl bg-gradient-to-r from-purple-600 via-indigo-600 to-cyan-500 hover:from-purple-500 hover:to-cyan-400 text-white font-bold text-xs tracking-wider uppercase shadow-[0_0_25px_rgba(168,85,247,0.4)] flex items-center justify-center space-x-2 cursor-pointer transition-all hover:scale-[1.02] active:scale-[0.98]"
+          className="w-full py-3.5 px-4 rounded-xl bg-black/95 border border-emerald-400/55 hover:border-emerald-300 hover:bg-emerald-950/40 text-emerald-300 hover:text-white font-bold text-xs tracking-[0.2em] uppercase shadow-[0_0_22px_rgba(0,255,65,0.22),inset_0_1px_0_rgba(255,255,255,0.12)] flex items-center justify-center space-x-2 cursor-pointer transition-all hover:scale-[1.02] active:scale-[0.98]"
         >
-          <span>Chat With Digital Twin</span>
+          <span>Let&apos;s Start</span>
           <ArrowRight className="w-4 h-4" />
         </button>
       </div>

@@ -285,7 +285,7 @@ export async function endSession(
       mock.status = 'ended';
       mock.endedAt = now;
     }
-    if (userTurnCount < 3) {
+    if (userTurnCount < 1) {
       return { status: 'insufficient_data', jobId: null };
     }
     const allowed = await hasConsent(env, userId, 'chat_analysis', accessToken);
@@ -310,7 +310,7 @@ export async function endSession(
 
   if (error) throw new AppError('INTERNAL', 500, 'Failed to end session');
 
-  if (userTurnCount < 3) {
+  if (userTurnCount < 1) {
     return { status: 'insufficient_data', jobId: null };
   }
 

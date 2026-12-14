@@ -153,12 +153,12 @@ describe('Phase 3: Chat streaming, idempotency, sessions CRUD, and daily cap', (
     expect(listRes.body.sessions).toHaveLength(1);
     expect(listRes.body.sessions[0].title).toBe('Evening Clarity');
 
-    // End session with < 3 user messages -> insufficient_data
+    // End session with >= 1 user message -> ended (queues analysis)
     const endEarly = await request(app)
       .post(`/api/v1/sessions/${sessionId}/end`)
       .set('Authorization', `Bearer ${tokenA}`);
     expect(endEarly.status).toBe(200);
-    expect(endEarly.body.status).toBe('insufficient_data');
+    expect(endEarly.body.status).toBe('ended');
 
     // Delete session
     await request(app)

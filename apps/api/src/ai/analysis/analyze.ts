@@ -56,8 +56,11 @@ function buildMockTelemetryOutput(input: AnalyzeSessionInput): TelemetryOutput {
   const hasSelfDoubt = /\b(doubt|confidence|fail|anxious|fear|uncertain|stuck|worried)\b/.test(combined);
   const hasClarity = /\b(calm|grateful|happy|clear|peace|focused|hopeful|joy)\b/.test(combined);
 
-  const baseConf = userTurns < 3 ? 18 : userTurns < 6 ? 38 : userTurns < 12 ? 55 : 75;
+  const baseConf =
+    userTurns <= 1 ? 12 : userTurns === 2 ? 16 : userTurns < 6 ? 38 : userTurns < 12 ? 55 : 75;
   const conf = (active: boolean) => (active ? baseConf : 10);
+  const subConf = (delta: number) =>
+    userTurns < 3 ? baseConf : Math.max(15, baseConf - delta);
 
   return {
     analysis_version: '1.0',
@@ -100,13 +103,13 @@ function buildMockTelemetryOutput(input: AnalyzeSessionInput): TelemetryOutput {
     },
     truth: {
       Ti: { score: hasClarity ? 74 : 62, confidence: baseConf },
-      Tw: { score: hasWorkStress ? 58 : 64, confidence: Math.max(15, baseConf - 5) },
-      Tk: { score: 60, confidence: Math.max(15, baseConf - 10) },
+      Tw: { score: hasWorkStress ? 58 : 64, confidence: subConf(5) },
+      Tk: { score: 60, confidence: subConf(10) },
     },
     consciousness: {
       Ci: { score: hasClarity ? 75 : 64, confidence: baseConf },
-      Cm: { score: hasSelfDoubt ? 52 : 66, confidence: Math.max(15, baseConf - 5) },
-      Cx: { score: hasClarity ? 70 : 58, confidence: Math.max(15, baseConf - 10) },
+      Cm: { score: hasSelfDoubt ? 52 : 66, confidence: subConf(5) },
+      Cx: { score: hasClarity ? 70 : 58, confidence: subConf(10) },
     },
     world_balance: {
       business: { score: hasWorkStress ? 44 : 68, confidence: conf(hasWorkStress || userTurns >= 3) },

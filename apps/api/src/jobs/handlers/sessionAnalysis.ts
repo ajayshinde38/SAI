@@ -49,7 +49,7 @@ export async function handleSessionAnalysisJob(env: AppEnv, job: ClaimedJob): Pr
       role: m.role,
       content: m.content,
     }));
-    if (transcript.filter((m) => m.role === 'user').length < 3) return;
+    if (transcript.filter((m) => m.role === 'user').length < 1) return;
 
     const analysisResult = await analyzeSessionTranscript(env, {
       sessionId: job.sessionId,
@@ -152,7 +152,7 @@ export async function handleSessionAnalysisJob(env: AppEnv, job: ClaimedJob): Pr
     .limit(400);
 
   const transcript = (msgs ?? []) as TranscriptMessage[];
-  if (transcript.filter((m) => m.role === 'user').length < 3) return;
+  if (transcript.filter((m) => m.role === 'user').length < 1) return;
 
   const analysisResult = await analyzeSessionTranscript(env, {
     sessionId: job.sessionId,

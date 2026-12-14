@@ -412,6 +412,29 @@ export default function SoulMatrixPage() {
     return () => clearTimeout(timer);
   }, [isAnalyzing]);
 
+  const autoTriggeredRef = useRef(false);
+  useEffect(() => {
+    if (
+      autoTriggeredRef.current ||
+      latestQuery.isLoading ||
+      latestQuery.data ||
+      isAnalyzing ||
+      jobStatus === 'done'
+    ) {
+      return;
+    }
+    autoTriggeredRef.current = true;
+    apiClient
+      .triggerInstantAnalysis()
+      .then((res) => {
+        if (res.status === 'queued') {
+          pollStartedAtRef.current = Date.now();
+          void queryClient.invalidateQueries({ queryKey: ['telemetry', 'status'] });
+        }
+      })
+      .catch(() => {});
+  }, [latestQuery.isLoading, latestQuery.data, isAnalyzing, jobStatus, queryClient]);
+
   const handleInstantAnalyze = async () => {
     setActionNotice(null);
     setAnalyzingTrigger(true);
@@ -420,7 +443,7 @@ export default function SoulMatrixPage() {
       if (res.status === 'insufficient_data') {
         setActionNotice({
           tone: 'info',
-          text: 'Chat for at least 3 turns in a session first so SAI has enough reflection to analyze.',
+          text: 'Send at least 1 message in a chat session first so SAI has reflection to analyze.',
         });
       } else {
         pollStartedAtRef.current = Date.now();

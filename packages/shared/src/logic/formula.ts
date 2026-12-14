@@ -9,7 +9,8 @@ export function clampInt(value: number, min = 0, max = 100): number {
 }
 
 export function maxConfidenceForUserTurns(userTurns: number): number {
-  if (userTurns < 3) return 20;
+  if (userTurns <= 1) return 12;
+  if (userTurns === 2) return 16;
   if (userTurns < 6) return 40;
   if (userTurns < 12) return 60;
   return 85;

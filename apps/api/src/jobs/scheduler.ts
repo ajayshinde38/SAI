@@ -26,7 +26,7 @@ export async function checkIdleSessions(env: AppEnv, nowMs = Date.now()): Promis
       sess.status = 'ended';
       sess.endedAt = new Date(nowMs).toISOString();
 
-      if (userMessages.length < 3) continue;
+      if (userMessages.length < 1) continue;
       if (!(await hasConsent(env, sess.userId, 'chat_analysis'))) continue;
 
       const alreadyQueued = mockStore.jobs.some(
@@ -79,7 +79,7 @@ export async function checkIdleSessions(env: AppEnv, nowMs = Date.now()): Promis
       .select('id', { count: 'exact', head: true })
       .eq('session_id', row.id)
       .eq('role', 'user');
-    if ((count ?? 0) < 3) continue;
+    if ((count ?? 0) < 1) continue;
 
     if (!(await hasConsent(env, row.user_id, 'chat_analysis'))) continue;
 

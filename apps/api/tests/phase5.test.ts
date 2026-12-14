@@ -148,7 +148,7 @@ describe('Phase 5: Telemetry engine, snapshot merging, jobs, and endpoints', () 
     expect(merged.humanEnergy?.missingInputs).toEqual(expect.arrayContaining(['W', 'A', 'In', 'Im']));
   });
 
-  it('requires chat_analysis consent, enforces min 3 turns, runs session_analysis job, and recomputes after delete', async () => {
+  it('requires chat_analysis consent, analyzes from 1st turn with lowest confidence, runs session_analysis job, and recomputes after delete', async () => {
     const env = makeTestEnv();
     const app = createApp(env);
     const userId = crypto.randomUUID();
@@ -176,7 +176,7 @@ describe('Phase 5: Telemetry engine, snapshot merging, jobs, and endpoints', () 
     expect(emptyLatest.status).toBe(200);
     expect(emptyLatest.body).toEqual({ empty: true, snapshot: null });
 
-    // Create a session with 1 message -> instant returns insufficient_data
+    // Create a session with 1 message -> instant queues low-confidence analysis
     await request(app)
       .post('/api/v1/chat/stream')
       .set('Authorization', `Bearer ${token}`)
@@ -188,12 +188,12 @@ describe('Phase 5: Telemetry engine, snapshot merging, jobs, and endpoints', () 
       });
 
     const sessId = [...mockStore.sessions.values()][0]!.id;
-    const tooShort = await request(app)
+    const firstTurn = await request(app)
       .post('/api/v1/analysis/instant')
       .set('Authorization', `Bearer ${token}`)
       .send({ sessionId: sessId });
-    expect(tooShort.status).toBe(200);
-    expect(tooShort.body.status).toBe('insufficient_data');
+    expect(firstTurn.status).toBe(202);
+    expect(firstTurn.body.status).toBe('queued');
 
     // Add 3 more user messages (total 4 user turns)
     const prompts = [

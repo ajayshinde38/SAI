@@ -91,7 +91,7 @@ export async function triggerInstantAnalysis(
       (m) => m.role === 'user'
     ).length;
 
-    if (userTurns < 3) {
+    if (userTurns < 1) {
       return { status: 'insufficient_data', jobId: null, sessionId: targetSession.id };
     }
 
@@ -152,7 +152,7 @@ export async function triggerInstantAnalysis(
     .eq('user_id', userId)
     .eq('role', 'user');
 
-  if ((count ?? 0) < 3) {
+  if ((count ?? 0) < 1) {
     return { status: 'insufficient_data', jobId: null, sessionId: targetSessionId };
   }
 
