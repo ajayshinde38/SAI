@@ -888,7 +888,7 @@ export default function SaiChatPage({ initialMode }) {
                       sizeClass="w-full h-full rounded-full" compact
                     /> : <img
                       src={
-                        '/icons/sai-icon.svg'
+                        '/splash_logo.png'
                       }
                       alt={isTwinMode ? 'Digital Twin' : 'SAI'}
                       style={{
@@ -1125,7 +1125,7 @@ export default function SaiChatPage({ initialMode }) {
               <span className="chat-mode-toggle-knob" />
               <span className="chat-mode-toggle-slot">
                 <img
-                  src="/icons/sai-icon.svg"
+                  src="/splash_logo.png"
                   alt="SAI"
                   draggable={false}
                   style={{

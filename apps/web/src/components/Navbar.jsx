@@ -13,7 +13,7 @@ import BrandMark from './BrandMark';
 import ProfilePhoto from './ProfilePhoto';
 
 const NAV_ITEMS = [
-  { path: '/chat', label: 'Chat SAI', image: '/icons/sai-icon.svg', tone: 'sai' },
+  { path: '/chat', label: 'Chat SAI', image: '/splash_logo.png', tone: 'sai' },
   { path: '/twin-chat', label: 'Chat Twin', image: '/icons/twin-icon.png', tone: 'twin', requiresUser: true },
   { path: '/healing', label: 'Act · Heal Me', icon: Flower2, tone: 'healing' },
   { path: '/digital-twin', label: 'Edit Digital Twin', icon: UserRound, tone: 'profile', requiresUser: true },
