@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React from 'react';
 import { useSplashReady } from '../App';
 import BrandMark from './BrandMark';
 
@@ -68,27 +68,8 @@ const MOVIE_STAGES = [
   },
 ];
 
-const NARRATION_CUES = [
-  { atMs: 200, text: 'Everything begins as pure Energy…' },
-  { atMs: 1450, text: 'Unfolding frame by frame, like a living melody…' },
-  { atMs: 2950, text: 'Across Space, bent by Time and Earth’s Gravity…' },
-  { atMs: 4700, text: 'Witnessed by Consciousness — the observer within…' },
-  { atMs: 6400, text: 'Translated through Thought, AI, Interface & Value…' },
-  { atMs: 8800, text: 'Distilled into Kaal Quant.' },
-];
-
 export default function ConsciousnessDiagram() {
   const splashReady = useSplashReady();
-  const [captionIndex, setCaptionIndex] = useState(0);
-
-  useEffect(() => {
-    if (!splashReady) return;
-    setCaptionIndex(0);
-    const timers = NARRATION_CUES.map((cue, idx) =>
-      setTimeout(() => setCaptionIndex(idx), cue.atMs)
-    );
-    return () => timers.forEach(clearTimeout);
-  }, [splashReady]);
 
   return (
     <div style={{ width: '100%', maxWidth: 680, margin: '0 auto' }}>
@@ -184,25 +165,6 @@ export default function ConsciousnessDiagram() {
           </>
         )}
       </div>
-
-      {splashReady && (
-        <p
-          key={captionIndex}
-          style={{
-            margin: '6px 0 0',
-            minHeight: 18,
-            textAlign: 'center',
-            fontFamily: 'Inter, system-ui, sans-serif',
-            fontSize: 12,
-            fontStyle: 'italic',
-            letterSpacing: '0.04em',
-            color: 'rgba(186, 230, 253, 0.72)',
-            animation: 'caption-fade 0.45s ease-out forwards',
-          }}
-        >
-          {NARRATION_CUES[captionIndex]?.text}
-        </p>
-      )}
     </div>
   );
 }
