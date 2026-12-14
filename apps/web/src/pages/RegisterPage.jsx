@@ -219,89 +219,7 @@ export default function RegisterPage() {
               gap: 15,
             }}
           >
-            {/* 1. Clerk Sign-In / Account Status */}
-            <div
-              style={{
-                paddingBottom: 12,
-                borderBottom: '1px solid rgba(255, 255, 255, 0.08)',
-                display: 'flex',
-                flexDirection: 'column',
-                alignItems: 'center',
-                gap: 8,
-              }}
-            >
-              {isSignedIn ? (
-                <div className="register-verified-badge" style={{ margin: 0, width: '100%' }}>
-                  ✓ Signed In: {user?.email || user?.fullName}
-                </div>
-              ) : (
-                <>
-                  {!isClerkAuthActive && (
-                    <p style={{ fontSize: 12, color: '#fbbf24', margin: 0, textAlign: 'center' }}>
-                      Add <code>VITE_CLERK_PUBLISHABLE_KEY</code> to enable Clerk sign-in.
-                    </p>
-                  )}
-                  <button
-                    type="button"
-                    className="register-primary-btn"
-                    style={{
-                      width: '100%',
-                      marginTop: 0,
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      gap: 10,
-                      background: '#ffffff',
-                      color: '#0f172a',
-                      fontWeight: 600,
-                    }}
-                    onClick={() => void signInWithGoogle()}
-                  >
-                    <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
-                      <path fill="#EA4335" d="M12 10.2v3.9h5.5c-.2 1.3-1.5 3.9-5.5 3.9-3.3 0-6-2.7-6-6s2.7-6 6-6c1.9 0 3.1.8 3.8 1.5l2.6-2.5C16.7 3.4 14.6 2.5 12 2.5 6.8 2.5 2.5 6.8 2.5 12s4.3 9.5 9.5 9.5c5.5 0 9.1-3.9 9.1-9.3 0-.6-.1-1.1-.2-1.6H12z" />
-                      <path fill="#34A853" d="M3.6 7.5l3.2 2.3C7.7 7.9 9.7 6.5 12 6.5c1.9 0 3.1.8 3.8 1.5l2.6-2.5C16.7 3.4 14.6 2.5 12 2.5c-3.7 0-6.9 2.1-8.4 5z" />
-                      <path fill="#FBBC05" d="M12 21.5c2.6 0 4.8-.9 6.4-2.3l-3-2.5c-.8.5-1.9.9-3.4.9-2.6 0-4.8-1.7-5.6-4.1l-3.2 2.5c1.5 3.2 4.8 5.5 8.8 5.5z" />
-                      <path fill="#4285F4" d="M21.1 12.2c0-.6-.1-1.1-.2-1.6H12v3.9h5.5c-.3 1.4-1.1 2.4-2.1 3.1l3 2.5c1.8-1.6 2.7-4.1 2.7-7.9z" />
-                    </svg>
-                    <span>Continue with Google</span>
-                  </button>
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 16, flexWrap: 'wrap' }}>
-                    <button
-                      type="button"
-                      onClick={() => openAuthModal('signup')}
-                      style={{
-                        background: 'none',
-                        border: 'none',
-                        padding: '4px 6px',
-                        color: 'rgba(226, 232, 240, 0.8)',
-                        fontSize: 12.5,
-                        cursor: 'pointer',
-                        textDecoration: 'underline',
-                      }}
-                    >
-                      Use Email &amp; Password
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => openAuthModal('signin')}
-                      style={{
-                        background: 'none',
-                        border: 'none',
-                        padding: '4px 6px',
-                        color: '#bae6fd',
-                        fontSize: 12.5,
-                        cursor: 'pointer',
-                        textDecoration: 'underline',
-                      }}
-                    >
-                      Already have an account? Sign In
-                    </button>
-                  </div>
-                </>
-              )}
-            </div>
-
-            {/* 2. Profile Fields */}
+            {/* 1. Profile Fields */}
             <div className="register-name-row">
               <InputField
                 label="FIRST NAME"
@@ -437,17 +355,97 @@ export default function RegisterPage() {
               <span className="input-field-error-text">⚠ {errors.submit}</span>
             )}
 
-            {/* 4. Single Enter CTA (shown once signed in) */}
-            {isSignedIn && (
-              <button
-                type="submit"
-                className="register-primary-btn"
-                disabled={saving}
-                style={{ marginTop: 2 }}
-              >
-                {saving ? 'Entering Kaal Quant...' : 'Enter Kaal Quant →'}
-              </button>
-            )}
+            {/* 3. Continue with Google / Sign In / Enter CTA */}
+            <div
+              style={{
+                paddingTop: 10,
+                borderTop: '1px solid rgba(255, 255, 255, 0.08)',
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                gap: 8,
+              }}
+            >
+              {isSignedIn ? (
+                <>
+                  <div className="register-verified-badge" style={{ margin: 0, width: '100%' }}>
+                    ✓ Signed In: {user?.email || user?.fullName}
+                  </div>
+                  <button
+                    type="submit"
+                    className="register-primary-btn"
+                    disabled={saving}
+                    style={{ marginTop: 4, width: '100%' }}
+                  >
+                    {saving ? 'Entering Kaal Quant...' : 'Enter Kaal Quant →'}
+                  </button>
+                </>
+              ) : (
+                <>
+                  {!isClerkAuthActive && (
+                    <p style={{ fontSize: 12, color: '#fbbf24', margin: 0, textAlign: 'center' }}>
+                      Add <code>VITE_CLERK_PUBLISHABLE_KEY</code> to enable Clerk sign-in.
+                    </p>
+                  )}
+                  <button
+                    type="button"
+                    className="register-primary-btn"
+                    style={{
+                      width: '100%',
+                      marginTop: 0,
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      gap: 10,
+                      background: '#ffffff',
+                      color: '#0f172a',
+                      fontWeight: 600,
+                    }}
+                    onClick={() => void signInWithGoogle()}
+                  >
+                    <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+                      <path fill="#EA4335" d="M12 10.2v3.9h5.5c-.2 1.3-1.5 3.9-5.5 3.9-3.3 0-6-2.7-6-6s2.7-6 6-6c1.9 0 3.1.8 3.8 1.5l2.6-2.5C16.7 3.4 14.6 2.5 12 2.5 6.8 2.5 2.5 6.8 2.5 12s4.3 9.5 9.5 9.5c5.5 0 9.1-3.9 9.1-9.3 0-.6-.1-1.1-.2-1.6H12z" />
+                      <path fill="#34A853" d="M3.6 7.5l3.2 2.3C7.7 7.9 9.7 6.5 12 6.5c1.9 0 3.1.8 3.8 1.5l2.6-2.5C16.7 3.4 14.6 2.5 12 2.5c-3.7 0-6.9 2.1-8.4 5z" />
+                      <path fill="#FBBC05" d="M12 21.5c2.6 0 4.8-.9 6.4-2.3l-3-2.5c-.8.5-1.9.9-3.4.9-2.6 0-4.8-1.7-5.6-4.1l-3.2 2.5c1.5 3.2 4.8 5.5 8.8 5.5z" />
+                      <path fill="#4285F4" d="M21.1 12.2c0-.6-.1-1.1-.2-1.6H12v3.9h5.5c-.3 1.4-1.1 2.4-2.1 3.1l3 2.5c1.8-1.6 2.7-4.1 2.7-7.9z" />
+                    </svg>
+                    <span>Continue with Google</span>
+                  </button>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 16, flexWrap: 'wrap' }}>
+                    <button
+                      type="button"
+                      onClick={() => openAuthModal('signup')}
+                      style={{
+                        background: 'none',
+                        border: 'none',
+                        padding: '4px 6px',
+                        color: 'rgba(226, 232, 240, 0.8)',
+                        fontSize: 12.5,
+                        cursor: 'pointer',
+                        textDecoration: 'underline',
+                      }}
+                    >
+                      Use Email &amp; Password
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => openAuthModal('signin')}
+                      style={{
+                        background: 'none',
+                        border: 'none',
+                        padding: '4px 6px',
+                        color: '#bae6fd',
+                        fontSize: 12.5,
+                        cursor: 'pointer',
+                        textDecoration: 'underline',
+                      }}
+                    >
+                      Already have an account? Sign In
+                    </button>
+                  </div>
+                </>
+              )}
+            </div>
           </form>
         </div>
 
