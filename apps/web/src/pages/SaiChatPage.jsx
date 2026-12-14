@@ -1121,7 +1121,12 @@ export default function SaiChatPage({ initialMode }) {
                   navigate('/digital-twin');
                   return;
                 }
+                const nextMode = isTwinMode ? 'sai' : 'twin';
+                const nextSessionId = threads[nextMode]?.sessionId;
                 toggleChatMode();
+                if (routeSessionId) {
+                  navigate(nextSessionId ? `/chat/${nextSessionId}` : '/chat', { replace: true });
+                }
               }}
             >
               <span className="chat-mode-toggle-knob" />
