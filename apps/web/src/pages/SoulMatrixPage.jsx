@@ -701,73 +701,73 @@ export default function SoulMatrixPage() {
 
             <div className="md:col-span-5 flex flex-col gap-3 md:h-full md:overflow-y-auto scrollbar-thin pr-1">
               <div className="bg-[#0D0A21]/80 backdrop-blur-2xl p-4 rounded-3xl border border-white/10 shadow-xl flex items-center justify-between gap-3">
-                    <div className="flex items-center gap-4">
-                      <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-purple-500 to-indigo-600 p-0.5 shadow-lg flex items-center justify-center">
-                        <div className="w-full h-full bg-[#06060C] rounded-[14px] flex items-center justify-center">
-                          <LifeScoreIcon className="w-6 h-6" />
-                        </div>
-                      </div>
-                      <div>
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <h2 className="text-base font-extrabold text-white tracking-tight font-['Poppins']">
-                            Current Life Score
-                          </h2>
-                          {snapshot?.earlyEstimate && (
-                            <span className="px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-200 border border-amber-400/30 text-[10px] font-semibold">
-                              Early estimate
-                            </span>
-                          )}
-                        </div>
-                        {snapshot && (
-                          <p className="text-[11px] text-white/55 mt-0.5">
-                            Confidence {snapshot.overallConfidence}%
-                          </p>
-                        )}
-                        <p className="text-[11px] font-mono text-cyan-300/90 mt-1">
-                          L = E × (1 − P)
-                          <span className="text-[10px] font-sans text-white/45 ml-1.5">
-                            (E = T × C, P = Problem Load)
-                          </span>
-                        </p>
-                      </div>
+                <div className="flex items-center gap-4">
+                  <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-purple-500 to-indigo-600 p-0.5 shadow-lg flex items-center justify-center">
+                    <div className="w-full h-full bg-[#06060C] rounded-[14px] flex items-center justify-center">
+                      <LifeScoreIcon className="w-6 h-6" />
                     </div>
-                    <div className="flex items-baseline gap-1 shrink-0">
-                      <span className="text-2xl font-extrabold text-amber-300 font-mono">
-                        {snapshot ? snapshot.lifeScore : '--'}
+                  </div>
+                  <div>
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <h2 className="text-base font-extrabold text-white tracking-tight font-['Poppins']">
+                        Current Life Score
+                      </h2>
+                      {snapshot?.earlyEstimate && (
+                        <span className="px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-200 border border-amber-400/30 text-[10px] font-semibold">
+                          Early estimate
+                        </span>
+                      )}
+                    </div>
+                    {snapshot && (
+                      <p className="text-[11px] text-white/55 mt-0.5">
+                        Confidence {snapshot.overallConfidence}%
+                      </p>
+                    )}
+                    <p className="text-[11px] font-mono text-cyan-300/90 mt-1">
+                      L = E × (1 − P)
+                      <span className="text-[10px] font-sans text-white/50 ml-1.5">
+                        · Higher Karma Energy (E) &amp; lower My World problems (P), based on chats
                       </span>
-                      <span className="text-sm font-semibold text-gray-400 font-sans">/ 100</span>
-                    </div>
+                    </p>
                   </div>
+                </div>
+                <div className="flex items-baseline gap-1 shrink-0">
+                  <span className="text-2xl font-extrabold text-amber-300 font-mono">
+                    {snapshot ? snapshot.lifeScore : '--'}
+                  </span>
+                  <span className="text-sm font-semibold text-gray-400 font-sans">/ 100</span>
+                </div>
+              </div>
 
-                  <div className="bg-[#0D0A21]/80 backdrop-blur-2xl p-4 rounded-3xl border border-white/10 shadow-xl">
-                    <MyWorldBars world={snapshot?.world} />
-                  </div>
+              <div className="bg-[#0D0A21]/80 backdrop-blur-2xl p-4 rounded-3xl border border-white/10 shadow-xl">
+                <MyWorldBars world={snapshot?.world} />
+              </div>
 
-                  <div className="bg-[#0D0A21]/80 backdrop-blur-2xl p-4 rounded-3xl border border-white/10 shadow-xl">
-                    <KarmaRatingsCard karma={snapshot?.karma} />
-                  </div>
+              <div className="bg-[#0D0A21]/80 backdrop-blur-2xl p-4 rounded-3xl border border-white/10 shadow-xl">
+                <KarmaRatingsCard karma={snapshot?.karma} />
+              </div>
 
-                  <TelemetryTrendCard
-                    range={historyRange}
-                    onRangeChange={setHistoryRange}
-                    points={
-                      (historyQuery.data?.points?.length ?? 0) > 0
-                        ? historyQuery.data.points
-                        : [
-                          {
-                            date: snapshot.asOf ?? new Date().toISOString(),
-                            lifeScore: snapshot.lifeScore,
-                            energy: snapshot.karma.energy.score,
-                            truth: snapshot.karma.truth.score,
-                            consciousness: snapshot.karma.consciousness.score,
-                            confidence: snapshot.overallConfidence,
-                          },
-                        ]
-                    }
-                    error={historyQuery.isError}
-                    onRetry={() => void historyQuery.refetch()}
-                    loading={false}
-                  />
+              <TelemetryTrendCard
+                range={historyRange}
+                onRangeChange={setHistoryRange}
+                points={
+                  (historyQuery.data?.points?.length ?? 0) > 0
+                    ? historyQuery.data.points
+                    : [
+                      {
+                        date: snapshot.asOf ?? new Date().toISOString(),
+                        lifeScore: snapshot.lifeScore,
+                        energy: snapshot.karma.energy.score,
+                        truth: snapshot.karma.truth.score,
+                        consciousness: snapshot.karma.consciousness.score,
+                        confidence: snapshot.overallConfidence,
+                      },
+                    ]
+                }
+                error={historyQuery.isError}
+                onRetry={() => void historyQuery.refetch()}
+                loading={false}
+              />
             </div>
           </div>
 
