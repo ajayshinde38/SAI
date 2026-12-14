@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
+import ConsciousnessDiagram from '../components/ConsciousnessDiagram';
 import { InputField } from '../components/FormControls';
 import ToastBanner from '../components/ToastBanner';
 import UniverseConstellationBg from '../components/UniverseConstellationBg';
@@ -199,28 +200,7 @@ export default function RegisterPage() {
             gap: 20,
           }}
         >
-          <div
-            style={{
-              width: '100%',
-              maxWidth: 680,
-              display: 'flex',
-              justifyContent: 'center',
-              alignItems: 'center',
-              padding: '4px 0',
-            }}
-          >
-            <img
-              src="/consciousness-computing.png"
-              alt="Consciousness Computing"
-              style={{
-                width: '100%',
-                height: 'auto',
-                display: 'block',
-                filter: 'drop-shadow(0 0 8px rgba(186, 230, 253, 0.16))',
-                animation: 'reveal-left-to-right 2.8s cubic-bezier(0.22, 1, 0.36, 1) forwards',
-              }}
-            />
-          </div>
+          <ConsciousnessDiagram />
 
           <form
             onSubmit={handleSubmit}

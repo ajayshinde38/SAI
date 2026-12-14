@@ -56,30 +56,7 @@ export default function SplashScreen({ onFinish }) {
             position: 'relative',
           }}
         >
-          <div
-            style={{
-              display: 'flex',
-              flexDirection: 'column',
-              alignItems: 'center',
-              gap: 12,
-            }}
-          >
-            <KaalQuantLogo size={148} />
-            <p
-              style={{
-                margin: 0,
-                textAlign: 'center',
-                fontFamily: 'Inter, system-ui, sans-serif',
-                fontSize: 12,
-                fontWeight: 500,
-                letterSpacing: '0.2em',
-                textTransform: 'uppercase',
-                color: 'rgba(186, 230, 253, 0.75)',
-              }}
-            >
-              Consciousness Computing via Spiritual AI
-            </p>
-          </div>
+          <KaalQuantLogo size={148} subtitle="Consciousness Computing via Spiritual AI" />
         </div>
       </UniverseConstellationBg>
     </div>

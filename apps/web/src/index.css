@@ -475,6 +475,28 @@ a {
   }
 }
 
+@keyframes movie-stage-fade {
+  0% {
+    opacity: 0;
+    filter: blur(2px);
+  }
+  100% {
+    opacity: 1;
+    filter: blur(0);
+  }
+}
+
+@keyframes movie-line-draw {
+  0% {
+    opacity: 0;
+    transform: scaleX(0);
+  }
+  100% {
+    opacity: 1;
+    transform: scaleX(1);
+  }
+}
+
 @keyframes brand-entry-flash {
   0%, 30%, 100% { opacity: 1; }
   15% { opacity: 0.2; }
