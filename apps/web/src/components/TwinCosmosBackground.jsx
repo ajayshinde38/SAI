@@ -9,6 +9,47 @@ function createSeededRandom(seed) {
   };
 }
 
+function buildOrganicPath(ax, ay, bx, by, rng, depth = 3) {
+  let pts = [
+    { x: ax, y: ay },
+    { x: bx, y: by },
+  ];
+  let disp = Math.hypot(bx - ax, by - ay) * 0.14;
+  for (let d = 0; d < depth; d++) {
+    const next = [pts[0]];
+    for (let i = 0; i < pts.length - 1; i++) {
+      const p0 = pts[i];
+      const p1 = pts[i + 1];
+      const mx = (p0.x + p1.x) / 2;
+      const my = (p0.y + p1.y) / 2;
+      const dx = p1.x - p0.x;
+      const dy = p1.y - p0.y;
+      const len = Math.hypot(dx, dy) || 1;
+      const offset = (rng() - 0.5) * disp;
+      next.push({
+        x: mx - (dy / len) * offset,
+        y: my + (dx / len) * offset,
+      });
+      next.push(p1);
+    }
+    pts = next;
+    disp *= 0.52;
+  }
+  return pts;
+}
+
+function pointAlongPath(pts, t) {
+  if (pts.length < 2) return pts[0] || { x: 0, y: 0 };
+  const clamped = Math.max(0, Math.min(1, t));
+  const scaled = clamped * (pts.length - 1);
+  const idx = Math.min(pts.length - 2, Math.floor(scaled));
+  const frac = scaled - idx;
+  return {
+    x: pts[idx].x + (pts[idx + 1].x - pts[idx].x) * frac,
+    y: pts[idx].y + (pts[idx + 1].y - pts[idx].y) * frac,
+  };
+}
+
 export default function TwinCosmosBackground({ active, animate = true }) {
   const canvasRef = useRef(null);
 
@@ -19,60 +60,240 @@ export default function TwinCosmosBackground({ active, animate = true }) {
     if (!ctx) return undefined;
 
     let rafId = 0;
+    let firstTimer = 0;
+    let minuteInterval = 0;
+    let isAnimatingWave = false;
     let width = 0;
     let height = 0;
     let dpr = 1;
-    let neurons = [];
-    let edges = [];
+    let somas = [];
+    let fibers = [];
     let pulses = [];
-    const rng = createSeededRandom(9091);
 
     const buildNetwork = () => {
+      const rng = createSeededRandom(9091);
       const area = width * height;
-      const count = Math.max(26, Math.min(48, Math.round(area / 36000)));
-      neurons = Array.from({ length: count }, (_, idx) => {
-        const angle = rng() * Math.PI * 2;
-        const speed = 0.02 + rng() * 0.035;
-        return {
-          id: idx,
-          x: (0.05 + rng() * 0.9) * width,
-          y: (0.06 + rng() * 0.88) * height,
-          vx: Math.cos(angle) * speed,
-          vy: Math.sin(angle) * speed,
-          radius: 0.85 + rng() * 1.0,
-          glow: rng() * 0.12,
-          isViolet: idx % 3 === 0,
-        };
-      });
+      const count = Math.max(24, Math.min(44, Math.round(area / 38000)));
 
-      const maxDist = Math.min(195, Math.max(130, Math.hypot(width, height) * 0.14));
-      edges = [];
-      for (let i = 0; i < neurons.length; i++) {
+      somas = Array.from({ length: count }, (_, idx) => ({
+        id: idx,
+        x: (0.04 + rng() * 0.92) * width,
+        y: (0.05 + rng() * 0.9) * height,
+        radius: 4.5 + rng() * 6.5,
+        baseAlpha: 0.14 + rng() * 0.14,
+        glow: 0,
+      }));
+
+      const maxDist = Math.min(260, Math.max(160, Math.hypot(width, height) * 0.19));
+      fibers = [];
+      for (let i = 0; i < somas.length; i++) {
         let connections = 0;
-        for (let j = i + 1; j < neurons.length; j++) {
-          const dx = neurons[j].x - neurons[i].x;
-          const dy = neurons[j].y - neurons[i].y;
-          const dist = Math.hypot(dx, dy);
+        for (let j = i + 1; j < somas.length; j++) {
+          const dist = Math.hypot(somas[j].x - somas[i].x, somas[j].y - somas[i].y);
           if (dist < maxDist && connections < 3) {
-            edges.push({
+            fibers.push({
               a: i,
               b: j,
-              curve: (rng() - 0.5) * 18,
+              pts: buildOrganicPath(somas[i].x, somas[i].y, somas[j].x, somas[j].y, rng, 3),
+              baseAlpha: 0.08 + rng() * 0.1,
+              width: 0.7 + rng() * 0.7,
+              glow: 0,
             });
             connections++;
           }
         }
       }
 
-      pulses = [];
-      for (let k = 0; k < Math.min(3, edges.length); k++) {
-        const edgeIdx = Math.floor(rng() * edges.length);
-        pulses.push({
-          edgeIdx,
-          t: rng(),
-          speed: 0.002 + rng() * 0.0022,
-          forward: rng() > 0.5,
+      // Add a few delicate loose dendritic tendrils like the microscopy reference
+      for (let t = 0; t < Math.min(24, somas.length); t++) {
+        const s = somas[Math.floor(rng() * somas.length)];
+        const angle = rng() * Math.PI * 2;
+        const len = 45 + rng() * 90;
+        fibers.push({
+          a: s.id,
+          b: -1,
+          pts: buildOrganicPath(
+            s.x,
+            s.y,
+            s.x + Math.cos(angle) * len,
+            s.y + Math.sin(angle) * len,
+            rng,
+            3
+          ),
+          baseAlpha: 0.05 + rng() * 0.07,
+          width: 0.55 + rng() * 0.45,
+          glow: 0,
         });
+      }
+
+      pulses = [];
+    };
+
+    const drawStatic = () => {
+      ctx.clearRect(0, 0, width, height);
+
+      // Draw organic neural fibers
+      for (const f of fibers) {
+        if (f.pts.length < 2) continue;
+        ctx.beginPath();
+        ctx.moveTo(f.pts[0].x, f.pts[0].y);
+        for (let i = 1; i < f.pts.length; i++) {
+          ctx.lineTo(f.pts[i].x, f.pts[i].y);
+        }
+        const alpha = f.baseAlpha + f.glow * 0.34;
+        ctx.strokeStyle = `rgba(186, 202, 255, ${alpha})`;
+        ctx.lineWidth = f.width + f.glow * 0.65;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.stroke();
+      }
+
+      // Draw translucent soma cell bodies (matching the glowing membrane + soft core in the photo)
+      for (const s of somas) {
+        const g = s.glow;
+        const outerR = s.radius * (2.1 + g * 1.4);
+        const aura = ctx.createRadialGradient(s.x, s.y, 0, s.x, s.y, outerR);
+        aura.addColorStop(0, `rgba(225, 234, 255, ${s.baseAlpha * 0.65 + g * 0.45})`);
+        aura.addColorStop(0.5, `rgba(148, 172, 255, ${s.baseAlpha * 0.42 + g * 0.25})`);
+        aura.addColorStop(1, 'rgba(120, 145, 255, 0)');
+        ctx.beginPath();
+        ctx.arc(s.x, s.y, outerR, 0, Math.PI * 2);
+        ctx.fillStyle = aura;
+        ctx.fill();
+
+        // Translucent cell ring
+        ctx.beginPath();
+        ctx.arc(s.x, s.y, s.radius, 0, Math.PI * 2);
+        ctx.strokeStyle = `rgba(218, 228, 255, ${s.baseAlpha * 1.15 + g * 0.42})`;
+        ctx.lineWidth = 0.85 + g * 0.6;
+        ctx.stroke();
+
+        // Soft nucleus
+        ctx.beginPath();
+        ctx.arc(s.x, s.y, s.radius * 0.35, 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(235, 242, 255, ${s.baseAlpha * 0.9 + g * 0.5})`;
+        ctx.fill();
+      }
+
+      // Draw active enlightenment pulses
+      for (const p of pulses) {
+        const fiber = fibers[p.fiberIdx];
+        if (!fiber) continue;
+        const pt = pointAlongPath(fiber.pts, p.forward ? p.t : 1 - p.t);
+        const halo = ctx.createRadialGradient(pt.x, pt.y, 0, pt.x, pt.y, 12);
+        halo.addColorStop(0, 'rgba(255, 255, 255, 0.72)');
+        halo.addColorStop(0.4, 'rgba(186, 210, 255, 0.35)');
+        halo.addColorStop(1, 'rgba(148, 172, 255, 0)');
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, 12, 0, Math.PI * 2);
+        ctx.fillStyle = halo;
+        ctx.fill();
+      }
+    };
+
+    let lastTime = performance.now();
+
+    const stepWave = (now) => {
+      const dt = Math.min(40, Math.max(8, now - lastTime)) / 16.667;
+      lastTime = now;
+
+      let anyActive = false;
+
+      for (const s of somas) {
+        if (s.glow > 0.002) {
+          s.glow = Math.max(0, s.glow - 0.008 * dt);
+          anyActive = true;
+        } else {
+          s.glow = 0;
+        }
+      }
+
+      for (const f of fibers) {
+        if (f.glow > 0.002) {
+          f.glow = Math.max(0, f.glow - 0.009 * dt);
+          anyActive = true;
+        } else {
+          f.glow = 0;
+        }
+      }
+
+      for (let i = pulses.length - 1; i >= 0; i--) {
+        const p = pulses[i];
+        p.t += p.speed * dt;
+        const fiber = fibers[p.fiberIdx];
+        if (fiber) {
+          fiber.glow = Math.max(fiber.glow, 0.65);
+        }
+        anyActive = true;
+
+        if (p.t >= 1) {
+          if (fiber && fiber.b >= 0) {
+            const targetIdx = p.forward ? fiber.b : fiber.a;
+            somas[targetIdx].glow = 0.85;
+            if (p.hopsLeft > 0) {
+              const nextCandidates = [];
+              for (let k = 0; k < fibers.length; k++) {
+                const candidate = fibers[k];
+                if (
+                  k !== p.fiberIdx &&
+                  candidate.b >= 0 &&
+                  (candidate.a === targetIdx || candidate.b === targetIdx)
+                ) {
+                  nextCandidates.push(k);
+                }
+              }
+              if (nextCandidates.length > 0) {
+                const nextIdx =
+                  nextCandidates[Math.floor(Math.random() * nextCandidates.length)];
+                const nextFiber = fibers[nextIdx];
+                pulses.push({
+                  fiberIdx: nextIdx,
+                  t: 0,
+                  speed: 0.0055,
+                  forward: nextFiber.a === targetIdx,
+                  hopsLeft: p.hopsLeft - 1,
+                });
+              }
+            }
+          }
+          pulses.splice(i, 1);
+        }
+      }
+
+      drawStatic();
+
+      if (anyActive && animate) {
+        rafId = requestAnimationFrame(stepWave);
+      } else {
+        isAnimatingWave = false;
+      }
+    };
+
+    const triggerEnlightenmentWave = () => {
+      if (!active || !animate) return;
+      const connected = fibers
+        .map((f, idx) => (f.b >= 0 ? idx : -1))
+        .filter((idx) => idx >= 0);
+      if (connected.length === 0) return;
+
+      const seeds = Math.min(2, connected.length);
+      for (let i = 0; i < seeds; i++) {
+        const fiberIdx = connected[Math.floor(Math.random() * connected.length)];
+        const fiber = fibers[fiberIdx];
+        somas[fiber.a].glow = 0.8;
+        pulses.push({
+          fiberIdx,
+          t: 0,
+          speed: 0.0055,
+          forward: true,
+          hopsLeft: 2,
+        });
+      }
+
+      if (!isAnimatingWave) {
+        isAnimatingWave = true;
+        lastTime = performance.now();
+        rafId = requestAnimationFrame(stepWave);
       }
     };
 
@@ -85,157 +306,22 @@ export default function TwinCosmosBackground({ active, animate = true }) {
       canvas.height = Math.floor(height * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       buildNetwork();
-    };
-
-    const spawnPulseFrom = (neuronIdx) => {
-      if (pulses.length >= 4) return;
-      const candidates = [];
-      for (let i = 0; i < edges.length; i++) {
-        if (edges[i].a === neuronIdx || edges[i].b === neuronIdx) {
-          candidates.push(i);
-        }
-      }
-      if (candidates.length === 0) return;
-      const edgeIdx = candidates[Math.floor(Math.random() * candidates.length)];
-      const edge = edges[edgeIdx];
-      pulses.push({
-        edgeIdx,
-        t: 0,
-        speed: 0.0022 + Math.random() * 0.0022,
-        forward: edge.a === neuronIdx,
-      });
-    };
-
-    let lastTime = performance.now();
-
-    const drawFrame = (now) => {
-      const dt = Math.min(40, Math.max(8, now - lastTime)) / 16.667;
-      lastTime = now;
-
-      ctx.clearRect(0, 0, width, height);
-
-      if (animate) {
-        for (const n of neurons) {
-          n.x += n.vx * dt;
-          n.y += n.vy * dt;
-          if (n.x < 16 || n.x > width - 16) n.vx *= -1;
-          if (n.y < 16 || n.y > height - 16) n.vy *= -1;
-          n.x = Math.max(12, Math.min(width - 12, n.x));
-          n.y = Math.max(12, Math.min(height - 12, n.y));
-          n.glow = Math.max(0, n.glow - 0.012 * dt);
-        }
-      }
-
-      // Draw delicate cosmic synaptic connections
-      for (const edge of edges) {
-        const a = neurons[edge.a];
-        const b = neurons[edge.b];
-        const mx = (a.x + b.x) / 2;
-        const my = (a.y + b.y) / 2;
-        const dx = b.x - a.x;
-        const dy = b.y - a.y;
-        const len = Math.hypot(dx, dy) || 1;
-        const cx = mx - (dy / len) * edge.curve;
-        const cy = my + (dx / len) * edge.curve;
-
-        const enlightenment = Math.max(a.glow, b.glow);
-        const alpha = 0.04 + enlightenment * 0.09;
-
-        const grad = ctx.createLinearGradient(a.x, a.y, b.x, b.y);
-        grad.addColorStop(0, `rgba(196, 181, 253, ${alpha})`);
-        grad.addColorStop(0.5, `rgba(165, 243, 252, ${alpha * 1.1})`);
-        grad.addColorStop(1, `rgba(196, 181, 253, ${alpha})`);
-
-        ctx.beginPath();
-        ctx.moveTo(a.x, a.y);
-        ctx.quadraticCurveTo(cx, cy, b.x, b.y);
-        ctx.strokeStyle = grad;
-        ctx.lineWidth = 0.5 + enlightenment * 0.35;
-        ctx.stroke();
-      }
-
-      // Draw & advance subtle enlightenment pulses along connections
-      for (let i = pulses.length - 1; i >= 0; i--) {
-        const p = pulses[i];
-        const edge = edges[p.edgeIdx];
-        if (!edge) {
-          pulses.splice(i, 1);
-          continue;
-        }
-        if (animate) {
-          p.t += p.speed * dt;
-        }
-
-        const t = Math.min(1, p.t);
-        const a = neurons[p.forward ? edge.a : edge.b];
-        const b = neurons[p.forward ? edge.b : edge.a];
-        const mx = (a.x + b.x) / 2;
-        const my = (a.y + b.y) / 2;
-        const dx = b.x - a.x;
-        const dy = b.y - a.y;
-        const len = Math.hypot(dx, dy) || 1;
-        const sign = p.forward ? 1 : -1;
-        const cx = mx - (dy / len) * edge.curve * sign;
-        const cy = my + (dx / len) * edge.curve * sign;
-
-        const omt = 1 - t;
-        const px = omt * omt * a.x + 2 * omt * t * cx + t * t * b.x;
-        const py = omt * omt * a.y + 2 * omt * t * cy + t * t * b.y;
-
-        const pulseGrad = ctx.createRadialGradient(px, py, 0, px, py, 5.5);
-        pulseGrad.addColorStop(0, 'rgba(255, 255, 255, 0.42)');
-        pulseGrad.addColorStop(0.45, 'rgba(165, 243, 252, 0.2)');
-        pulseGrad.addColorStop(1, 'rgba(192, 132, 252, 0)');
-        ctx.beginPath();
-        ctx.arc(px, py, 5.5, 0, Math.PI * 2);
-        ctx.fillStyle = pulseGrad;
-        ctx.fill();
-
-        if (animate && p.t >= 1) {
-          const targetIdx = p.forward ? edge.b : edge.a;
-          neurons[targetIdx].glow = 0.45;
-          pulses.splice(i, 1);
-          spawnPulseFrom(targetIdx);
-        }
-      }
-
-      if (animate && pulses.length < 2 && edges.length > 0 && Math.random() < 0.015 * dt) {
-        const randomEdge = edges[Math.floor(Math.random() * edges.length)];
-        neurons[randomEdge.a].glow = Math.max(neurons[randomEdge.a].glow, 0.35);
-        spawnPulseFrom(randomEdge.a);
-      }
-
-      // Draw pinpoint star-like neuron somas + whisper-soft enlightenment halos
-      for (const n of neurons) {
-        const haloRadius = n.radius * (2.4 + n.glow * 3.0);
-        const halo = ctx.createRadialGradient(n.x, n.y, 0, n.x, n.y, haloRadius);
-        const coreColor = n.isViolet ? 'rgba(196, 181, 253, ' : 'rgba(165, 243, 252, ';
-
-        halo.addColorStop(0, `rgba(255, 255, 255, ${0.18 + n.glow * 0.25})`);
-        halo.addColorStop(0.4, `${coreColor}${0.08 + n.glow * 0.18})`);
-        halo.addColorStop(1, `${coreColor}0)`);
-
-        ctx.beginPath();
-        ctx.arc(n.x, n.y, haloRadius, 0, Math.PI * 2);
-        ctx.fillStyle = halo;
-        ctx.fill();
-
-        ctx.beginPath();
-        ctx.arc(n.x, n.y, n.radius * (1 + n.glow * 0.2), 0, Math.PI * 2);
-        ctx.fillStyle = `rgba(255, 255, 255, ${0.28 + n.glow * 0.35})`;
-        ctx.fill();
-      }
-
-      if (animate) {
-        rafId = requestAnimationFrame(drawFrame);
-      }
+      drawStatic();
     };
 
     resize();
-    rafId = requestAnimationFrame(drawFrame);
     window.addEventListener('resize', resize);
 
+    if (animate) {
+      firstTimer = window.setTimeout(() => {
+        triggerEnlightenmentWave();
+        minuteInterval = window.setInterval(triggerEnlightenmentWave, 60_000);
+      }, 3500);
+    }
+
     return () => {
+      clearTimeout(firstTimer);
+      clearInterval(minuteInterval);
       cancelAnimationFrame(rafId);
       window.removeEventListener('resize', resize);
     };
@@ -251,37 +337,12 @@ export default function TwinCosmosBackground({ active, animate = true }) {
         transition: 'opacity 0.65s ease',
         zIndex: 0,
         overflow: 'hidden',
+        backgroundColor: '#020308',
         backgroundImage:
-          'radial-gradient(125% 110% at 50% -10%, rgba(109, 40, 217, 0.28) 0%, rgba(17, 24, 58, 0.58) 40%, #060814 76%, #03040a 100%)',
+          'radial-gradient(120% 100% at 50% 45%, rgba(28, 36, 78, 0.28) 0%, rgba(8, 10, 22, 0.72) 55%, #020307 100%)',
       }}
       aria-hidden="true"
     >
-      {/* Soft violet & cyan neural enlightenment glow */}
-      <div
-        style={{
-          position: 'absolute',
-          top: '-18%',
-          left: '12%',
-          width: '46%',
-          height: '52%',
-          borderRadius: '50%',
-          background: 'radial-gradient(circle, rgba(168, 85, 247, 0.16) 0%, transparent 70%)',
-          filter: 'blur(48px)',
-        }}
-      />
-      <div
-        style={{
-          position: 'absolute',
-          bottom: '-15%',
-          right: '10%',
-          width: '44%',
-          height: '48%',
-          borderRadius: '50%',
-          background: 'radial-gradient(circle, rgba(6, 182, 212, 0.15) 0%, transparent 70%)',
-          filter: 'blur(48px)',
-        }}
-      />
-
       <canvas
         ref={canvasRef}
         style={{

@@ -257,6 +257,8 @@ function AuroraSky({ active, animate }) {
 }
 
 function NightStars({ opacity, happyNightOpacity, animate }) {
+  const [twinkleBurst, setTwinkleBurst] = useState(false);
+
   const stars = useMemo(() => {
     const rng = createSeededRandom(4242);
     return Array.from({ length: 64 }, (_, i) => ({
@@ -264,11 +266,39 @@ function NightStars({ opacity, happyNightOpacity, animate }) {
       left: `${rng() * 100}%`,
       top: `${rng() * 68}%`,
       size: 1.1 + rng() * 1.9,
-      baseOpacity: 0.35 + rng() * 0.55,
-      duration: `${2.2 + rng() * 3.4}s`,
-      delay: `${-rng() * 5.5}s`,
+      baseOpacity: 0.3 + rng() * 0.45,
+      twinkles: i % 3 === 0,
+      duration: `${2.2 + rng() * 1.8}s`,
+      delay: `${rng() * 0.8}s`,
     }));
   }, []);
+
+  useEffect(() => {
+    if (opacity <= 0.01 || !animate) {
+      setTwinkleBurst(false);
+      return undefined;
+    }
+
+    let intervalId = 0;
+    let offTimer = 0;
+
+    const triggerTwinkle = () => {
+      setTwinkleBurst(true);
+      clearTimeout(offTimer);
+      offTimer = window.setTimeout(() => setTwinkleBurst(false), 4500);
+    };
+
+    const firstTimer = window.setTimeout(() => {
+      triggerTwinkle();
+      intervalId = window.setInterval(triggerTwinkle, 60_000);
+    }, 5000);
+
+    return () => {
+      clearTimeout(firstTimer);
+      clearTimeout(offTimer);
+      clearInterval(intervalId);
+    };
+  }, [opacity, animate]);
 
   if (opacity <= 0.01) return null;
 
@@ -286,16 +316,20 @@ function NightStars({ opacity, happyNightOpacity, animate }) {
       {stars.map((s) => (
         <span
           key={s.id}
-          className="aurora-star"
+          className={twinkleBurst && s.twinkles ? 'aurora-star' : undefined}
           style={{
+            position: 'absolute',
+            borderRadius: '9999px',
+            backgroundColor: '#ffffff',
             left: s.left,
             top: s.top,
             width: `${s.size}px`,
             height: `${s.size}px`,
             opacity: s.baseOpacity,
-            animationDuration: s.duration,
-            animationDelay: s.delay,
-            animationPlayState: animate ? 'running' : 'paused',
+            boxShadow: twinkleBurst && s.twinkles ? '0 0 6px rgba(255, 255, 255, 0.75)' : 'none',
+            animationDuration: twinkleBurst && s.twinkles ? s.duration : undefined,
+            animationDelay: twinkleBurst && s.twinkles ? s.delay : undefined,
+            transition: 'box-shadow 0.8s ease, opacity 0.8s ease',
           }}
         />
       ))}
@@ -365,8 +399,8 @@ function DayBirds({ active, animate }) {
 
     const scheduleNextFlock = (initial = false) => {
       const delay = initial
-        ? 1800 + Math.random() * 2200
-        : 7000 + Math.random() * 9000;
+        ? 5000
+        : 60_000 + Math.random() * 30_000;
       spawnTimer = window.setTimeout(() => {
         spawnFlock();
         scheduleNextFlock(false);
