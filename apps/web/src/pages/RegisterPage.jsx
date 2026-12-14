@@ -47,8 +47,6 @@ export default function RegisterPage() {
   const [saving, setSaving] = useState(false);
   const [toastMsg, setToastMsg] = useState(null);
   const [form, setForm] = useState(() => ({
-    firstName: draft?.firstName || user?.firstName || '',
-    lastName: draft?.lastName || user?.lastName || '',
     ageConfirmed18: Boolean(draft?.ageConfirmed18 || profile?.ageConfirmed18),
     timezone: draft?.timezone || profile?.timezone || getDefaultTimezone(),
     language: draft?.language || profile?.language || 'en',
@@ -71,8 +69,6 @@ export default function RegisterPage() {
         window.localStorage.setItem(
           DRAFT_KEY,
           JSON.stringify({
-            firstName: form.firstName,
-            lastName: form.lastName,
             ageConfirmed18: form.ageConfirmed18,
             timezone: form.timezone,
             language: form.language,
@@ -83,17 +79,7 @@ export default function RegisterPage() {
     } catch {
       // ignore
     }
-  }, [form.firstName, form.lastName, form.ageConfirmed18, form.timezone, form.language, consents]);
-
-  useEffect(() => {
-    if (user?.firstName && !form.firstName) {
-      setForm((prev) => ({
-        ...prev,
-        firstName: prev.firstName || user.firstName || '',
-        lastName: prev.lastName || user.lastName || '',
-      }));
-    }
-  }, [user?.firstName, user?.lastName, form.firstName]);
+  }, [form.ageConfirmed18, form.timezone, form.language, consents]);
 
   useEffect(() => {
     if (isSignedIn && profile?.onboardingCompletedAt) {
@@ -117,7 +103,6 @@ export default function RegisterPage() {
 
   const validateAll = () => {
     const nextErrors = {};
-    if (!form.firstName.trim()) nextErrors.firstName = 'First name is required';
     if (!form.timezone.trim()) nextErrors.timezone = 'Timezone is required';
     if (!form.ageConfirmed18) {
       nextErrors.ageConfirmed18 = 'You must confirm you are 18 years or older';
@@ -151,7 +136,11 @@ export default function RegisterPage() {
         }),
       ]);
 
-      const displayName = `${form.firstName} ${form.lastName}`.trim() || 'Seeker';
+      const displayName =
+        user?.accountFullName ||
+        user?.fullName ||
+        [user?.firstName, user?.lastName].filter(Boolean).join(' ').trim() ||
+        'Seeker';
       await apiClient.patchMe({
         displayName,
         timezone: form.timezone.trim(),
@@ -219,24 +208,7 @@ export default function RegisterPage() {
               gap: 15,
             }}
           >
-            {/* 1. Profile Fields */}
-            <div className="register-name-row">
-              <InputField
-                label="FIRST NAME"
-                value={form.firstName}
-                onChangeText={(v) => updateField('firstName', v)}
-                placeholder="Your first name"
-                error={errors.firstName}
-              />
-              <InputField
-                label="LAST NAME"
-                value={form.lastName}
-                onChangeText={(v) => updateField('lastName', v)}
-                placeholder="Optional"
-                error={errors.lastName}
-              />
-            </div>
-
+            {/* 1. Preferred Language & Timezone */}
             <div
               style={{
                 display: 'flex',
@@ -425,7 +397,7 @@ export default function RegisterPage() {
                         textDecoration: 'underline',
                       }}
                     >
-                      Use Email &amp; Password
+                      Sign Up
                     </button>
                     <button
                       type="button"
@@ -440,7 +412,7 @@ export default function RegisterPage() {
                         textDecoration: 'underline',
                       }}
                     >
-                      Already have an account? Sign In
+                      Re-sign in
                     </button>
                   </div>
                 </>

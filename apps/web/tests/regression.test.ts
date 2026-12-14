@@ -151,7 +151,7 @@ describe('Face-scan removal regressions', () => {
   it('provides a Sign In option on /register and redirects onboarded users', () => {
     const registerSrc = fs.readFileSync(path.join(webRoot, 'src/pages/RegisterPage.jsx'), 'utf8');
     expect(registerSrc).toContain("openAuthModal('signin')");
-    expect(registerSrc).toContain('Already have an account? Sign In');
+    expect(registerSrc).toContain('Re-sign in');
     expect(registerSrc).toContain('onboardingCompletedAt');
   });
 
