@@ -18,10 +18,10 @@ export default function MethodologyPage() {
               ← Back
             </button>
             <Link
-              to="/soul-matrix"
+              to="/life-on-dashboard"
               className="text-xs font-semibold text-cyan-300 hover:text-cyan-200 underline underline-offset-4"
             >
-              Return to Life Dashboard
+              Return to Life on Dashboard
             </Link>
           </div>
 

@@ -16,7 +16,7 @@ export default function SplashScreen({ onFinish }) {
     if (triggeredRef.current) return;
     triggeredRef.current = true;
     setFadingOut(true);
-    const targetRoute = '/soul-matrix';
+    const targetRoute = '/life-on-dashboard';
     setTimeout(() => {
       if (onFinishRef.current) {
         onFinishRef.current(targetRoute);

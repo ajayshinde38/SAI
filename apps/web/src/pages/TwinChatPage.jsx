@@ -428,8 +428,8 @@ export default function TwinChatPage() {
             <button
               type="button"
               className="header-icon-btn"
-              title="Life Dashboard"
-              onClick={() => navigate('/soul-matrix')}
+              title="Life on Dashboard"
+              onClick={() => navigate('/life-on-dashboard')}
             >
               <User size={18} />
             </button>

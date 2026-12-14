@@ -31,8 +31,9 @@ function AppRoutes() {
       {pathname !== '/register' && <Navbar />}
       <Routes>
         <Route path="/" element={<Navigate to="/chat" replace />} />
-        <Route path="/scan" element={<Navigate to="/soul-matrix" replace />} />
-        <Route path="/aura" element={<Navigate to="/soul-matrix" replace />} />
+        <Route path="/scan" element={<Navigate to="/life-on-dashboard" replace />} />
+        <Route path="/aura" element={<Navigate to="/life-on-dashboard" replace />} />
+        <Route path="/soul-matrix" element={<Navigate to="/life-on-dashboard" replace />} />
         <Route path="/register" element={<RegisterPage />} />
         <Route path="/sso-callback" element={<SsoCallbackHandler />} />
         <Route
@@ -44,7 +45,7 @@ function AppRoutes() {
           }
         />
         <Route
-          path="/soul-matrix"
+          path="/life-on-dashboard"
           element={
             <ProtectedRoute>
               <SoulMatrixPage />
@@ -91,7 +92,7 @@ function AppRoutes() {
         <Route path="/terms" element={<TermsPage />} />
         <Route path="/privacy" element={<PrivacyPage />} />
         <Route path="/crisis" element={<CrisisPage />} />
-        <Route path="*" element={<Navigate to="/soul-matrix" replace />} />
+        <Route path="*" element={<Navigate to="/life-on-dashboard" replace />} />
       </Routes>
     </>
   );

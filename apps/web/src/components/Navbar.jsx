@@ -17,7 +17,7 @@ const NAV_ITEMS = [
   { path: '/twin-chat', label: 'Chat Twin', image: '/icons/twin-icon.png', tone: 'twin', requiresUser: true },
   { path: '/healing', label: 'Act · Heal Me', icon: Flower2, tone: 'healing' },
   { path: '/digital-twin', label: 'Edit Digital Twin', icon: UserRound, tone: 'profile', requiresUser: true },
-  { path: '/soul-matrix', label: 'Life Dashboard', icon: LayoutDashboard, tone: 'dashboard' },
+  { path: '/life-on-dashboard', label: 'Life on Dashboard', icon: LayoutDashboard, tone: 'dashboard' },
   { path: '/settings', label: 'User Profile', icon: Settings2, tone: 'settings', requiresUser: true },
 ];
 
@@ -54,6 +54,7 @@ export default function Navbar() {
     isSaiChatRoute ||
     isHealingRoute ||
     location.pathname === '/digital-twin' ||
+    location.pathname === '/life-on-dashboard' ||
     location.pathname === '/soul-matrix' ||
     location.pathname === '/scan' ||
     location.pathname === '/aura';
@@ -82,12 +83,14 @@ export default function Navbar() {
     return () => clearTimeout(timer);
   }, [searchText]);
 
-  const historyQueries = useQueries({ queries: ['sai', 'twin'].map((kind) => ({
-    queryKey: ['navigation-sessions', authUser?.id, kind, debouncedSearch[kind]],
-    queryFn: () => apiClient.listSessions({ kind, q: debouncedSearch[kind].trim() || undefined, limit: 20 }),
-    enabled: drawerOpen && isSignedIn && Boolean(authUser?.id),
-    staleTime: 0,
-  })) });
+  const historyQueries = useQueries({
+    queries: ['sai', 'twin'].map((kind) => ({
+      queryKey: ['navigation-sessions', authUser?.id, kind, debouncedSearch[kind]],
+      queryFn: () => apiClient.listSessions({ kind, q: debouncedSearch[kind].trim() || undefined, limit: 20 }),
+      enabled: drawerOpen && isSignedIn && Boolean(authUser?.id),
+      staleTime: 0,
+    }))
+  });
 
   const handleRenameSubmit = async (id) => {
     const clean = renameText.trim();
@@ -174,7 +177,7 @@ export default function Navbar() {
           className="navbar-brand-glass"
           onClick={() => {
             setDrawerOpen(false);
-            navigate(user ? '/soul-matrix' : '/register');
+            navigate(user ? '/life-on-dashboard' : '/register');
           }}
           style={{
             display: 'flex',
@@ -594,7 +597,7 @@ export default function Navbar() {
                   </span>
                   {isLocked ? <LockKeyhole size={13} className="seeker-nav-lock" aria-label="Sign in required" />
                     : isActive ? <span className="seeker-nav-active"><span />Active</span>
-                    : <ChevronRight size={14} className="seeker-nav-chevron" aria-hidden="true" />}
+                      : <ChevronRight size={14} className="seeker-nav-chevron" aria-hidden="true" />}
                 </button>
 
                 {(item.path === '/chat' || item.path === '/twin-chat') && user && (

@@ -117,10 +117,10 @@ describe('Healing preselection fallback', () => {
 });
 
 describe('Face-scan removal regressions', () => {
-  it('redirects /scan and /aura to /soul-matrix and removes ScanPage', () => {
+  it('redirects /scan and /aura to /life-on-dashboard and removes ScanPage', () => {
     const appSrc = fs.readFileSync(path.join(webRoot, 'src/App.jsx'), 'utf8');
-    expect(appSrc).toContain('<Route path="/scan" element={<Navigate to="/soul-matrix" replace />} />');
-    expect(appSrc).toContain('<Route path="/aura" element={<Navigate to="/soul-matrix" replace />} />');
+    expect(appSrc).toContain('<Route path="/scan" element={<Navigate to="/life-on-dashboard" replace />} />');
+    expect(appSrc).toContain('<Route path="/aura" element={<Navigate to="/life-on-dashboard" replace />} />');
     expect(appSrc).not.toContain('ScanPage');
     expect(fs.existsSync(path.join(webRoot, 'src/pages/ScanPage.jsx'))).toBe(false);
     expect(fs.existsSync(path.join(webRoot, 'public/models'))).toBe(false);
