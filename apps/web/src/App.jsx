@@ -98,7 +98,19 @@ function AppRoutes() {
 }
 
 export default function App() {
-  const [showSplash, setShowSplash] = useState(true);
+  const [showSplash, setShowSplash] = useState(() => {
+    if (typeof window === 'undefined') return true;
+    if (window.location.pathname.startsWith('/sso-callback')) return false;
+    try {
+      if (window.sessionStorage?.getItem('kq_skip_first_splash') === '1') {
+        window.sessionStorage.removeItem('kq_skip_first_splash');
+        return false;
+      }
+    } catch {
+      // ignore
+    }
+    return true;
+  });
   const handleSplashFinish = useCallback(() => {
     setShowSplash(false);
   }, []);

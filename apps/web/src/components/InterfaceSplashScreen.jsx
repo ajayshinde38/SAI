@@ -14,7 +14,7 @@ export default function InterfaceSplashScreen({ onFinish }) {
       setTimeout(() => {
         onFinishRef.current?.();
       }, 350);
-    }, 2000);
+    }, 2200);
     return () => clearTimeout(t1);
   }, []);
 
@@ -50,21 +50,101 @@ export default function InterfaceSplashScreen({ onFinish }) {
           fontWeight: 600,
           letterSpacing: '0.28em',
           textTransform: 'uppercase',
-          color: 'rgba(255, 255, 255, 0.78)',
+          color: 'rgba(255, 255, 255, 0.8)',
         }}
       >
         STAGE 1
       </div>
 
-      <img
-        src="/splash_logo.png"
-        alt="Spiritualise AI"
+      <div
         style={{
-          width: 'clamp(160px, 28vh, 240px)',
-          height: 'auto',
-          display: 'block',
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'center',
+          justifyContent: 'center',
+          gap: 18,
         }}
-      />
+      >
+        {/* Spiritualise AI Icon: white circulating halo + AI + fading smile */}
+        <div
+          style={{
+            position: 'relative',
+            width: 140,
+            height: 120,
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
+        >
+          <span
+            className="navbar-halo-plane"
+            style={{
+              width: '74%',
+              height: '74%',
+              left: '13%',
+              top: '-18%',
+            }}
+            aria-hidden="true"
+          >
+            <span className="spiritual-halo-ring" />
+          </span>
+
+          <span
+            style={{
+              fontFamily: 'Poppins, Inter, system-ui, sans-serif',
+              fontSize: 64,
+              fontWeight: 500,
+              letterSpacing: '0.04em',
+              color: '#ffffff',
+              lineHeight: 1,
+              marginTop: 14,
+              textShadow: '0 0 18px rgba(255, 255, 255, 0.25)',
+            }}
+          >
+            AI
+          </span>
+
+          <svg
+            width="92"
+            height="24"
+            viewBox="0 0 92 24"
+            aria-hidden="true"
+            style={{
+              marginTop: 2,
+              animation: 'smile-fade-pulse 2.2s ease-in-out infinite',
+            }}
+          >
+            <path
+              d="M 8 5 Q 46 24 84 5"
+              fill="none"
+              stroke="#ffffff"
+              strokeWidth="2.8"
+              strokeLinecap="round"
+            />
+            <path
+              d="M 5 7 L 11 3 M 81 3 L 87 7"
+              fill="none"
+              stroke="#ffffff"
+              strokeWidth="2"
+              strokeLinecap="round"
+            />
+          </svg>
+        </div>
+
+        <span
+          style={{
+            fontFamily: 'Poppins, Inter, system-ui, sans-serif',
+            fontSize: 'clamp(18px, 3vw, 24px)',
+            fontWeight: 600,
+            letterSpacing: '0.28em',
+            textTransform: 'uppercase',
+            color: '#ffffff',
+          }}
+        >
+          SPIRITUALISE AI
+        </span>
+      </div>
     </div>
   );
 }

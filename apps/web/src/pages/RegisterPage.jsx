@@ -85,7 +85,7 @@ export default function RegisterPage() {
   }, [form.ageConfirmed18, form.timezone, form.language, consents]);
 
   useEffect(() => {
-    if (isSignedIn && profile?.onboardingCompletedAt) {
+    if (isSignedIn && profile?.onboardingCompletedAt && !showInterfaceSplash) {
       try {
         if (typeof window !== 'undefined' && window.localStorage) {
           window.localStorage.removeItem(DRAFT_KEY);
@@ -93,9 +93,9 @@ export default function RegisterPage() {
       } catch {
         // ignore
       }
-      navigate(redirectTo, { replace: true });
+      setShowInterfaceSplash(true);
     }
-  }, [isSignedIn, profile?.onboardingCompletedAt, navigate, redirectTo]);
+  }, [isSignedIn, profile?.onboardingCompletedAt, showInterfaceSplash]);
 
   const updateField = (key, val) => {
     setForm((prev) => ({ ...prev, [key]: val }));

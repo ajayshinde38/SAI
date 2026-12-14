@@ -141,6 +141,9 @@ function ClerkAuthProvider({ children }) {
 
   const signInWithGoogle = useCallback(async () => {
     try {
+      if (typeof window !== 'undefined' && window.sessionStorage) {
+        window.sessionStorage.setItem('kq_skip_first_splash', '1');
+      }
       if (clerk?.client?.signIn?.authenticateWithRedirect) {
         await clerk.client.signIn.authenticateWithRedirect({
           strategy: 'oauth_google',

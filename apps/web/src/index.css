@@ -519,6 +519,43 @@ a {
   }
 }
 
+.spiritual-halo-ring {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: conic-gradient(
+    from 0deg,
+    rgba(255, 255, 255, 1),
+    rgba(255, 255, 255, 0.78) 25%,
+    rgba(255, 255, 255, 0.2) 53%,
+    rgba(255, 255, 255, 0.88) 75%,
+    rgba(255, 255, 255, 1)
+  );
+  mask: radial-gradient(transparent 54%, #000 58%, #000 69%, transparent 73%);
+  -webkit-mask: radial-gradient(transparent 54%, #000 58%, #000 69%, transparent 73%);
+  filter: drop-shadow(0 0 6px rgba(255, 255, 255, 0.65));
+  animation: kaal-halo-clockwise 3.2s linear infinite;
+}
+
+@keyframes smile-fade-pulse {
+  0% {
+    opacity: 0;
+    transform: translateY(2px) scaleX(0.92);
+  }
+  45% {
+    opacity: 1;
+    transform: translateY(0) scaleX(1);
+  }
+  75% {
+    opacity: 0.45;
+    transform: translateY(0) scaleX(0.98);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scaleX(1);
+  }
+}
+
 @keyframes brand-entry-flash {
   0%, 30%, 100% { opacity: 1; }
   15% { opacity: 0.2; }
