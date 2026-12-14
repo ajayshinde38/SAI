@@ -5,11 +5,61 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { CHAKRA_DEFINITIONS, hasWorldProblemEvidence, INITIAL_WORLD_PROBLEM_SCORE } from '@sai/shared';
 import soulMatrixImg from '../assets/soulmatrix.png';
 import AuroraBackground from '../components/AuroraBackground';
-import { HudIconBadge, KarmaActionIcon, LifeScoreIcon, WorldIcon } from '../components/DashboardIcons';
+import { KarmaActionIcon, LifeScoreIcon } from '../components/DashboardIcons';
 import MaslowMatrixCard from '../components/MaslowMatrixCard';
 import TelemetryTrendCard from '../components/TelemetryTrendCard';
 import { ApiClientError, apiClient } from '../lib/api';
 import { pickFocusChakra } from '../utils/healingPreselect';
+
+const BASELINE_METRIC = { score: 50, confidence: 5 };
+const BASELINE_SNAPSHOT = {
+  lifeScore: 24,
+  earlyEstimate: true,
+  overallConfidence: 5,
+  sessionsAnalyzed: 0,
+  asOf: null,
+  chakras: {
+    root: BASELINE_METRIC,
+    sacral: BASELINE_METRIC,
+    solar_plexus: BASELINE_METRIC,
+    heart: BASELINE_METRIC,
+    throat: BASELINE_METRIC,
+    third_eye: BASELINE_METRIC,
+    crown: BASELINE_METRIC,
+  },
+  maslow: {
+    physiological: BASELINE_METRIC,
+    safety: BASELINE_METRIC,
+    belonging: BASELINE_METRIC,
+    esteem: BASELINE_METRIC,
+    selfActualization: BASELINE_METRIC,
+  },
+  maslow8: {
+    physiological: BASELINE_METRIC,
+    safety: BASELINE_METRIC,
+    belonging_love: BASELINE_METRIC,
+    esteem: BASELINE_METRIC,
+    cognitive: BASELINE_METRIC,
+    aesthetic: BASELINE_METRIC,
+    self_actualization: BASELINE_METRIC,
+    transcendence: BASELINE_METRIC,
+  },
+  world: {
+    business: { score: 5, confidence: 5 },
+    family: { score: 5, confidence: 5 },
+    friend: { score: 5, confidence: 5 },
+  },
+  growth: {
+    collective_intelligence_index: BASELINE_METRIC,
+    global_consciousness_score: BASELINE_METRIC,
+    balanced_thinking_ratio: BASELINE_METRIC,
+  },
+  karma: {
+    truth: BASELINE_METRIC,
+    consciousness: BASELINE_METRIC,
+    energy: { score: 25, confidence: 5 },
+  },
+};
 
 const CHAKRA_NODE_LAYOUT = [
   { key: 'crown', cyPercent: 21 },
@@ -236,11 +286,8 @@ function MyWorldBars({ world }) {
   return (
     <div className="flex flex-col gap-4 w-full">
       <div className="flex items-center justify-between border-b border-white/10 pb-2">
-        <h3 className="text-xs font-extrabold text-white uppercase tracking-widest font-['Poppins'] flex items-center gap-2.5">
-          <HudIconBadge>
-            <WorldIcon className="w-5 h-5" />
-          </HudIconBadge>
-          <span>My World</span>
+        <h3 className="text-xs font-extrabold text-white uppercase tracking-widest font-['Poppins'] flex items-center gap-2">
+          <span>🌐</span> My World
         </h3>
         <span className="text-[10px] text-cyan-300 font-mono">Problems · lower is better</span>
       </div>
@@ -296,10 +343,8 @@ function KarmaRatingsCard({ karma }) {
   return (
     <div className="flex flex-col gap-4 w-full">
       <div className="flex items-center justify-between border-b border-white/10 pb-2">
-        <h3 className="text-xs font-extrabold text-white uppercase tracking-widest font-['Poppins'] flex items-center gap-2.5">
-          <HudIconBadge>
-            <KarmaActionIcon className="w-5 h-5" />
-          </HudIconBadge>
+        <h3 className="text-xs font-extrabold text-white uppercase tracking-widest font-['Poppins'] flex items-center gap-2">
+          <KarmaActionIcon className="w-4 h-4 shrink-0" />
           <span>Platform Karma Rating</span>
         </h3>
         <span className="text-[10px] text-purple-300 font-mono">Computed Metrics</span>
@@ -485,7 +530,8 @@ export default function SoulMatrixPage() {
     }
   };
 
-  const snapshot = latestQuery.data?.snapshot ?? null;
+  const rawSnapshot = latestQuery.data?.snapshot ?? null;
+  const snapshot = rawSnapshot ?? BASELINE_SNAPSHOT;
   const recommendedChakra = useMemo(() => pickFocusChakra(snapshot), [snapshot]);
 
   const statusPill = (() => {
@@ -495,15 +541,15 @@ export default function SoulMatrixPage() {
     if (isDelayed || pollExpired || latestQuery.isError) {
       return { dot: 'bg-amber-400', text: 'Analysis delayed', color: 'text-amber-300' };
     }
-    if (snapshot) {
-      const formatted = formatAsOf(snapshot.asOf);
+    if (rawSnapshot) {
+      const formatted = formatAsOf(rawSnapshot.asOf);
       return {
         dot: 'bg-emerald-400 animate-pulse',
         text: formatted ? `Synchronized · ${formatted}` : 'Synchronized',
         color: 'text-emerald-300',
       };
     }
-    return { dot: 'bg-slate-400', text: 'Awaiting chat', color: 'text-slate-300' };
+    return { dot: 'bg-amber-400/80', text: 'Initial baseline (5% conf)', color: 'text-amber-200' };
   })();
 
   return (
@@ -636,9 +682,11 @@ export default function SoulMatrixPage() {
                 <>
                   <div className="bg-[#0D0A21]/80 backdrop-blur-2xl p-4 rounded-3xl border border-white/10 shadow-xl flex items-center justify-between gap-3">
                     <div className="flex items-center gap-4">
-                      <HudIconBadge size="lg">
-                        <LifeScoreIcon className="w-7 h-7" />
-                      </HudIconBadge>
+                      <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-purple-500 to-indigo-600 p-0.5 shadow-lg flex items-center justify-center">
+                        <div className="w-full h-full bg-[#06060C] rounded-[14px] flex items-center justify-center">
+                          <LifeScoreIcon className="w-6 h-6" />
+                        </div>
+                      </div>
                       <div>
                         <div className="flex items-center gap-2 flex-wrap">
                           <h2 className="text-base font-extrabold text-white tracking-tight font-['Poppins']">
@@ -679,7 +727,20 @@ export default function SoulMatrixPage() {
                   <TelemetryTrendCard
                     range={historyRange}
                     onRangeChange={setHistoryRange}
-                    points={historyQuery.data?.points ?? []}
+                    points={
+                      (historyQuery.data?.points?.length ?? 0) > 0
+                        ? historyQuery.data.points
+                        : [
+                            {
+                              date: snapshot.asOf ?? new Date().toISOString(),
+                              lifeScore: snapshot.lifeScore,
+                              energy: snapshot.karma.energy.score,
+                              truth: snapshot.karma.truth.score,
+                              consciousness: snapshot.karma.consciousness.score,
+                              confidence: snapshot.overallConfidence,
+                            },
+                          ]
+                    }
                     error={historyQuery.isError}
                     onRetry={() => void historyQuery.refetch()}
                     loading={historyQuery.isLoading}
