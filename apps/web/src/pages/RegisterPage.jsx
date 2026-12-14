@@ -443,7 +443,10 @@ export default function RegisterPage() {
                     </button>
                     <button
                       type="button"
-                      onClick={() => openAuthModal('signin')}
+                      onClick={() => {
+                        if (!validateAll()) return;
+                        openAuthModal('signin');
+                      }}
                       style={{
                         background: 'none',
                         border: 'none',
