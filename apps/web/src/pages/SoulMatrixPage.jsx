@@ -5,7 +5,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { CHAKRA_DEFINITIONS, hasWorldProblemEvidence, INITIAL_WORLD_PROBLEM_SCORE } from '@sai/shared';
 import soulMatrixImg from '../assets/soulmatrix.png';
 import AuroraBackground from '../components/AuroraBackground';
-import { KarmaActionIcon, LifeScoreIcon } from '../components/DashboardIcons';
+import { HudIconBadge, KarmaActionIcon, LifeScoreIcon, WorldIcon } from '../components/DashboardIcons';
 import MaslowMatrixCard from '../components/MaslowMatrixCard';
 import TelemetryTrendCard from '../components/TelemetryTrendCard';
 import { ApiClientError, apiClient } from '../lib/api';
@@ -236,8 +236,11 @@ function MyWorldBars({ world }) {
   return (
     <div className="flex flex-col gap-4 w-full">
       <div className="flex items-center justify-between border-b border-white/10 pb-2">
-        <h3 className="text-xs font-extrabold text-white uppercase tracking-widest font-['Poppins'] flex items-center gap-2">
-          <span>🌐</span> My World
+        <h3 className="text-xs font-extrabold text-white uppercase tracking-widest font-['Poppins'] flex items-center gap-2.5">
+          <HudIconBadge>
+            <WorldIcon className="w-5 h-5" />
+          </HudIconBadge>
+          <span>My World</span>
         </h3>
         <span className="text-[10px] text-cyan-300 font-mono">Problems · lower is better</span>
       </div>
@@ -293,8 +296,10 @@ function KarmaRatingsCard({ karma }) {
   return (
     <div className="flex flex-col gap-4 w-full">
       <div className="flex items-center justify-between border-b border-white/10 pb-2">
-        <h3 className="text-xs font-extrabold text-white uppercase tracking-widest font-['Poppins'] flex items-center gap-2">
-          <KarmaActionIcon className="w-4 h-4 shrink-0" />
+        <h3 className="text-xs font-extrabold text-white uppercase tracking-widest font-['Poppins'] flex items-center gap-2.5">
+          <HudIconBadge>
+            <KarmaActionIcon className="w-5 h-5" />
+          </HudIconBadge>
           <span>Platform Karma Rating</span>
         </h3>
         <span className="text-[10px] text-purple-300 font-mono">Computed Metrics</span>
@@ -631,11 +636,9 @@ export default function SoulMatrixPage() {
                 <>
                   <div className="bg-[#0D0A21]/80 backdrop-blur-2xl p-4 rounded-3xl border border-white/10 shadow-xl flex items-center justify-between gap-3">
                     <div className="flex items-center gap-4">
-                      <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-purple-500 to-indigo-600 p-0.5 shadow-lg flex items-center justify-center">
-                        <div className="w-full h-full bg-[#06060C] rounded-[14px] flex items-center justify-center">
-                          <LifeScoreIcon className="w-6 h-6" />
-                        </div>
-                      </div>
+                      <HudIconBadge size="lg">
+                        <LifeScoreIcon className="w-7 h-7" />
+                      </HudIconBadge>
                       <div>
                         <div className="flex items-center gap-2 flex-wrap">
                           <h2 className="text-base font-extrabold text-white tracking-tight font-['Poppins']">

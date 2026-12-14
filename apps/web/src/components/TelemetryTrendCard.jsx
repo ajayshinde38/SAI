@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { TrendIcon } from './DashboardIcons';
+import { HudIconBadge, TrendIcon } from './DashboardIcons';
 
 function formatReadingDate(iso, withTime = false) {
   const date = new Date(iso.length === 10 ? `${iso}T12:00:00` : iso);
@@ -26,8 +26,10 @@ export default function TelemetryTrendCard({ range, onRangeChange, points = [], 
   return (
     <div className="bg-[#0D0A21]/80 backdrop-blur-2xl p-5 sm:p-6 rounded-3xl border border-white/10 shadow-xl flex flex-col gap-3">
       <div className="flex items-center justify-between flex-wrap gap-2 border-b border-white/10 pb-2">
-        <h3 className="text-xs font-extrabold text-white uppercase tracking-widest flex items-center gap-2">
-          <TrendIcon className="w-4 h-4 shrink-0" />
+        <h3 className="text-xs font-extrabold text-white uppercase tracking-widest flex items-center gap-2.5">
+          <HudIconBadge>
+            <TrendIcon className="w-5 h-5" />
+          </HudIconBadge>
           <span>Trend</span>
         </h3>
         <div className="flex bg-black/40 p-0.5 rounded-full border border-white/10">
