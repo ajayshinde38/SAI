@@ -14,7 +14,7 @@ export default function InterfaceSplashScreen({ onFinish }) {
       setTimeout(() => {
         onFinishRef.current?.();
       }, 350);
-    }, 3000);
+    }, 5000);
     return () => clearTimeout(t1);
   }, []);
 

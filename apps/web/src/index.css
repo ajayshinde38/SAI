@@ -546,7 +546,7 @@ a {
     transparent 84%
   );
   filter: blur(2.2px) drop-shadow(0 0 10px rgba(255, 255, 255, 0.75));
-  animation: brand-entry-orbit 2.8s ease-out 1 forwards;
+  animation: brand-entry-orbit 4.8s ease-out 1 forwards;
 }
 
 @keyframes smile-fade-pulse {
