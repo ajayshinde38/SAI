@@ -548,7 +548,7 @@ export default function DigitalTwinPage() {
     }
   }, [authUser?.id]);
 
-  const [step, setStep] = useState(1);
+  const [step, setStep] = useState(2);
   const { avatarUrl, uploadPhoto, uploading: uploadingAvatar } = useProfilePhoto();
   const [filterMode, setFilterMode] = useState('dramatic');
   const [overlayPattern, setOverlayPattern] = useState('halo');
@@ -581,6 +581,15 @@ export default function DigitalTwinPage() {
       await queryClient.invalidateQueries({ queryKey: ['twin'] });
     },
   });
+
+  const autoActivatedRef = React.useRef(false);
+  useEffect(() => {
+    if (!twinQuery.data || autoActivatedRef.current) return;
+    if (!twinQuery.data.consented) {
+      autoActivatedRef.current = true;
+      grantConsentMutation.mutate();
+    }
+  }, [twinQuery.data, grantConsentMutation]);
 
   const saveTwinMutation = useMutation({
     mutationFn: () =>
@@ -635,37 +644,6 @@ export default function DigitalTwinPage() {
             </div>
           ) : twinQuery.isLoading ? (
             <div className="w-[380px] h-[680px] rounded-[44px] bg-white/5 border border-white/10 animate-pulse" />
-          ) : !isConsented ? (
-            <FrameContainer currentStep={1} setCurrentStep={() => { }}>
-              <div className="px-6 py-10 flex flex-col items-center text-center space-y-5 my-auto">
-                <div className="w-12 h-12 rounded-full bg-purple-600/25 border border-purple-400/40 flex items-center justify-center">
-                  <Sparkles className="w-6 h-6 text-purple-300" />
-                </div>
-                <h1 className="text-xl font-bold text-white">Activate Digital Twin</h1>
-                <p className="text-xs text-white/75 leading-relaxed">
-                  Your Digital Twin acts as a calm, reflective mirror of your best-aligned self,
-                  drawing strictly on memories, insights, and Soul Card telemetry you have chosen to
-                  share. It never predicts the future or replaces human/clinical support.
-                </p>
-                <div className="w-full space-y-2.5 pt-2">
-                  <button
-                    type="button"
-                    disabled={grantConsentMutation.isPending}
-                    onClick={() => grantConsentMutation.mutate()}
-                    className="w-full py-3 rounded-xl bg-white text-black font-bold text-xs uppercase cursor-pointer"
-                  >
-                    {grantConsentMutation.isPending ? 'Enabling…' : 'Enable Digital Twin'}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => navigate('/chat')}
-                    className="w-full py-2.5 rounded-xl border border-white/15 text-white/70 text-xs cursor-pointer"
-                  >
-                    Not Now
-                  </button>
-                </div>
-              </div>
-            </FrameContainer>
           ) : (
             <FrameContainer currentStep={step} setCurrentStep={setStep}>
               <AnimatePresence mode="wait">
