@@ -371,7 +371,7 @@ function MyWorldBars({ world }) {
           );
         })}
       </div>
-      <p className="text-[10px] text-white/50">≈ Initial baseline, refined by chat evidence. Colors identify each area. Early indicators stay below 30/100 for the first 10 supported readings; Life Score uses the same values.</p>
+      <p className="text-[10px] text-white/50">Calculated and approximated from your chat keywords.</p>
     </div>
   );
 }
@@ -720,12 +720,15 @@ export default function SoulMatrixPage() {
                         </div>
                         {snapshot && (
                           <p className="text-[11px] text-white/55 mt-0.5">
-                            Confidence {snapshot.overallConfidence}% · {snapshot.sessionsAnalyzed}{' '}
-                            {snapshot.sessionsAnalyzed === 1 ? 'session' : 'sessions'}
-                            {' · AI reflection estimates, not clinical measurements'}
+                            Confidence {snapshot.overallConfidence}%
                           </p>
                         )}
-                        <p className="text-[10px] text-white/45 mt-1">Energy × (1 − evidence-weighted problem load) · T and C factor into Energy</p>
+                        <p className="text-[11px] font-mono text-cyan-300/90 mt-1">
+                          L = E × (1 − P)
+                          <span className="text-[10px] font-sans text-white/45 ml-1.5">
+                            (E = T × C, P = Problem Load)
+                          </span>
+                        </p>
                       </div>
                     </div>
                     <div className="flex items-baseline gap-1 shrink-0">
