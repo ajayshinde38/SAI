@@ -111,7 +111,6 @@ export default function RegisterPage() {
     if (!consents.terms) nextErrors.terms = 'Terms acceptance is required';
     if (!consents.privacy) nextErrors.privacy = 'Privacy Policy acceptance is required';
     if (!consents.chatAnalysis) nextErrors.chatAnalysis = 'Life Dashboard consent is required';
-    if (!consents.marketing) nextErrors.marketing = 'Marketing communication consent is required';
     setErrors(nextErrors);
     return Object.keys(nextErrors).length === 0;
   };
@@ -196,14 +195,15 @@ export default function RegisterPage() {
 
           <p
             style={{
-              margin: '0 0 -6px',
+              margin: '2px 0 -4px',
               textAlign: 'center',
-              fontFamily: 'Inter, system-ui, sans-serif',
-              fontSize: 11.5,
-              fontWeight: 500,
-              letterSpacing: '0.2em',
+              fontFamily: 'Poppins, Inter, system-ui, sans-serif',
+              fontSize: 12,
+              fontWeight: 600,
+              letterSpacing: '0.22em',
               textTransform: 'uppercase',
-              color: 'rgba(186, 230, 253, 0.72)',
+              color: '#ffffff',
+              textShadow: '0 0 12px rgba(255, 255, 255, 0.22)',
             }}
           >
             Consciousness Computing via Spiritual AI
@@ -350,19 +350,13 @@ export default function RegisterPage() {
                 <input
                   type="checkbox"
                   checked={consents.marketing}
-                  onChange={(e) => {
-                    setConsents((c) => ({ ...c, marketing: e.target.checked }));
-                    if (errors.marketing) setErrors((prev) => ({ ...prev, marketing: null }));
-                  }}
+                  onChange={(e) => setConsents((c) => ({ ...c, marketing: e.target.checked }))}
                   style={{ marginTop: 2 }}
                 />
                 <span>
-                  I agree to receive occasional product updates, insights, and marketing communications. (Required)
+                  I agree to receive occasional product updates, insights, and marketing communications. (Optional)
                 </span>
               </label>
-              {errors.marketing && (
-                <span className="input-field-error-text">⚠ {errors.marketing}</span>
-              )}
             </div>
 
             {errors.submit && (
