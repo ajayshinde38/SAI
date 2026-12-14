@@ -6,64 +6,64 @@ const MOVIE_STAGES = [
   {
     id: 'energy',
     clip: 'inset(58% 90.5% 0% 0%)',
-    delay: '0s',
-    duration: '0.4s',
+    delay: '0.2s',
+    duration: '0.85s',
     anim: 'movie-wipe-ltr',
   },
   // 2. Filmstrip with music sweeping left-to-right like a film
   {
     id: 'filmstrip',
     clip: 'inset(26% 47% 27% 6.5%)',
-    delay: '0.35s',
-    duration: '0.75s',
+    delay: '1.1s',
+    duration: '1.45s',
     anim: 'movie-wipe-ltr',
   },
   // 3. Space with 3D axis cube icon
   {
     id: 'space',
     clip: 'inset(0% 78% 72% 4%)',
-    delay: '1.05s',
-    duration: '0.4s',
+    delay: '2.45s',
+    duration: '0.85s',
     anim: 'movie-wipe-ltr',
   },
   // 4. Time with bend/hourglass
   {
     id: 'time',
     clip: 'inset(72% 76% 0% 10%)',
-    delay: '1.4s',
-    duration: '0.45s',
+    delay: '3.25s',
+    duration: '0.95s',
     anim: 'movie-stage-fade',
   },
   // 5. Consciousness heading on top
   {
     id: 'consciousness-title',
     clip: 'inset(0% 54% 74% 21%)',
-    delay: '1.85s',
-    duration: '0.4s',
+    delay: '4.2s',
+    duration: '0.8s',
     anim: 'movie-wipe-ltr',
   },
   // 6. Consciousness three-faced icon & curved label
   {
     id: 'consciousness-faces',
     clip: 'inset(5% 37% 36% 46%)',
-    delay: '2.2s',
-    duration: '0.5s',
+    delay: '4.95s',
+    duration: '0.95s',
     anim: 'movie-wipe-ltr',
   },
   // 7. Computing heading on top
   {
     id: 'computing-title',
     clip: 'inset(0% 10% 74% 62%)',
-    delay: '2.65s',
-    duration: '0.4s',
+    delay: '5.9s',
+    duration: '0.8s',
     anim: 'movie-wipe-ltr',
   },
   // 8. Thought, AI, Interface, Lightbulb, NFT & Marketplace
   {
     id: 'computing-flow',
     clip: 'inset(24% 0% 29% 59%)',
-    delay: '3.0s',
-    duration: '0.65s',
+    delay: '6.65s',
+    duration: '1.3s',
     anim: 'movie-wipe-ltr',
   },
 ];
@@ -116,7 +116,7 @@ export default function ConsciousnessDiagram() {
           height: 'auto',
           transform: 'translateX(-50%)',
           opacity: 0,
-          animation: 'movie-stage-fade 0.45s cubic-bezier(0.22, 1, 0.36, 1) 1.4s forwards',
+          animation: 'movie-stage-fade 0.95s cubic-bezier(0.22, 1, 0.36, 1) 3.25s forwards',
           filter: 'drop-shadow(0 0 4px rgba(255, 255, 255, 0.35))',
         }}
       >
@@ -140,7 +140,7 @@ export default function ConsciousnessDiagram() {
           background: 'linear-gradient(90deg, rgba(186, 230, 253, 0.15), rgba(186, 230, 253, 0.55), rgba(186, 230, 253, 0.15))',
           transformOrigin: 'left center',
           opacity: 0,
-          animation: 'movie-line-draw 0.45s ease-out 3.6s forwards',
+          animation: 'movie-line-draw 0.8s ease-out 7.85s forwards',
         }}
       />
 
@@ -152,7 +152,7 @@ export default function ConsciousnessDiagram() {
           top: '76%',
           transform: 'translateX(-50%)',
           opacity: 0,
-          animation: 'movie-stage-fade 0.5s ease-out 4.0s forwards',
+          animation: 'movie-stage-fade 0.9s ease-out 8.5s forwards',
         }}
       >
         <BrandMark size={42} continuous />
