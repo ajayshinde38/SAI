@@ -1,12 +1,12 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import ConsciousnessDiagram from '../components/ConsciousnessDiagram';
-import { InputField } from '../components/FormControls';
 import InterfaceSplashScreen from '../components/InterfaceSplashScreen';
 import ToastBanner from '../components/ToastBanner';
 import UniverseConstellationBg from '../components/UniverseConstellationBg';
 import { useAppAuth } from '../context/AuthWrapper';
 import { apiClient } from '../lib/api';
+import { DEFAULT_TIMEZONE, normalizeProfileTimezone, profileTimezones } from '../utils/profilePreferences';
 
 const DRAFT_KEY = '@sai_onboarding_draft';
 const CONSENT_VERSION = '2026-12';
@@ -49,9 +49,10 @@ export default function RegisterPage() {
   const [showInterfaceSplash, setShowInterfaceSplash] = useState(false);
   const [onboardingReady, setOnboardingReady] = useState(false);
   const [toastMsg, setToastMsg] = useState(null);
+  const timezones = useMemo(profileTimezones, []);
   const [form, setForm] = useState(() => ({
     ageConfirmed18: Boolean(draft?.ageConfirmed18 || profile?.ageConfirmed18),
-    timezone: draft?.timezone || profile?.timezone || getDefaultTimezone(),
+    timezone: normalizeProfileTimezone(draft?.timezone || profile?.timezone || getDefaultTimezone()),
     language: draft?.language || profile?.language || 'en',
   }));
   const [consents, setConsents] = useState(() => ({
@@ -313,14 +314,30 @@ export default function RegisterPage() {
                 </div>
               </div>
 
-              <div style={{ flex: '1 1 160px' }}>
-                <InputField
-                  label="TIMEZONE"
+              <div style={{ flex: '1 1 180px' }}>
+                <label htmlFor="register-timezone" className="gender-picker-label">
+                  TIME ZONE
+                </label>
+                <select
+                  id="register-timezone"
                   value={form.timezone}
-                  onChangeText={(v) => updateField('timezone', v)}
-                  placeholder="Asia/Kolkata"
-                  error={errors.timezone}
-                />
+                  onChange={(e) => updateField('timezone', e.target.value)}
+                  className="w-full rounded-xl border border-white/10 bg-[#1b192a] px-4 py-3 text-sm text-white focus:outline-none focus:border-purple-300/60"
+                >
+                  {!timezones.includes(form.timezone) && (
+                    <option value={form.timezone}>{form.timezone.replaceAll('_', ' ')}</option>
+                  )}
+                  {timezones.map((zone) => (
+                    <option key={zone} value={zone}>
+                      {zone === DEFAULT_TIMEZONE
+                        ? 'India · IST (UTC+05:30) — default'
+                        : zone.replaceAll('_', ' ')}
+                    </option>
+                  ))}
+                </select>
+                {errors.timezone && (
+                  <span className="input-field-error-text">⚠ {errors.timezone}</span>
+                )}
               </div>
             </div>
 
