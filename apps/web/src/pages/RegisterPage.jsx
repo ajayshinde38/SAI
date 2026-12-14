@@ -216,8 +216,7 @@ export default function RegisterPage() {
                 width: '100%',
                 height: 'auto',
                 display: 'block',
-                filter: 'invert(1) hue-rotate(180deg) contrast(1.12) brightness(1.06)',
-                mixBlendMode: 'screen',
+                filter: 'drop-shadow(0 0 8px rgba(186, 230, 253, 0.16))',
                 animation: 'reveal-left-to-right 2.8s cubic-bezier(0.22, 1, 0.36, 1) forwards',
               }}
             />
