@@ -28,7 +28,7 @@ export function renderMarkdown(text) {
   if (!text) return '';
   const cleaned = sanitizeTwinText(typeof text === 'string' ? text : String(text));
   try {
-    const html = marked.parse(cleaned);
+    const html = marked.parse(cleaned.replaceAll('_/\\_', '&#95;/&#92;&#95;'));
     return typeof window !== 'undefined' ? DOMPurify.sanitize(String(html)) : String(html);
   } catch (err) {
     console.warn('Markdown parsing error:', err);
