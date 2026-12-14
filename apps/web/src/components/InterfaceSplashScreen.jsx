@@ -75,7 +75,7 @@ export default function InterfaceSplashScreen({ onFinish }) {
               width: '100%',
               height: 'auto',
               display: 'block',
-              clipPath: 'inset(31% 0% 27% 0%)',
+              clipPath: 'inset(37% 0% 28% 0%)',
             }}
           />
 
@@ -83,10 +83,10 @@ export default function InterfaceSplashScreen({ onFinish }) {
           <span
             className="navbar-halo-plane"
             style={{
-              width: '80%',
+              width: '78%',
               height: '72%',
-              left: '10%',
-              top: '-21%',
+              left: '11%',
+              top: '-14%',
             }}
             aria-hidden="true"
           >
