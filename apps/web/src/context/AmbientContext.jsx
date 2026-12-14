@@ -20,18 +20,26 @@ export function AmbientProvider({ children }) {
   const [healingChakra, setHealingChakra] = useState('heart');
   const [liveHour, setLiveHour] = useState(() => getFractionalHour(new Date()));
 
+  const currentSlot = timeSlotIdx !== null ? TIME_SLOTS[timeSlotIdx] : null;
+  const effectiveHour = currentSlot ? currentSlot.hour : liveHour;
+  const isNightPeriod = effectiveHour >= 21 || effectiveHour < 5;
+
   useEffect(() => {
     const skyTimer = setInterval(() => setLiveHour(getFractionalHour(new Date())), 15_000);
-    const auroraTimer = setTimeout(() => setAutoAurora(true), 180_000);
-    return () => {
-      clearInterval(skyTimer);
-      clearTimeout(auroraTimer);
-    };
+    return () => clearInterval(skyTimer);
   }, []);
 
-  const currentSlot = timeSlotIdx !== null ? TIME_SLOTS[timeSlotIdx] : null;
-  const auroraActive = manualAurora || autoAurora;
-  const effectiveHour = currentSlot ? currentSlot.hour : liveHour;
+  useEffect(() => {
+    if (!isNightPeriod) {
+      setAutoAurora(false);
+      return undefined;
+    }
+    const delayMs = 300_000 + Math.floor(Math.random() * 120_000);
+    const auroraTimer = setTimeout(() => setAutoAurora(true), delayMs);
+    return () => clearTimeout(auroraTimer);
+  }, [isNightPeriod]);
+
+  const auroraActive = manualAurora || (autoAurora && isNightPeriod);
 
   const solarState = useMemo(
     () => computeSolarState(effectiveHour, 6, 19, auroraActive),

@@ -256,16 +256,17 @@ function AuroraSky({ active, animate }) {
   );
 }
 
-function NightStars({ opacity, happyNightOpacity }) {
+function NightStars({ opacity, happyNightOpacity, animate }) {
   const stars = useMemo(() => {
     const rng = createSeededRandom(4242);
-    return Array.from({ length: 42 }, (_, i) => ({
+    return Array.from({ length: 64 }, (_, i) => ({
       id: i,
-      cx: `${rng() * 100}%`,
-      cy: `${rng() * 62}%`,
-      r: 0.65 + rng() * 1.45,
-      brightR: 0.9 + rng() * 1.9,
-      brightOpacity: 0.4 + rng() * 0.6,
+      left: `${rng() * 100}%`,
+      top: `${rng() * 68}%`,
+      size: 1.1 + rng() * 1.9,
+      baseOpacity: 0.35 + rng() * 0.55,
+      duration: `${2.2 + rng() * 3.4}s`,
+      delay: `${-rng() * 5.5}s`,
     }));
   }, []);
 
@@ -277,31 +278,175 @@ function NightStars({ opacity, happyNightOpacity }) {
         position: 'absolute',
         inset: 0,
         pointerEvents: 'none',
-        opacity,
+        opacity: Math.min(1, opacity + happyNightOpacity * 0.2),
         transition: 'opacity 1.5s ease',
       }}
       aria-hidden="true"
     >
-      <svg width="100%" height="100%" style={{ position: 'absolute', inset: 0 }}>
-        {stars.map((s) => (
-          <circle key={s.id} cx={s.cx} cy={s.cy} r={s.r} fill="#ffffff" opacity="0.45" />
-        ))}
-      </svg>
-      <svg
-        width="100%"
-        height="100%"
-        style={{
-          position: 'absolute',
-          inset: 0,
-          opacity: happyNightOpacity * 0.45,
-          transition: 'opacity 1.5s ease',
-        }}
-      >
-        {stars.map((s) => (
-          <circle key={s.id} cx={s.cx} cy={s.cy} r={s.brightR} fill="#ffffff" opacity={s.brightOpacity} />
-        ))}
-      </svg>
+      {stars.map((s) => (
+        <span
+          key={s.id}
+          className="aurora-star"
+          style={{
+            left: s.left,
+            top: s.top,
+            width: `${s.size}px`,
+            height: `${s.size}px`,
+            opacity: s.baseOpacity,
+            animationDuration: s.duration,
+            animationDelay: s.delay,
+            animationPlayState: animate ? 'running' : 'paused',
+          }}
+        />
+      ))}
     </div>
+  );
+}
+
+function DayBirds({ active, animate }) {
+  const canvasRef = useRef(null);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas || !active) return undefined;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return undefined;
+
+    let rafId = 0;
+    let spawnTimer = 0;
+    let width = 0;
+    let height = 0;
+    let dpr = 1;
+    const flocks = [];
+
+    const resize = () => {
+      const rect = canvas.getBoundingClientRect();
+      width = Math.max(1, rect.width || window.innerWidth);
+      height = Math.max(1, rect.height || window.innerHeight);
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.floor(width * dpr);
+      canvas.height = Math.floor(height * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    };
+
+    const spawnFlock = () => {
+      if (!active || !animate) return;
+      const fromLeft = Math.random() > 0.5;
+      const dirX = fromLeft ? 1 : -1;
+      const startX = fromLeft ? -80 : width + 80;
+      const startY = (0.1 + Math.random() * 0.42) * height;
+      const baseSpeed = 0.65 + Math.random() * 0.55;
+      const driftY = (Math.random() - 0.5) * 0.24;
+      const count = 4 + Math.floor(Math.random() * 5);
+
+      const birds = Array.from({ length: count }, (_, idx) => {
+        const row = Math.ceil(idx / 2);
+        const side = idx % 2 === 0 ? 1 : -1;
+        const spreadX = idx === 0 ? 0 : -dirX * (row * (18 + Math.random() * 12));
+        const spreadY = idx === 0 ? 0 : side * (row * (10 + Math.random() * 8));
+        return {
+          offsetX: spreadX,
+          offsetY: spreadY,
+          size: 5.5 + Math.random() * 3.5,
+          wingPhase: Math.random() * Math.PI * 2,
+          wingSpeed: 0.14 + Math.random() * 0.06,
+          alpha: 0.38 + Math.random() * 0.24,
+        };
+      });
+
+      flocks.push({
+        x: startX,
+        y: startY,
+        vx: dirX * baseSpeed,
+        vy: driftY,
+        birds,
+      });
+    };
+
+    const scheduleNextFlock = (initial = false) => {
+      const delay = initial
+        ? 1800 + Math.random() * 2200
+        : 7000 + Math.random() * 9000;
+      spawnTimer = window.setTimeout(() => {
+        spawnFlock();
+        scheduleNextFlock(false);
+      }, delay);
+    };
+
+    let lastTime = performance.now();
+
+    const draw = (now) => {
+      const dt = Math.min(40, Math.max(8, now - lastTime)) / 16.667;
+      lastTime = now;
+
+      ctx.clearRect(0, 0, width, height);
+
+      for (let i = flocks.length - 1; i >= 0; i--) {
+        const flock = flocks[i];
+        if (animate) {
+          flock.x += flock.vx * dt;
+          flock.y += flock.vy * dt;
+        }
+
+        for (const bird of flock.birds) {
+          if (animate) {
+            bird.wingPhase += bird.wingSpeed * dt;
+          }
+          const bx = flock.x + bird.offsetX;
+          const by = flock.y + bird.offsetY;
+          const flap = Math.sin(bird.wingPhase) * bird.size * 0.55;
+          const s = bird.size;
+
+          ctx.beginPath();
+          ctx.moveTo(bx - s, by - flap);
+          ctx.quadraticCurveTo(bx - s * 0.42, by - Math.abs(flap) * 0.65 - s * 0.35, bx, by);
+          ctx.quadraticCurveTo(bx + s * 0.42, by - Math.abs(flap) * 0.65 - s * 0.35, bx + s, by - flap);
+          ctx.strokeStyle = `rgba(22, 34, 58, ${bird.alpha})`;
+          ctx.lineWidth = 1.35;
+          ctx.lineCap = 'round';
+          ctx.stroke();
+        }
+
+        const outRight = flock.vx > 0 && flock.x > width + 180;
+        const outLeft = flock.vx < 0 && flock.x < -180;
+        if (outRight || outLeft) {
+          flocks.splice(i, 1);
+        }
+      }
+
+      if (animate) {
+        rafId = requestAnimationFrame(draw);
+      }
+    };
+
+    resize();
+    if (animate) {
+      scheduleNextFlock(true);
+      rafId = requestAnimationFrame(draw);
+    }
+    window.addEventListener('resize', resize);
+
+    return () => {
+      clearTimeout(spawnTimer);
+      cancelAnimationFrame(rafId);
+      window.removeEventListener('resize', resize);
+    };
+  }, [active, animate]);
+
+  if (!active) return null;
+
+  return (
+    <canvas
+      ref={canvasRef}
+      style={{
+        position: 'absolute',
+        inset: 0,
+        width: '100%',
+        height: '100%',
+        pointerEvents: 'none',
+      }}
+      aria-hidden="true"
+    />
   );
 }
 
@@ -732,6 +877,7 @@ export default function AmbientSkyBackground({
       <NightStars
         opacity={auroraActive ? 0 : nightOpacity}
         happyNightOpacity={isHappyNight ? 1 : 0}
+        animate={animate}
       />
       <ShootingStars active={isHappyNight} animate={animate} />
 
@@ -773,8 +919,9 @@ export default function AmbientSkyBackground({
         ))}
       </div>
 
-      {/* 7. Daytime happy rainbow arc */}
+      {/* 7. Daytime happy rainbow arc & flocks of birds */}
       <RainbowArc active={isHappyDay} />
+      <DayBirds active={isDay && !auroraActive && !isRain} animate={animate} />
 
       {/* 8. Sad / Distressed mood rain storm overlay + canvas */}
       <div
