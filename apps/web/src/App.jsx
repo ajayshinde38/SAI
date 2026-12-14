@@ -1,5 +1,10 @@
-import React, { useCallback, useState } from 'react';
+import React, { createContext, useCallback, useContext, useState } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
+
+export const SplashReadyContext = createContext(true);
+export function useSplashReady() {
+  return useContext(SplashReadyContext);
+}
 import ErrorBoundary from './components/ErrorBoundary';
 import Navbar from './components/Navbar';
 import ProtectedRoute from './components/ProtectedRoute';
@@ -112,11 +117,13 @@ export default function App() {
           <SplashScreen isOverlay onFinish={handleSplashFinish} />
         </div>
       )}
-      <ErrorBoundary>
-        <AmbientProvider>
-          <AppRoutes />
-        </AmbientProvider>
-      </ErrorBoundary>
+      <SplashReadyContext.Provider value={!showSplash}>
+        <ErrorBoundary>
+          <AmbientProvider>
+            <AppRoutes />
+          </AmbientProvider>
+        </ErrorBoundary>
+      </SplashReadyContext.Provider>
     </BrowserRouter>
   );
 }
