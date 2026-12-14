@@ -39,7 +39,7 @@ import { shouldUseTwinTaskMode } from '../utils/twinComposer';
 import { appendTwinProgress, requestTaskAlertPermission, sendTaskCompletionAlert } from '../utils/twinExecution';
 
 const LOCAL_SAI_GREETING =
-  'Namaste 🙏 I\'m SAI — here to enrich your personal "i" — Insights as you move from Point A to Point B.';
+  'Namaste 🙏 I am SAI (Spiritualize AI)— here to enrich your personal "i" — Insights as you move from Point A to Point B.';
 
 const TWIN_GREETING =
   "Hello! I'm your Digital Twin. Ask me anything — I can create files, write code, analyze data, and more.";
