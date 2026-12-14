@@ -85,7 +85,13 @@ function buildMockTelemetryOutput(input: AnalyzeSessionInput): TelemetryOutput {
           ? ['reflective clarity', 'gratitude']
           : ['self-inquiry'],
       secondary_themes: hasRelationshipStrain ? ['desire for connection'] : [],
-      blockages: hasSelfDoubt ? ['self-doubt under pressure'] : [],
+      blockages: hasSelfDoubt
+        ? ['self-doubt under pressure']
+        : hasWorkStress
+          ? ['work-related mental tension']
+          : hasRelationshipStrain
+            ? ['unspoken emotional weight']
+            : ['early mental noise & self-reflection'],
       confidence: baseConf,
     },
     chakras: {

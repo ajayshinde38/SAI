@@ -1,6 +1,9 @@
 import React from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import HealingBackdrop from '../components/HealingBackdrop';
+import { apiClient } from '../lib/api';
+import { pickEarlyFocusChakra } from '../utils/healingPreselect';
 
 function OrbitalEnterButton({ onClick }) {
   return (
@@ -145,8 +148,14 @@ function OrbitalEnterButton({ onClick }) {
 
 export default function HealMePage() {
   const navigate = useNavigate();
+  const latestQuery = useQuery({
+    queryKey: ['telemetry', 'latest'],
+    queryFn: () => apiClient.getTelemetryLatest(),
+    staleTime: 60_000,
+  });
+  const recommendedChakra = pickEarlyFocusChakra(latestQuery.data?.snapshot);
   const handleProceed = (chakra) => {
-    navigate(`/healing?chakra=${chakra || 'heart'}`);
+    navigate(`/healing?chakra=${chakra || recommendedChakra}`);
   };
 
   return (
@@ -159,7 +168,7 @@ export default function HealMePage() {
 
           <div
             className="cursor-pointer flex flex-col items-center group my-2"
-            onClick={() => handleProceed('universal')}
+            onClick={() => handleProceed(recommendedChakra)}
           >
             <div className="relative flex items-center justify-center p-0 group-hover:scale-105 transition-transform bg-[#06060C] rounded-3xl overflow-hidden shadow-[0_0_60px_rgba(168,85,247,0.3)]">
               <img
@@ -186,7 +195,7 @@ export default function HealMePage() {
           </div>
 
           <div className="w-full max-w-md mx-auto flex justify-center items-center pt-4">
-            <OrbitalEnterButton onClick={() => handleProceed('heart')} />
+            <OrbitalEnterButton onClick={() => handleProceed(recommendedChakra)} />
           </div>
         </div>
       </div>

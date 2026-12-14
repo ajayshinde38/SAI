@@ -9,7 +9,7 @@ import { KarmaActionIcon, LifeScoreIcon } from '../components/DashboardIcons';
 import MaslowMatrixCard from '../components/MaslowMatrixCard';
 import TelemetryTrendCard from '../components/TelemetryTrendCard';
 import { ApiClientError, apiClient } from '../lib/api';
-import { pickFocusChakra } from '../utils/healingPreselect';
+import { pickEarlyFocusChakra } from '../utils/healingPreselect';
 
 const BASELINE_METRIC = { score: 50, confidence: 5 };
 const BASELINE_SNAPSHOT = {
@@ -59,6 +59,12 @@ const BASELINE_SNAPSHOT = {
     consciousness: BASELINE_METRIC,
     energy: { score: 25, confidence: 5 },
   },
+  psychology: {
+    primaryThemes: ['self-inquiry'],
+    secondaryThemes: [],
+    blockages: ['early mental noise & self-reflection'],
+    confidence: 5,
+  },
 };
 
 const CHAKRA_NODE_LAYOUT = [
@@ -92,10 +98,17 @@ function formatAsOf(iso) {
   }
 }
 
-export function UniversalEnergyCard({ chakras, focusChakraId, onHealChakra }) {
+export function UniversalEnergyCard({ chakras, focusChakraId, psychology, overallConfidence, onHealChakra }) {
   const [selectedChakraId, setSelectedChakraId] = useState(null);
   const focusDef = focusChakraId ? CHAKRA_DEFINITIONS[focusChakraId] : null;
   const focusMetric = focusChakraId ? chakras?.[focusChakraId] : null;
+  const blockText =
+    psychology?.blockages?.[0] ||
+    psychology?.primaryThemes?.[0] ||
+    'Early mental noise & self-reflection';
+  const blockConf = psychology?.confidence ?? overallConfidence ?? 5;
+  const chakraConf = focusMetric?.confidence ?? overallConfidence ?? 5;
+  const isLowConf = Math.min(blockConf, chakraConf) < 40;
 
   const selectedDef = selectedChakraId ? CHAKRA_DEFINITIONS[selectedChakraId] : null;
   const selectedMetric = selectedChakraId ? chakras?.[selectedChakraId] : null;
@@ -228,6 +241,36 @@ export function UniversalEnergyCard({ chakras, focusChakraId, onHealChakra }) {
           {focusDef ? 'Tap the glowing chakra to begin' : 'UNIVERSAL ENERGY'}
         </p>
       </div>
+
+      {focusDef && (
+        <div className="w-full max-w-[min(600px,46dvh*1.33)] rounded-2xl bg-white/[0.03] border border-white/10 px-3.5 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+          <div className="flex flex-col gap-1 min-w-0">
+            <div className="flex items-center gap-2 flex-wrap">
+              <span
+                className="w-2 h-2 rounded-full shrink-0"
+                style={{ backgroundColor: focusDef.glowColor }}
+              />
+              <span className="font-semibold text-white">
+                {focusDef.name} ({focusMetric?.score ?? 50}%)
+              </span>
+              <span className="text-[10px] px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-200 border border-amber-400/25">
+                {isLowConf ? `Lowest confidence · ${Math.min(chakraConf, blockConf)}%` : `${chakraConf}% confidence`}
+              </span>
+            </div>
+            <p className="text-[11px] text-white/70 truncate">
+              <span className="text-purple-300 font-medium">Psychological block:</span>{' '}
+              <span className="capitalize">{blockText}</span>
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => onHealChakra(focusChakraId)}
+            className="shrink-0 px-3 py-1.5 rounded-full bg-purple-600/80 hover:bg-purple-500 text-white text-[11px] font-bold tracking-wide cursor-pointer transition-colors"
+          >
+            Heal {focusDef.name.replace(' Chakra', '')} →
+          </button>
+        </div>
+      )}
 
       {selectedDef && (
         <div className="w-full rounded-2xl bg-black/50 border border-white/15 p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs">
@@ -532,7 +575,7 @@ export default function SoulMatrixPage() {
 
   const rawSnapshot = latestQuery.data?.snapshot ?? null;
   const snapshot = rawSnapshot ?? BASELINE_SNAPSHOT;
-  const recommendedChakra = useMemo(() => pickFocusChakra(snapshot), [snapshot]);
+  const recommendedChakra = useMemo(() => pickEarlyFocusChakra(snapshot), [snapshot]);
 
   const statusPill = (() => {
     if (isAnalyzing && !pollExpired) {
@@ -652,6 +695,8 @@ export default function SoulMatrixPage() {
                         <UniversalEnergyCard
                           chakras={snapshot.chakras}
                           focusChakraId={recommendedChakra}
+                          psychology={snapshot.psychology}
+                          overallConfidence={snapshot.overallConfidence}
                           onHealChakra={(chakraId) => navigate(`/healing?chakra=${chakraId}`)}
                         />
                       ) : (

@@ -8,6 +8,29 @@ export function pickFocusChakra(
 }
 
 /**
+ * Always picks one focus chakra for early/low-confidence dashboards:
+ * uses `pickFocusChakra` when confident evidence exists, otherwise picks
+ * the lowest-scoring chakra (defaulting to 'heart' when all scores match).
+ */
+export function pickEarlyFocusChakra(
+  snapshot: TelemetryLatestResponse | null | undefined
+): ChakraId {
+  const confident = pickFocusChakra(snapshot);
+  if (confident) return confident;
+  if (!snapshot?.chakras) return 'heart';
+
+  const ranked = CHAKRA_IDS.map((id) => ({
+    id,
+    score: snapshot.chakras[id]?.score ?? 50,
+  })).sort((a, b) => a.score - b.score);
+
+  const first = ranked[0];
+  const last = ranked[ranked.length - 1];
+  if (!first || (last && first.score === last.score)) return 'heart';
+  return first.id;
+}
+
+/**
  * Selects the weakest confident chakra from the latest telemetry snapshot,
  * falling back to 'heart' when no confident weak chakra or snapshot exists.
  */
