@@ -40,24 +40,6 @@ export default function InterfaceSplashScreen({ onFinish }) {
     >
       <div
         style={{
-          position: 'absolute',
-          top: 'max(28px, env(safe-area-inset-top, 28px))',
-          left: 0,
-          right: 0,
-          textAlign: 'center',
-          fontFamily: 'Poppins, Inter, system-ui, sans-serif',
-          fontSize: 12,
-          fontWeight: 600,
-          letterSpacing: '0.28em',
-          textTransform: 'uppercase',
-          color: 'rgba(255, 255, 255, 0.8)',
-        }}
-      >
-        STAGE 1
-      </div>
-
-      <div
-        style={{
           display: 'flex',
           flexDirection: 'column',
           alignItems: 'center',
@@ -65,71 +47,67 @@ export default function InterfaceSplashScreen({ onFinish }) {
           gap: 18,
         }}
       >
-        {/* Spiritualise AI Icon: white circulating halo + AI + fading smile */}
+        <div
+          style={{
+            fontFamily: 'Poppins, Inter, system-ui, sans-serif',
+            fontSize: 12,
+            fontWeight: 600,
+            letterSpacing: '0.28em',
+            textTransform: 'uppercase',
+            color: 'rgba(255, 255, 255, 0.82)',
+          }}
+        >
+          STAGE 1
+        </div>
+
+        {/* Original /splash_logo.png proportions with white circulating halo & fading smile */}
         <div
           style={{
             position: 'relative',
-            width: 140,
-            height: 120,
-            display: 'flex',
-            flexDirection: 'column',
-            alignItems: 'center',
-            justifyContent: 'center',
+            width: 'clamp(165px, 28vh, 230px)',
           }}
         >
+          {/* AI middle section in original aspect ratio */}
+          <img
+            src="/splash_logo.png"
+            alt="Spiritualise AI"
+            style={{
+              width: '100%',
+              height: 'auto',
+              display: 'block',
+              clipPath: 'inset(31% 0% 27% 0%)',
+            }}
+          />
+
+          {/* White circulating halo matching Kaal Quant's orbital tilt */}
           <span
             className="navbar-halo-plane"
             style={{
-              width: '74%',
-              height: '74%',
-              left: '13%',
-              top: '-18%',
+              width: '80%',
+              height: '72%',
+              left: '10%',
+              top: '-21%',
             }}
             aria-hidden="true"
           >
             <span className="spiritual-halo-ring" />
           </span>
 
-          <span
-            style={{
-              fontFamily: 'Poppins, Inter, system-ui, sans-serif',
-              fontSize: 64,
-              fontWeight: 500,
-              letterSpacing: '0.04em',
-              color: '#ffffff',
-              lineHeight: 1,
-              marginTop: 14,
-              textShadow: '0 0 18px rgba(255, 255, 255, 0.25)',
-            }}
-          >
-            AI
-          </span>
-
-          <svg
-            width="92"
-            height="24"
-            viewBox="0 0 92 24"
+          {/* Original smile arc with smooth fading effect */}
+          <img
+            src="/splash_logo.png"
+            alt=""
             aria-hidden="true"
             style={{
-              marginTop: 2,
+              position: 'absolute',
+              inset: 0,
+              width: '100%',
+              height: 'auto',
+              display: 'block',
+              clipPath: 'inset(73% 0% 0% 0%)',
               animation: 'smile-fade-pulse 2.2s ease-in-out infinite',
             }}
-          >
-            <path
-              d="M 8 5 Q 46 24 84 5"
-              fill="none"
-              stroke="#ffffff"
-              strokeWidth="2.8"
-              strokeLinecap="round"
-            />
-            <path
-              d="M 5 7 L 11 3 M 81 3 L 87 7"
-              fill="none"
-              stroke="#ffffff"
-              strokeWidth="2"
-              strokeLinecap="round"
-            />
-          </svg>
+          />
         </div>
 
         <span
