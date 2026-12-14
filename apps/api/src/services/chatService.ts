@@ -15,7 +15,7 @@ import {
   type SaiStage,
 } from '../ai/stage/stateMachine.js';
 import type { AppEnv } from '../config/env.js';
-import { STAGE_MAX_TOKENS } from '../config/limits.js';
+import { BODY_LIMITS } from '../config/limits.js';
 import { mockStore, type MockMessage, type MockSession } from '../db/mockStore.js';
 import { createUserClient, getServiceClient } from '../db/supabase.js';
 import { enqueueJob } from '../jobs/queue.js';
@@ -636,7 +636,6 @@ export async function handleChatStream(
 
     const activePromptVersion = session.kind === 'twin' ? TWIN_PROMPT_VERSION : SAI_PROMPT_VERSION;
 
-    const maxTokens = STAGE_MAX_TOKENS[activeStage] ?? STAGE_MAX_TOKENS.exploration;
     let fullText = '';
     let usage = { in: 0, out: 0 };
 
@@ -653,7 +652,6 @@ export async function handleChatStream(
       } else for await (const chunk of deepseek.stream({
         messages,
         temperature: 0.7,
-        maxTokens: session.kind === 'twin' ? 1400 : maxTokens,
         signal: upstreamController.signal,
       })) {
         if (aborted) break;
@@ -872,7 +870,6 @@ export async function handleChatRegenerate(
       for await (const chunk of deepseek.stream({
         messages,
         temperature: 0.7,
-        maxTokens: STAGE_MAX_TOKENS[session.stage] ?? STAGE_MAX_TOKENS.exploration,
         signal: upstreamController.signal,
       })) {
         if (aborted) break;

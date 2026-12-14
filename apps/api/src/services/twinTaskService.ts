@@ -75,7 +75,7 @@ export async function runTwinTask(input: {
     if (!input.signal?.aborted) report('generation', 'Still generating your answer and files with DeepSeek');
   }, 15_000);
   const result = await (async () => {
-    try { return await input.client.json({ messages, schema: TwinTaskOutputSchema, maxTokens: 7000, retries: 1, thinking: false, signal: input.signal, temperature: 0.3 }); }
+    try { return await input.client.json({ messages, schema: TwinTaskOutputSchema, retries: 1, thinking: false, signal: input.signal, temperature: 0.3 }); }
     finally { clearInterval(heartbeat); }
   })();
   complete('generation', 'Generated response and file contents with DeepSeek');

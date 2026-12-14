@@ -11,7 +11,7 @@ export interface ChatMessageInput {
 export interface StreamOptions {
   messages: ChatMessageInput[];
   temperature?: number;
-  maxTokens: number;
+  maxTokens?: number;
   signal?: AbortSignal;
   thinking?: boolean;
 }
@@ -24,7 +24,7 @@ export interface JsonOptions<T> {
   messages: ChatMessageInput[];
   schema: ZodSchema<T, ZodTypeDef, unknown>;
   temperature?: number;
-  maxTokens: number;
+  maxTokens?: number;
   retries?: number;
   thinking?: boolean;
   signal?: AbortSignal;
@@ -235,7 +235,7 @@ export function createDeepSeekClient(
           model: env.DEEPSEEK_MODEL,
           messages: options.messages,
           temperature: options.temperature ?? 0.7,
-          max_tokens: options.maxTokens,
+          ...(options.maxTokens !== undefined ? { max_tokens: options.maxTokens } : {}),
           stream: true,
           stream_options: { include_usage: true },
           thinking: { type: thinkingEnabled ? 'enabled' : 'disabled' },
@@ -324,7 +324,7 @@ export function createDeepSeekClient(
             model: env.DEEPSEEK_MODEL,
             messages: workingMessages,
             temperature: options.temperature ?? 0.2,
-            max_tokens: options.maxTokens,
+            ...(options.maxTokens !== undefined ? { max_tokens: options.maxTokens } : {}),
             stream: false,
             response_format: { type: 'json_object' },
             thinking: { type: thinkingEnabled ? 'enabled' : 'disabled' },

@@ -189,7 +189,6 @@ export async function analyzeSessionTranscript(
     messages,
     schema: z.preprocess(sanitizeTelemetryCandidate, TelemetryOutputSchema),
     temperature: 0.2,
-    maxTokens: 5000,
     retries: 1,
     thinking: env.DEEPSEEK_ANALYSIS_THINKING === 'enabled',
   });
