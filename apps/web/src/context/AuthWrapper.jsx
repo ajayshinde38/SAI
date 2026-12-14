@@ -1,5 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { UserButton, useAuth, useClerk, useUser } from '@clerk/react';
+import { AuthenticateWithRedirectCallback, UserButton, useAuth, useClerk, useUser } from '@clerk/react';
 import { useQueryClient } from '@tanstack/react-query';
 import { LogIn, X } from 'lucide-react';
 import { CLERK_APPEARANCE } from '../config/clerkAppearance';
@@ -26,6 +26,7 @@ const AuthContext = createContext({
   refreshProfile: async () => null,
   signOut: async () => {},
   openAuthModal: () => {},
+  signInWithGoogle: async () => {},
 });
 
 function toAppUserFromClerk(clerkUser, profile) {
@@ -72,7 +73,8 @@ function ClerkAuthProvider({ children }) {
   const queryClient = useQueryClient();
   const { isLoaded, isSignedIn, userId, getToken, signOut: clerkSignOut } = useAuth();
   const { user: clerkUser } = useUser();
-  const { openSignIn, openSignUp } = useClerk();
+  const clerk = useClerk();
+  const { openSignIn, openSignUp } = clerk;
 
   const [profile, setProfile] = useState(null);
   const [consents, setConsents] = useState({});
@@ -137,6 +139,22 @@ function ClerkAuthProvider({ children }) {
     [openSignIn, openSignUp]
   );
 
+  const signInWithGoogle = useCallback(async () => {
+    try {
+      if (clerk?.client?.signIn?.authenticateWithRedirect) {
+        await clerk.client.signIn.authenticateWithRedirect({
+          strategy: 'oauth_google',
+          redirectUrl: '/sso-callback',
+          redirectUrlComplete: '/register',
+        });
+        return;
+      }
+    } catch {
+      // Fall back to Clerk sign-up modal if direct OAuth redirect is unavailable.
+    }
+    openSignUp({ appearance: CLERK_APPEARANCE });
+  }, [clerk, openSignUp]);
+
   const appUser = isSignedIn ? toAppUserFromClerk(clerkUser, profile) : null;
 
   return (
@@ -151,6 +169,7 @@ function ClerkAuthProvider({ children }) {
         refreshProfile,
         signOut,
         openAuthModal,
+        signInWithGoogle,
       }}
     >
       {children}
@@ -279,6 +298,7 @@ function LocalFallbackAuthProvider({ children }) {
         refreshProfile,
         signOut,
         openAuthModal: (mode = 'signin') => setModalMode(mode),
+        signInWithGoogle: async () => setModalMode('signup'),
       }}
     >
       {children}
@@ -366,6 +386,18 @@ export function AuthProvider({ children }) {
 
 export function useAppAuth() {
   return useContext(AuthContext);
+}
+
+export function SsoCallbackHandler() {
+  if (!isClerkAuthConfigured) {
+    return null;
+  }
+  return (
+    <AuthenticateWithRedirectCallback
+      signInFallbackRedirectUrl="/register"
+      signUpFallbackRedirectUrl="/register"
+    />
+  );
 }
 
 export function AppSignInButton({ children }) {

@@ -10,6 +10,7 @@ import Navbar from './components/Navbar';
 import ProtectedRoute from './components/ProtectedRoute';
 import SplashScreen from './components/SplashScreen';
 import { AmbientProvider } from './context/AmbientContext';
+import { SsoCallbackHandler } from './context/AuthWrapper';
 import DigitalTwinPage from './pages/DigitalTwinPage';
 import HealMePage from './pages/HealMePage';
 import HealingPage from './pages/HealingPage';
@@ -33,6 +34,7 @@ function AppRoutes() {
         <Route path="/scan" element={<Navigate to="/soul-matrix" replace />} />
         <Route path="/aura" element={<Navigate to="/soul-matrix" replace />} />
         <Route path="/register" element={<RegisterPage />} />
+        <Route path="/sso-callback" element={<SsoCallbackHandler />} />
         <Route
           path="/settings"
           element={
