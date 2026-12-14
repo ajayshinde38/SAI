@@ -14,7 +14,7 @@ export default function InterfaceSplashScreen({ onFinish }) {
       setTimeout(() => {
         onFinishRef.current?.();
       }, 350);
-    }, 2200);
+    }, 3000);
     return () => clearTimeout(t1);
   }, []);
 
@@ -59,6 +59,23 @@ export default function InterfaceSplashScreen({ onFinish }) {
         >
           STAGE 1
         </div>
+
+        <p
+          style={{
+            margin: '-6px 0 4px',
+            textAlign: 'center',
+            fontFamily: "'Cormorant Garamond', 'Poppins', Georgia, cursive, serif",
+            fontStyle: 'italic',
+            fontSize: 14,
+            fontWeight: 600,
+            letterSpacing: '0.22em',
+            textTransform: 'uppercase',
+            color: '#ffffff',
+            textShadow: '0 0 12px rgba(255, 255, 255, 0.22)',
+          }}
+        >
+          THOUGHT REALISATION
+        </p>
 
         {/* Original /splash_logo.png proportions with white circulating halo & fading smile */}
         <div
