@@ -82,6 +82,31 @@ export default function ConsciousnessDiagram() {
         </div>
       ))}
 
+      {/* 4b. Crisp white vector Earth + Gravity down-arrows directly under TIME hourglass */}
+      <svg
+        viewBox="0 0 48 44"
+        aria-hidden="true"
+        style={{
+          position: 'absolute',
+          left: '16%',
+          top: '83.5%',
+          width: '4.5%',
+          height: 'auto',
+          transform: 'translateX(-50%)',
+          opacity: 0,
+          animation: 'movie-stage-fade 0.5s cubic-bezier(0.22, 1, 0.36, 1) 1.35s forwards',
+          filter: 'drop-shadow(0 0 4px rgba(255, 255, 255, 0.35))',
+        }}
+      >
+        {/* 3 downward gravity arrows */}
+        <path d="M12 3v14m0 0l-3.5-3.5M12 17l3.5-3.5" stroke="#ffffff" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" fill="none" />
+        <path d="M24 7v14m0 0l-3.5-3.5M24 21l3.5-3.5" stroke="#ffffff" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" fill="none" />
+        <path d="M36 3v14m0 0l-3.5-3.5M36 17l3.5-3.5" stroke="#ffffff" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" fill="none" />
+        {/* Earth horizon arc below arrows */}
+        <path d="M6 34a22 22 0 0 1 36 0" stroke="#ffffff" strokeWidth="2.2" strokeLinecap="round" fill="none" />
+        <path d="M14 35c3-2.5 7-3 10-1.5s6 1.5 10-.5" stroke="#ffffff" strokeWidth="1.5" strokeLinecap="round" fill="none" opacity="0.85" />
+      </svg>
+
       {/* 7. Subtle underline */}
       <div
         aria-hidden="true"
