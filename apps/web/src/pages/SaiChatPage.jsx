@@ -42,7 +42,7 @@ const LOCAL_SAI_GREETING =
   'Namaste 🙏 I am SAI (Spiritualize AI)— here to enrich your personal "i" — Insights as you move from Point A to Point B.';
 
 const TWIN_GREETING =
-  "Hello! I'm your Digital Twin. Ask me anything — I can create files, write code, analyze data, and more.";
+  "Hello! I'm your Digital Twin — here to replicate your work consciousness and incorporate your qualitative insights into quantitative work — so that you have more mental space and time.";
 
 const MAX_MESSAGE_CHARS = 4000;
 
@@ -417,8 +417,10 @@ export default function SaiChatPage({ initialMode }) {
     };
     setThreadMessages(targetMode, (prev) => [
       ...prev,
-      { id: streamingMsgId, role: 'assistant', content: '', status: 'complete',
-        ...(isTask ? { execution: { id: streamingMsgId, startedAt: Date.now(), state: 'running', events: [] } } : {}) },
+      {
+        id: streamingMsgId, role: 'assistant', content: '', status: 'complete',
+        ...(isTask ? { execution: { id: streamingMsgId, startedAt: Date.now(), state: 'running', events: [] } } : {})
+      },
     ]);
 
     let activeSid = threads[targetMode].sessionId;
@@ -1112,8 +1114,8 @@ export default function SaiChatPage({ initialMode }) {
               onClick={() => {
                 const isTwinConfigured = Boolean(
                   twinState?.twin?.soulCard?.unlocked ||
-                    twinState?.twin?.avatarUrl ||
-                    twinAvatarUrl
+                  twinState?.twin?.avatarUrl ||
+                  twinAvatarUrl
                 );
                 if (!isTwinMode && !isTwinConfigured) {
                   navigate('/digital-twin');
@@ -1137,13 +1139,13 @@ export default function SaiChatPage({ initialMode }) {
               </span>
               <span className="chat-mode-toggle-slot">
                 <span style={{
-                    width: 26,
-                    height: 26,
-                    display: 'block',
-                    opacity: isTwinMode ? 1 : 0.48,
-                    transform: isTwinMode ? 'scale(1.06)' : 'scale(0.88)',
-                    transition: 'opacity 0.3s ease, transform 0.3s ease',
-                  }}>
+                  width: 26,
+                  height: 26,
+                  display: 'block',
+                  opacity: isTwinMode ? 1 : 0.48,
+                  transform: isTwinMode ? 'scale(1.06)' : 'scale(0.88)',
+                  transition: 'opacity 0.3s ease, transform 0.3s ease',
+                }}>
                   <MatrixTwinAvatar avatarUrl={twinAvatarUrl} alt="Digital Twin"
                     filterMode={twinState?.profile?.filter || 'dramatic'}
                     auraIntensity={twinState?.profile?.auraIntensity ?? 85}
@@ -1158,104 +1160,104 @@ export default function SaiChatPage({ initialMode }) {
                 className="shrink-0 w-10 h-10 rounded-full border border-purple-300/25 bg-black/25 text-purple-100 hover:bg-purple-500/20 flex items-center justify-center cursor-pointer disabled:opacity-40">
                 <Paperclip size={20} />
               </button>
-                <input ref={attachmentInputRef} aria-label="Choose attachment"
-                  type="file"
-                  accept=".txt,.md,.csv,.json,.js,.ts,.py,.html,.css,.sql"
-                  disabled={isStreaming}
-                  style={{ display: 'none' }}
-                  onChange={async (event) => {
-                    const file = event.target.files?.[0];
-                    event.target.value = '';
-                    if (!file) return;
-                    if (file.size > 24_000 || file.name.length > 100) {
-                      setChatError('Use a text file up to 24 KB with a filename under 100 characters.');
-                      return;
-                    }
-                    try {
-                      const content = await file.text();
-                      if (!content.trim()) throw new Error('The file is empty.');
-                      setAttachment({ name: file.name, content });
-                    } catch (err) {
-                      setChatError(err.message || 'Could not read file.');
-                    }
-                  }}
-                />
+              <input ref={attachmentInputRef} aria-label="Choose attachment"
+                type="file"
+                accept=".txt,.md,.csv,.json,.js,.ts,.py,.html,.css,.sql"
+                disabled={isStreaming}
+                style={{ display: 'none' }}
+                onChange={async (event) => {
+                  const file = event.target.files?.[0];
+                  event.target.value = '';
+                  if (!file) return;
+                  if (file.size > 24_000 || file.name.length > 100) {
+                    setChatError('Use a text file up to 24 KB with a filename under 100 characters.');
+                    return;
+                  }
+                  try {
+                    const content = await file.text();
+                    if (!content.trim()) throw new Error('The file is empty.');
+                    setAttachment({ name: file.name, content });
+                  } catch (err) {
+                    setChatError(err.message || 'Could not read file.');
+                  }
+                }}
+              />
             </>}
             <form className="input-capsule" onSubmit={handleSend} style={{ flex: 1, minWidth: 0 }}>
-            <textarea
-              rows={1}
-              className="input-field"
-              placeholder={
-                isStreaming
-                  ? isTwinMode
-                    ? 'Digital Twin is working...'
-                    : 'SAI is reflecting...'
-                  : isTwinMode
-                    ? 'Ask your Digital Twin anything...'
-                    : 'Share what is on your mind...'
-              }
-              value={inputText}
-              maxLength={MAX_MESSAGE_CHARS}
-              disabled={isStreaming}
-              onKeyDown={handleKeyDown}
-              onChange={(e) => setInputText(e.target.value)}
-              style={{ resize: 'none', paddingTop: 10, paddingBottom: 10 }}
-            />
-
-            {inputText.length >= 3500 && (
-              <span
-                style={{
-                  fontSize: 10,
-                  color: inputText.length >= MAX_MESSAGE_CHARS ? '#f87171' : '#9ca3af',
-                  marginRight: 6,
-                }}
-              >
-                {inputText.length}/{MAX_MESSAGE_CHARS}
-              </span>
-            )}
-
-            {speechSupported && (
-              <button
-                type="button"
-                className="mic-btn"
-                aria-label="Voice input"
-                onClick={handleToggleVoice}
-                disabled={isStreaming}
-                style={
-                  listening
-                    ? {
-                      color: '#ef4444',
-                      backgroundColor: 'rgba(239, 68, 68, 0.15)',
-                      borderRadius: '18px',
-                    }
-                    : {}
+              <textarea
+                rows={1}
+                className="input-field"
+                placeholder={
+                  isStreaming
+                    ? isTwinMode
+                      ? 'Digital Twin is working...'
+                      : 'SAI is reflecting...'
+                    : isTwinMode
+                      ? 'Ask your Digital Twin anything...'
+                      : 'Share what is on your mind...'
                 }
-              >
-                <Mic size={20} />
-              </button>
-            )}
+                value={inputText}
+                maxLength={MAX_MESSAGE_CHARS}
+                disabled={isStreaming}
+                onKeyDown={handleKeyDown}
+                onChange={(e) => setInputText(e.target.value)}
+                style={{ resize: 'none', paddingTop: 10, paddingBottom: 10 }}
+              />
 
-            {isStreaming ? (
-              <button
-                type="button"
-                className="send-btn active"
-                onClick={handleStop}
-                title="Stop generating"
-                aria-label="Stop generating"
-              >
-                <Square size={14} />
-              </button>
-            ) : (
-              <button
-                type="submit"
-                className={`send-btn ${inputText.trim() ? 'active' : 'disabled'}`}
-                disabled={!inputText.trim()}
-                title="Send Message"
-                aria-label="Send Message"
-              >
-                <Send size={16} />
-              </button>
-            )}
+              {inputText.length >= 3500 && (
+                <span
+                  style={{
+                    fontSize: 10,
+                    color: inputText.length >= MAX_MESSAGE_CHARS ? '#f87171' : '#9ca3af',
+                    marginRight: 6,
+                  }}
+                >
+                  {inputText.length}/{MAX_MESSAGE_CHARS}
+                </span>
+              )}
+
+              {speechSupported && (
+                <button
+                  type="button"
+                  className="mic-btn"
+                  aria-label="Voice input"
+                  onClick={handleToggleVoice}
+                  disabled={isStreaming}
+                  style={
+                    listening
+                      ? {
+                        color: '#ef4444',
+                        backgroundColor: 'rgba(239, 68, 68, 0.15)',
+                        borderRadius: '18px',
+                      }
+                      : {}
+                  }
+                >
+                  <Mic size={20} />
+                </button>
+              )}
+
+              {isStreaming ? (
+                <button
+                  type="button"
+                  className="send-btn active"
+                  onClick={handleStop}
+                  title="Stop generating"
+                  aria-label="Stop generating"
+                >
+                  <Square size={14} />
+                </button>
+              ) : (
+                <button
+                  type="submit"
+                  className={`send-btn ${inputText.trim() ? 'active' : 'disabled'}`}
+                  disabled={!inputText.trim()}
+                  title="Send Message"
+                  aria-label="Send Message"
+                >
+                  <Send size={16} />
+                </button>
+              )}
             </form>
           </div>
 
