@@ -49,32 +49,51 @@ export default function InterfaceSplashScreen({ onFinish }) {
       >
         <div
           style={{
-            fontFamily: 'Poppins, Inter, system-ui, sans-serif',
-            fontSize: 12,
-            fontWeight: 600,
-            letterSpacing: '0.28em',
-            textTransform: 'uppercase',
-            color: 'rgba(255, 255, 255, 0.82)',
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            gap: 6,
+            marginBottom: 4,
           }}
         >
-          STAGE 1
-        </div>
+          <span
+            style={{
+              fontFamily: 'Poppins, Inter, system-ui, sans-serif',
+              fontSize: 10.5,
+              fontWeight: 600,
+              letterSpacing: '0.36em',
+              textTransform: 'uppercase',
+              color: 'rgba(255, 255, 255, 0.62)',
+            }}
+          >
+            STAGE 1
+          </span>
 
-        <p
-          style={{
-            margin: '-6px 0 4px',
-            textAlign: 'center',
-            fontFamily: 'Poppins, Inter, system-ui, sans-serif',
-            fontStyle: 'italic',
-            fontSize: 13,
-            fontWeight: 500,
-            letterSpacing: '0.06em',
-            color: 'rgba(255, 255, 255, 0.92)',
-            textShadow: '0 0 12px rgba(255, 255, 255, 0.22)',
-          }}
-        >
-          Thought Realisation
-        </p>
+          <span
+            aria-hidden="true"
+            style={{
+              width: 28,
+              height: 1,
+              background: 'linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.42), transparent)',
+            }}
+          />
+
+          <p
+            style={{
+              margin: 0,
+              textAlign: 'center',
+              fontFamily: 'Poppins, Inter, system-ui, sans-serif',
+              fontStyle: 'italic',
+              fontSize: 15,
+              fontWeight: 400,
+              letterSpacing: '0.08em',
+              color: 'rgba(255, 255, 255, 0.94)',
+              textShadow: '0 0 14px rgba(255, 255, 255, 0.24)',
+            }}
+          >
+            Thought Realisation
+          </p>
+        </div>
 
         {/* Original /splash_logo.png proportions with white circulating halo & fading smile */}
         <div
