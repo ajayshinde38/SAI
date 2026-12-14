@@ -56,7 +56,7 @@ export default function SplashScreen({ onFinish }) {
             position: 'relative',
           }}
         >
-          <KaalQuantLogo size={148} subtitle="Consciousness Computing via Spiritual AI" />
+          <KaalQuantLogo size={188} subtitle="Consciousness Computing via Spiritual AI" />
         </div>
       </UniverseConstellationBg>
     </div>
