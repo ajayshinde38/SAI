@@ -29,24 +29,23 @@ export default function TwinCosmosBackground({ active, animate = true }) {
 
     const buildNetwork = () => {
       const area = width * height;
-      const count = Math.max(36, Math.min(72, Math.round(area / 22000)));
+      const count = Math.max(26, Math.min(48, Math.round(area / 36000)));
       neurons = Array.from({ length: count }, (_, idx) => {
         const angle = rng() * Math.PI * 2;
-        const speed = 0.08 + rng() * 0.14;
+        const speed = 0.02 + rng() * 0.035;
         return {
           id: idx,
-          x: (0.04 + rng() * 0.92) * width,
-          y: (0.05 + rng() * 0.9) * height,
+          x: (0.05 + rng() * 0.9) * width,
+          y: (0.06 + rng() * 0.88) * height,
           vx: Math.cos(angle) * speed,
           vy: Math.sin(angle) * speed,
-          radius: 1.8 + rng() * 2.2,
-          glow: rng() * 0.35,
+          radius: 0.85 + rng() * 1.0,
+          glow: rng() * 0.12,
           isViolet: idx % 3 === 0,
-          isGold: idx % 7 === 0,
         };
       });
 
-      const maxDist = Math.min(230, Math.max(145, Math.hypot(width, height) * 0.16));
+      const maxDist = Math.min(195, Math.max(130, Math.hypot(width, height) * 0.14));
       edges = [];
       for (let i = 0; i < neurons.length; i++) {
         let connections = 0;
@@ -54,11 +53,11 @@ export default function TwinCosmosBackground({ active, animate = true }) {
           const dx = neurons[j].x - neurons[i].x;
           const dy = neurons[j].y - neurons[i].y;
           const dist = Math.hypot(dx, dy);
-          if (dist < maxDist && connections < 4) {
+          if (dist < maxDist && connections < 3) {
             edges.push({
               a: i,
               b: j,
-              curve: (rng() - 0.5) * 28,
+              curve: (rng() - 0.5) * 18,
             });
             connections++;
           }
@@ -66,12 +65,12 @@ export default function TwinCosmosBackground({ active, animate = true }) {
       }
 
       pulses = [];
-      for (let k = 0; k < Math.min(10, edges.length); k++) {
+      for (let k = 0; k < Math.min(3, edges.length); k++) {
         const edgeIdx = Math.floor(rng() * edges.length);
         pulses.push({
           edgeIdx,
           t: rng(),
-          speed: 0.0045 + rng() * 0.0055,
+          speed: 0.002 + rng() * 0.0022,
           forward: rng() > 0.5,
         });
       }
@@ -89,7 +88,7 @@ export default function TwinCosmosBackground({ active, animate = true }) {
     };
 
     const spawnPulseFrom = (neuronIdx) => {
-      if (pulses.length > 18) return;
+      if (pulses.length >= 4) return;
       const candidates = [];
       for (let i = 0; i < edges.length; i++) {
         if (edges[i].a === neuronIdx || edges[i].b === neuronIdx) {
@@ -102,7 +101,7 @@ export default function TwinCosmosBackground({ active, animate = true }) {
       pulses.push({
         edgeIdx,
         t: 0,
-        speed: 0.005 + Math.random() * 0.006,
+        speed: 0.0022 + Math.random() * 0.0022,
         forward: edge.a === neuronIdx,
       });
     };
@@ -127,7 +126,7 @@ export default function TwinCosmosBackground({ active, animate = true }) {
         }
       }
 
-      // Draw synaptic connections (axons & dendrites)
+      // Draw delicate cosmic synaptic connections
       for (const edge of edges) {
         const a = neurons[edge.a];
         const b = neurons[edge.b];
@@ -140,22 +139,22 @@ export default function TwinCosmosBackground({ active, animate = true }) {
         const cy = my + (dx / len) * edge.curve;
 
         const enlightenment = Math.max(a.glow, b.glow);
-        const alpha = 0.09 + enlightenment * 0.24;
+        const alpha = 0.04 + enlightenment * 0.09;
 
         const grad = ctx.createLinearGradient(a.x, a.y, b.x, b.y);
-        grad.addColorStop(0, `rgba(168, 85, 247, ${alpha})`);
-        grad.addColorStop(0.5, `rgba(56, 189, 248, ${alpha * 1.15})`);
-        grad.addColorStop(1, `rgba(168, 85, 247, ${alpha})`);
+        grad.addColorStop(0, `rgba(196, 181, 253, ${alpha})`);
+        grad.addColorStop(0.5, `rgba(165, 243, 252, ${alpha * 1.1})`);
+        grad.addColorStop(1, `rgba(196, 181, 253, ${alpha})`);
 
         ctx.beginPath();
         ctx.moveTo(a.x, a.y);
         ctx.quadraticCurveTo(cx, cy, b.x, b.y);
         ctx.strokeStyle = grad;
-        ctx.lineWidth = 0.8 + enlightenment * 0.9;
+        ctx.lineWidth = 0.5 + enlightenment * 0.35;
         ctx.stroke();
       }
 
-      // Draw & advance neuron enlightenment pulses along connections
+      // Draw & advance subtle enlightenment pulses along connections
       for (let i = pulses.length - 1; i >= 0; i--) {
         const p = pulses[i];
         const edge = edges[p.edgeIdx];
@@ -183,41 +182,37 @@ export default function TwinCosmosBackground({ active, animate = true }) {
         const px = omt * omt * a.x + 2 * omt * t * cx + t * t * b.x;
         const py = omt * omt * a.y + 2 * omt * t * cy + t * t * b.y;
 
-        const pulseGrad = ctx.createRadialGradient(px, py, 0, px, py, 10);
-        pulseGrad.addColorStop(0, 'rgba(255, 255, 255, 0.95)');
-        pulseGrad.addColorStop(0.35, 'rgba(103, 232, 249, 0.72)');
-        pulseGrad.addColorStop(1, 'rgba(168, 85, 247, 0)');
+        const pulseGrad = ctx.createRadialGradient(px, py, 0, px, py, 5.5);
+        pulseGrad.addColorStop(0, 'rgba(255, 255, 255, 0.42)');
+        pulseGrad.addColorStop(0.45, 'rgba(165, 243, 252, 0.2)');
+        pulseGrad.addColorStop(1, 'rgba(192, 132, 252, 0)');
         ctx.beginPath();
-        ctx.arc(px, py, 10, 0, Math.PI * 2);
+        ctx.arc(px, py, 5.5, 0, Math.PI * 2);
         ctx.fillStyle = pulseGrad;
         ctx.fill();
 
         if (animate && p.t >= 1) {
           const targetIdx = p.forward ? edge.b : edge.a;
-          neurons[targetIdx].glow = 1;
+          neurons[targetIdx].glow = 0.45;
           pulses.splice(i, 1);
           spawnPulseFrom(targetIdx);
         }
       }
 
-      if (animate && pulses.length < 7 && edges.length > 0 && Math.random() < 0.04 * dt) {
+      if (animate && pulses.length < 2 && edges.length > 0 && Math.random() < 0.015 * dt) {
         const randomEdge = edges[Math.floor(Math.random() * edges.length)];
-        neurons[randomEdge.a].glow = Math.max(neurons[randomEdge.a].glow, 0.85);
+        neurons[randomEdge.a].glow = Math.max(neurons[randomEdge.a].glow, 0.35);
         spawnPulseFrom(randomEdge.a);
       }
 
-      // Draw neuron somas + enlightenment halos
+      // Draw pinpoint star-like neuron somas + whisper-soft enlightenment halos
       for (const n of neurons) {
-        const haloRadius = n.radius * (3.2 + n.glow * 4.8);
+        const haloRadius = n.radius * (2.4 + n.glow * 3.0);
         const halo = ctx.createRadialGradient(n.x, n.y, 0, n.x, n.y, haloRadius);
-        const coreColor = n.isGold
-          ? 'rgba(253, 224, 71, '
-          : n.isViolet
-            ? 'rgba(192, 132, 252, '
-            : 'rgba(103, 232, 249, ';
+        const coreColor = n.isViolet ? 'rgba(196, 181, 253, ' : 'rgba(165, 243, 252, ';
 
-        halo.addColorStop(0, `rgba(255, 255, 255, ${0.42 + n.glow * 0.55})`);
-        halo.addColorStop(0.35, `${coreColor}${0.22 + n.glow * 0.48})`);
+        halo.addColorStop(0, `rgba(255, 255, 255, ${0.18 + n.glow * 0.25})`);
+        halo.addColorStop(0.4, `${coreColor}${0.08 + n.glow * 0.18})`);
         halo.addColorStop(1, `${coreColor}0)`);
 
         ctx.beginPath();
@@ -226,8 +221,8 @@ export default function TwinCosmosBackground({ active, animate = true }) {
         ctx.fill();
 
         ctx.beginPath();
-        ctx.arc(n.x, n.y, n.radius * (1 + n.glow * 0.35), 0, Math.PI * 2);
-        ctx.fillStyle = `rgba(255, 255, 255, ${0.58 + n.glow * 0.42})`;
+        ctx.arc(n.x, n.y, n.radius * (1 + n.glow * 0.2), 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(255, 255, 255, ${0.28 + n.glow * 0.35})`;
         ctx.fill();
       }
 
