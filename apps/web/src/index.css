@@ -432,31 +432,31 @@ a {
 }
 
 .brand-mark-continuous .navbar-energy-bolt {
-  animation: kaal-bolt-pulse 1.6s ease-in-out infinite;
+  animation: kaal-bolt-15s 15s ease-in-out infinite;
 }
 
 .brand-mark-continuous .navbar-halo-ring {
-  animation: kaal-halo-clockwise 3.2s linear infinite;
+  animation: kaal-halo-15s 15s linear infinite;
 }
 
-@keyframes kaal-bolt-pulse {
-  0%, 100% {
+@keyframes kaal-bolt-15s {
+  0%, 7%, 100% {
     opacity: 1;
-    filter: drop-shadow(0 0 8px rgba(125, 211, 252, 0.85));
+    filter: drop-shadow(0 0 6px rgba(125, 211, 252, 0.55));
   }
-  45% {
-    opacity: 0.25;
-    filter: drop-shadow(0 0 2px rgba(125, 211, 252, 0.25));
+  2.5% {
+    opacity: 0.18;
+    filter: drop-shadow(0 0 2px rgba(125, 211, 252, 0.2));
   }
-  55% {
+  4.5% {
     opacity: 1;
-    filter: drop-shadow(0 0 14px rgba(186, 230, 253, 1));
+    filter: drop-shadow(0 0 12px rgba(186, 230, 253, 0.95));
   }
 }
 
-@keyframes kaal-halo-clockwise {
-  from { transform: rotateZ(0deg); }
-  to { transform: rotateZ(360deg); }
+@keyframes kaal-halo-15s {
+  0% { transform: rotateZ(0deg); }
+  12%, 100% { transform: rotateZ(360deg); }
 }
 
 @keyframes splash-load-sweep {

@@ -27,7 +27,7 @@ export default function SplashScreen({ onFinish }) {
   };
 
   useEffect(() => {
-    const t1 = setTimeout(() => dismiss(), 2100);
+    const t1 = setTimeout(() => dismiss(), 2400);
     return () => clearTimeout(t1);
   }, []);
 
@@ -53,31 +53,59 @@ export default function SplashScreen({ onFinish }) {
             alignItems: 'center',
             justifyContent: 'center',
             padding: '24px',
-            gap: 28,
+            position: 'relative',
           }}
         >
-          <KaalQuantLogo size={58} />
-
           <div
-            aria-label="Loading Kaal Quant"
             style={{
-              width: 180,
-              height: 2,
-              borderRadius: 999,
-              background: 'rgba(255, 255, 255, 0.12)',
-              overflow: 'hidden',
-              position: 'relative',
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              gap: 24,
             }}
           >
+            <KaalQuantLogo size={78} />
+
             <div
+              aria-label="Loading Kaal Quant"
               style={{
-                position: 'absolute',
-                inset: 0,
-                background: 'linear-gradient(90deg, transparent, #38bdf8, #a855f7, transparent)',
-                animation: 'splash-load-sweep 1.3s ease-in-out infinite',
+                width: 170,
+                height: 2,
+                borderRadius: 999,
+                background: 'rgba(255, 255, 255, 0.12)',
+                overflow: 'hidden',
+                position: 'relative',
               }}
-            />
+            >
+              <div
+                style={{
+                  position: 'absolute',
+                  inset: 0,
+                  background: 'linear-gradient(90deg, transparent, #38bdf8, #a855f7, transparent)',
+                  animation: 'splash-load-sweep 1.3s ease-in-out infinite',
+                }}
+              />
+            </div>
           </div>
+
+          <p
+            style={{
+              position: 'absolute',
+              bottom: 'max(22px, env(safe-area-inset-bottom, 22px))',
+              left: 0,
+              right: 0,
+              margin: 0,
+              textAlign: 'center',
+              fontFamily: 'Inter, system-ui, sans-serif',
+              fontSize: 11,
+              fontWeight: 500,
+              letterSpacing: '0.2em',
+              textTransform: 'uppercase',
+              color: 'rgba(186, 230, 253, 0.55)',
+            }}
+          >
+            Consciousness Computing via Spiritual AI
+          </p>
         </div>
       </UniverseConstellationBg>
     </div>

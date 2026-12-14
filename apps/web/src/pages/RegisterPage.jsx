@@ -184,227 +184,254 @@ export default function RegisterPage() {
           display: 'flex',
           flexDirection: 'column',
           alignItems: 'center',
-          justifyContent: 'center',
-          padding: '28px 16px',
-          gap: 22,
+          justifyContent: 'space-between',
+          padding: '28px 16px 20px',
+          gap: 18,
         }}
       >
-        <KaalQuantLogo size={48} compact />
-
-        <form
-          onSubmit={handleSubmit}
-          className="register-form-card"
+        <div
           style={{
+            flex: 1,
             width: '100%',
-            maxWidth: 520,
-            padding: '22px 24px',
-            borderRadius: 20,
-            border: '1px solid rgba(255, 255, 255, 0.12)',
-            background: 'rgba(6, 10, 20, 0.72)',
-            backdropFilter: 'blur(16px)',
-            WebkitBackdropFilter: 'blur(16px)',
             display: 'flex',
             flexDirection: 'column',
-            gap: 16,
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: 20,
           }}
         >
-          {/* 1. Clerk Sign-In / Account Status */}
-          <div
+          <KaalQuantLogo size={64} compact />
+
+          <form
+            onSubmit={handleSubmit}
+            className="register-form-card"
             style={{
-              paddingBottom: 14,
-              borderBottom: '1px solid rgba(255, 255, 255, 0.08)',
+              width: '100%',
+              maxWidth: 500,
+              padding: '22px 24px',
+              borderRadius: 20,
+              border: '1px solid rgba(255, 255, 255, 0.12)',
+              background: 'rgba(6, 10, 20, 0.72)',
+              backdropFilter: 'blur(16px)',
+              WebkitBackdropFilter: 'blur(16px)',
               display: 'flex',
               flexDirection: 'column',
-              gap: 10,
+              gap: 15,
             }}
           >
-            {isSignedIn ? (
-              <div className="register-verified-badge" style={{ margin: 0 }}>
-                ✓ Signed In: {user?.email || user?.fullName}
-              </div>
-            ) : (
-              <>
-                {!isClerkAuthActive && (
-                  <p style={{ fontSize: 12, color: '#fbbf24', margin: 0, textAlign: 'center' }}>
-                    Add <code>VITE_CLERK_PUBLISHABLE_KEY</code> to enable Clerk sign-in.
-                  </p>
-                )}
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+            {/* 1. Clerk Sign-In / Account Status */}
+            <div
+              style={{
+                paddingBottom: 12,
+                borderBottom: '1px solid rgba(255, 255, 255, 0.08)',
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                gap: 8,
+              }}
+            >
+              {isSignedIn ? (
+                <div className="register-verified-badge" style={{ margin: 0, width: '100%' }}>
+                  ✓ Signed In: {user?.email || user?.fullName}
+                </div>
+              ) : (
+                <>
+                  {!isClerkAuthActive && (
+                    <p style={{ fontSize: 12, color: '#fbbf24', margin: 0, textAlign: 'center' }}>
+                      Add <code>VITE_CLERK_PUBLISHABLE_KEY</code> to enable Clerk sign-in.
+                    </p>
+                  )}
                   <button
                     type="button"
                     className="register-primary-btn"
-                    style={{ flex: '1 1 180px', marginTop: 0 }}
+                    style={{ width: '100%', marginTop: 0 }}
                     onClick={() => openAuthModal('signup')}
                   >
-                    Create Account with Clerk
+                    Sign Up with Clerk
                   </button>
                   <button
                     type="button"
-                    className="register-secondary-btn"
-                    style={{ flex: '1 1 180px', marginTop: 0 }}
                     onClick={() => openAuthModal('signin')}
+                    style={{
+                      background: 'none',
+                      border: 'none',
+                      padding: '4px 8px',
+                      color: '#bae6fd',
+                      fontSize: 12.5,
+                      cursor: 'pointer',
+                      textDecoration: 'underline',
+                    }}
                   >
                     Already have an account? Sign In
                   </button>
+                </>
+              )}
+            </div>
+
+            {/* 2. Profile Fields */}
+            <div className="register-name-row">
+              <InputField
+                label="FIRST NAME"
+                value={form.firstName}
+                onChangeText={(v) => updateField('firstName', v)}
+                placeholder="Your first name"
+                error={errors.firstName}
+              />
+              <InputField
+                label="LAST NAME"
+                value={form.lastName}
+                onChangeText={(v) => updateField('lastName', v)}
+                placeholder="Optional"
+                error={errors.lastName}
+              />
+            </div>
+
+            <div
+              style={{
+                display: 'flex',
+                flexWrap: 'wrap',
+                gap: 12,
+                alignItems: 'flex-end',
+              }}
+            >
+              <div style={{ flex: '1 1 240px' }}>
+                <label className="gender-picker-label" style={{ display: 'block', marginBottom: 6 }}>
+                  PREFERRED LANGUAGE
+                </label>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                  {LANGUAGE_OPTIONS.map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      className={`gender-option-btn ${form.language === opt.id ? 'selected' : ''}`}
+                      style={{ padding: '7px 11px', fontSize: 12 }}
+                      onClick={() => updateField('language', opt.id)}
+                    >
+                      <span>{opt.label}</span>
+                    </button>
+                  ))}
                 </div>
-              </>
-            )}
-          </div>
+              </div>
 
-          {/* 2. Profile Fields */}
-          <div className="register-name-row">
-            <InputField
-              label="FIRST NAME"
-              value={form.firstName}
-              onChangeText={(v) => updateField('firstName', v)}
-              placeholder="Your first name"
-              error={errors.firstName}
-            />
-            <InputField
-              label="LAST NAME"
-              value={form.lastName}
-              onChangeText={(v) => updateField('lastName', v)}
-              placeholder="Optional"
-              error={errors.lastName}
-            />
-          </div>
-
-          <div
-            style={{
-              display: 'flex',
-              flexWrap: 'wrap',
-              gap: 12,
-              alignItems: 'flex-end',
-            }}
-          >
-            <div style={{ flex: '1 1 240px' }}>
-              <label className="gender-picker-label" style={{ display: 'block', marginBottom: 6 }}>
-                PREFERRED LANGUAGE
-              </label>
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-                {LANGUAGE_OPTIONS.map((opt) => (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    className={`gender-option-btn ${form.language === opt.id ? 'selected' : ''}`}
-                    style={{ padding: '7px 11px', fontSize: 12 }}
-                    onClick={() => updateField('language', opt.id)}
-                  >
-                    <span>{opt.label}</span>
-                  </button>
-                ))}
+              <div style={{ flex: '1 1 160px' }}>
+                <InputField
+                  label="TIMEZONE"
+                  value={form.timezone}
+                  onChangeText={(v) => updateField('timezone', v)}
+                  placeholder="Asia/Kolkata"
+                  error={errors.timezone}
+                />
               </div>
             </div>
 
-            <div style={{ flex: '1 1 160px' }}>
-              <InputField
-                label="TIMEZONE"
-                value={form.timezone}
-                onChangeText={(v) => updateField('timezone', v)}
-                placeholder="Asia/Kolkata"
-                error={errors.timezone}
-              />
-            </div>
-          </div>
+            {/* 3. All Checkboxes on Single Page */}
+            <div
+              style={{
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 9,
+                paddingTop: 10,
+                borderTop: '1px solid rgba(255, 255, 255, 0.08)',
+              }}
+            >
+              <label style={{ display: 'flex', alignItems: 'flex-start', gap: 10, fontSize: 13, color: '#e5e7eb', cursor: 'pointer' }}>
+                <input
+                  type="checkbox"
+                  checked={form.ageConfirmed18}
+                  onChange={(e) => updateField('ageConfirmed18', e.target.checked)}
+                  style={{ marginTop: 2 }}
+                />
+                <span>I confirm I am 18 years or older. (Required)</span>
+              </label>
+              {errors.ageConfirmed18 && (
+                <span className="input-field-error-text">⚠ {errors.ageConfirmed18}</span>
+              )}
 
-          {/* 3. All Checkboxes on Single Page */}
-          <div
-            style={{
-              display: 'flex',
-              flexDirection: 'column',
-              gap: 9,
-              paddingTop: 10,
-              borderTop: '1px solid rgba(255, 255, 255, 0.08)',
-            }}
-          >
-            <label style={{ display: 'flex', alignItems: 'flex-start', gap: 10, fontSize: 13, color: '#e5e7eb', cursor: 'pointer' }}>
-              <input
-                type="checkbox"
-                checked={form.ageConfirmed18}
-                onChange={(e) => updateField('ageConfirmed18', e.target.checked)}
-                style={{ marginTop: 2 }}
-              />
-              <span>I confirm I am 18 years or older. (Required)</span>
-            </label>
-            {errors.ageConfirmed18 && (
-              <span className="input-field-error-text">⚠ {errors.ageConfirmed18}</span>
+              <label style={{ display: 'flex', alignItems: 'flex-start', gap: 10, fontSize: 13, color: '#e5e7eb', cursor: 'pointer' }}>
+                <input
+                  type="checkbox"
+                  checked={consents.terms}
+                  onChange={(e) => {
+                    setConsents((c) => ({ ...c, terms: e.target.checked }));
+                    if (errors.terms) setErrors((prev) => ({ ...prev, terms: null }));
+                  }}
+                  style={{ marginTop: 2 }}
+                />
+                <span>
+                  I accept the{' '}
+                  <a href="/terms" target="_blank" rel="noreferrer" style={{ color: '#38bdf8', textDecoration: 'underline' }}>
+                    Terms of Service
+                  </a>{' '}
+                  (Required)
+                </span>
+              </label>
+              {errors.terms && <span className="input-field-error-text">⚠ {errors.terms}</span>}
+
+              <label style={{ display: 'flex', alignItems: 'flex-start', gap: 10, fontSize: 13, color: '#e5e7eb', cursor: 'pointer' }}>
+                <input
+                  type="checkbox"
+                  checked={consents.privacy}
+                  onChange={(e) => {
+                    setConsents((c) => ({ ...c, privacy: e.target.checked }));
+                    if (errors.privacy) setErrors((prev) => ({ ...prev, privacy: null }));
+                  }}
+                  style={{ marginTop: 2 }}
+                />
+                <span>
+                  I accept the{' '}
+                  <a href="/privacy" target="_blank" rel="noreferrer" style={{ color: '#38bdf8', textDecoration: 'underline' }}>
+                    Privacy Policy
+                  </a>{' '}
+                  (Required)
+                </span>
+              </label>
+              {errors.privacy && <span className="input-field-error-text">⚠ {errors.privacy}</span>}
+
+              <label style={{ display: 'flex', alignItems: 'flex-start', gap: 10, fontSize: 13, color: '#e5e7eb', cursor: 'pointer' }}>
+                <input
+                  type="checkbox"
+                  checked={consents.chatAnalysis}
+                  onChange={(e) => setConsents((c) => ({ ...c, chatAnalysis: e.target.checked }))}
+                  style={{ marginTop: 2 }}
+                />
+                <span>
+                  Update my Life Dashboard using my chats (Optional; toggle anytime in User Profile)
+                </span>
+              </label>
+            </div>
+
+            {errors.submit && (
+              <span className="input-field-error-text">⚠ {errors.submit}</span>
             )}
 
-            <label style={{ display: 'flex', alignItems: 'flex-start', gap: 10, fontSize: 13, color: '#e5e7eb', cursor: 'pointer' }}>
-              <input
-                type="checkbox"
-                checked={consents.terms}
-                onChange={(e) => {
-                  setConsents((c) => ({ ...c, terms: e.target.checked }));
-                  if (errors.terms) setErrors((prev) => ({ ...prev, terms: null }));
-                }}
+            {/* 4. Single Enter CTA (shown once signed in) */}
+            {isSignedIn && (
+              <button
+                type="submit"
+                className="register-primary-btn"
+                disabled={saving}
                 style={{ marginTop: 2 }}
-              />
-              <span>
-                I accept the{' '}
-                <a href="/terms" target="_blank" rel="noreferrer" style={{ color: '#38bdf8', textDecoration: 'underline' }}>
-                  Terms of Service
-                </a>{' '}
-                (Required)
-              </span>
-            </label>
-            {errors.terms && <span className="input-field-error-text">⚠ {errors.terms}</span>}
+              >
+                {saving ? 'Entering Kaal Quant...' : 'Enter Kaal Quant →'}
+              </button>
+            )}
+          </form>
+        </div>
 
-            <label style={{ display: 'flex', alignItems: 'flex-start', gap: 10, fontSize: 13, color: '#e5e7eb', cursor: 'pointer' }}>
-              <input
-                type="checkbox"
-                checked={consents.privacy}
-                onChange={(e) => {
-                  setConsents((c) => ({ ...c, privacy: e.target.checked }));
-                  if (errors.privacy) setErrors((prev) => ({ ...prev, privacy: null }));
-                }}
-                style={{ marginTop: 2 }}
-              />
-              <span>
-                I accept the{' '}
-                <a href="/privacy" target="_blank" rel="noreferrer" style={{ color: '#38bdf8', textDecoration: 'underline' }}>
-                  Privacy Policy
-                </a>{' '}
-                (Required)
-              </span>
-            </label>
-            {errors.privacy && <span className="input-field-error-text">⚠ {errors.privacy}</span>}
-
-            <label style={{ display: 'flex', alignItems: 'flex-start', gap: 10, fontSize: 13, color: '#e5e7eb', cursor: 'pointer' }}>
-              <input
-                type="checkbox"
-                checked={consents.chatAnalysis}
-                onChange={(e) => setConsents((c) => ({ ...c, chatAnalysis: e.target.checked }))}
-                style={{ marginTop: 2 }}
-              />
-              <span>
-                Update my Life Dashboard using my chats (Optional; toggle anytime in User Profile)
-              </span>
-            </label>
-          </div>
-
-          {errors.submit && (
-            <span className="input-field-error-text">⚠ {errors.submit}</span>
-          )}
-
-          {/* 4. Single CTA */}
-          <button
-            type="submit"
-            className="register-primary-btn"
-            disabled={saving}
-            style={{ marginTop: 2 }}
-          >
-            {!isSignedIn
-              ? 'Continue with Clerk →'
-              : saving
-                ? 'Entering Kaal Quant...'
-                : 'Enter Kaal Quant →'}
-          </button>
-
-          <p style={{ fontSize: 11, color: '#9ca3af', lineHeight: 1.45, margin: 0, textAlign: 'center' }}>
-            SAI is a Consciousness Computing guide for self-reflection — not a medical or clinical diagnosis tool.
-          </p>
-        </form>
+        <p
+          style={{
+            margin: 0,
+            textAlign: 'center',
+            fontFamily: 'Inter, system-ui, sans-serif',
+            fontSize: 11,
+            fontWeight: 500,
+            letterSpacing: '0.2em',
+            textTransform: 'uppercase',
+            color: 'rgba(186, 230, 253, 0.55)',
+          }}
+        >
+          Consciousness Computing via Spiritual AI
+        </p>
       </div>
     </UniverseConstellationBg>
   );
