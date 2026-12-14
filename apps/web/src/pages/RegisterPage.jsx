@@ -86,18 +86,31 @@ export default function RegisterPage() {
   }, [form.ageConfirmed18, form.timezone, form.language, consents]);
 
   const autoCompletingRef = React.useRef(false);
-  const hasPendingAutoComplete = (() => {
+  const [pendingAutoComplete, setPendingAutoComplete] = useState(() => {
     try {
       return typeof window !== 'undefined' && window.sessionStorage?.getItem('kq_auto_complete_onboarding') === '1';
     } catch {
       return false;
     }
-  })();
+  });
 
   useEffect(() => {
-    if (!isLoaded || !isSignedIn) return;
+    if (!isLoaded) return;
+
+    if (!isSignedIn) {
+      if (pendingAutoComplete) {
+        setPendingAutoComplete(false);
+        try {
+          window.sessionStorage?.removeItem('kq_auto_complete_onboarding');
+        } catch {
+          // ignore
+        }
+      }
+      return;
+    }
 
     if (profile?.onboardingCompletedAt) {
+      setPendingAutoComplete(false);
       try {
         window.sessionStorage?.removeItem('kq_auto_complete_onboarding');
         window.localStorage?.removeItem(DRAFT_KEY);
@@ -111,8 +124,9 @@ export default function RegisterPage() {
       return;
     }
 
-    if (hasPendingAutoComplete && !autoCompletingRef.current && validateAll()) {
+    if (pendingAutoComplete && !autoCompletingRef.current && validateAll()) {
       autoCompletingRef.current = true;
+      setPendingAutoComplete(false);
       setShowInterfaceSplash(true);
       try {
         window.sessionStorage?.removeItem('kq_auto_complete_onboarding');
@@ -121,7 +135,7 @@ export default function RegisterPage() {
       }
       void handleSubmit();
     }
-  }, [isLoaded, isSignedIn, profile?.onboardingCompletedAt, showInterfaceSplash, hasPendingAutoComplete]);
+  }, [isLoaded, isSignedIn, profile?.onboardingCompletedAt, showInterfaceSplash, pendingAutoComplete]);
 
   const updateField = (key, val) => {
     setForm((prev) => ({ ...prev, [key]: val }));
@@ -183,10 +197,12 @@ export default function RegisterPage() {
       if (typeof window !== 'undefined' && window.localStorage) {
         window.localStorage.removeItem(DRAFT_KEY);
       }
-      setOnboardingReady(true);
       setShowInterfaceSplash(true);
     } catch (err) {
       const msg = err?.message || 'Could not complete onboarding. Please try again.';
+      setShowInterfaceSplash(false);
+      setOnboardingReady(false);
+      setPendingAutoComplete(false);
       setErrors({ submit: msg });
       showToast(msg);
     } finally {
@@ -196,14 +212,15 @@ export default function RegisterPage() {
 
   if (
     showInterfaceSplash ||
-    hasPendingAutoComplete ||
+    (pendingAutoComplete && isSignedIn) ||
     (isSignedIn && (profile?.onboardingCompletedAt || saving))
   ) {
     return (
-      <InterfaceSplashScreen
-        readyToExit={Boolean(profile?.onboardingCompletedAt || onboardingReady)}
-        onFinish={() => navigate(redirectTo, { replace: true })}
-      />
+      <div style={{ minHeight: '100dvh', width: '100%', backgroundColor: '#000000' }}>
+        {showInterfaceSplash && (
+          <InterfaceSplashScreen onFinish={() => navigate(redirectTo, { replace: true })} />
+        )}
+      </div>
     );
   }
 
