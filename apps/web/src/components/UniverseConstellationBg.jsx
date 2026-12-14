@@ -195,6 +195,42 @@ function drawPolaris(ctx, x, y, scale, pulse) {
   ctx.restore();
 }
 
+function drawVoyagerSpot(ctx, x, y, scale, pulse, label) {
+  ctx.save();
+  // Subtle pulsing radio beacon
+  const beaconR = (10 + pulse * 3) * scale;
+  const grad = ctx.createRadialGradient(x, y, 0.5, x, y, beaconR);
+  grad.addColorStop(0, 'rgba(253, 224, 132, 0.9)');
+  grad.addColorStop(0.45, 'rgba(253, 224, 132, 0.28)');
+  grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+  ctx.fillStyle = grad;
+  ctx.beginPath();
+  ctx.arc(x, y, beaconR, 0, Math.PI * 2);
+  ctx.fill();
+
+  // High-gain dish + mast icon
+  ctx.fillStyle = 'rgba(253, 224, 132, 0.95)';
+  ctx.strokeStyle = 'rgba(253, 224, 132, 0.95)';
+  ctx.lineWidth = 1.25;
+  ctx.beginPath();
+  ctx.ellipse(x, y - 2 * scale, 7.5 * scale, 3 * scale, 0, Math.PI, Math.PI * 2);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.beginPath();
+  ctx.moveTo(x, y - 5 * scale);
+  ctx.lineTo(x, y + 5.5 * scale);
+  ctx.moveTo(x - 5.5 * scale, y + 2 * scale);
+  ctx.lineTo(x + 5.5 * scale, y + 2 * scale);
+  ctx.stroke();
+
+  ctx.font = '600 9px Inter, system-ui, sans-serif';
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.88)';
+  ctx.textAlign = 'center';
+  ctx.fillText(label, x, y - 12 * scale);
+  ctx.restore();
+}
+
 export default function UniverseConstellationBg({ children, className = '' }) {
   const canvasRef = useRef(null);
 
@@ -291,6 +327,9 @@ export default function UniverseConstellationBg({ children, className = '' }) {
         'ANDROMEDA — M31',
         '2.54M LIGHT-YEARS'
       );
+
+      // Voyager 1 (32% from right, 43% from top — slightly above celestial equator)
+      drawVoyagerSpot(ctx, width * 0.68, height * 0.43, responsiveScale, pulse, 'VOYAGER 1 · 1 LIGHT-DAY');
 
       // South Celestial Pole: NGC 2573 — Polarissima Australis (bottom-center)
       drawGalaxy(
