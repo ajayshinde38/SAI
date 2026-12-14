@@ -2,47 +2,69 @@ import React from 'react';
 import BrandMark from './BrandMark';
 
 const MOVIE_STAGES = [
-  // 1. Energy (bottom-left bolt + ENERGY)
+  // 1. Energy (bottom-left bolt + ENERGY, generous right margin so G/Y are never clipped)
   {
     id: 'energy',
-    clip: 'inset(62% 93% 0% 0%)',
+    clip: 'inset(58% 90.5% 0% 0%)',
     delay: '0s',
-    duration: '0.45s',
+    duration: '0.4s',
+    anim: 'movie-wipe-ltr',
   },
-  // 2. Filmstrip with music
+  // 2. Filmstrip with music sweeping left-to-right like a film
   {
     id: 'filmstrip',
-    clip: 'inset(26% 47% 27% 6%)',
-    delay: '0.38s',
-    duration: '0.65s',
+    clip: 'inset(26% 47% 27% 6.5%)',
+    delay: '0.35s',
+    duration: '0.75s',
+    anim: 'movie-wipe-ltr',
   },
   // 3. Space with 3D axis cube icon
   {
     id: 'space',
     clip: 'inset(0% 78% 72% 4%)',
-    delay: '0.95s',
-    duration: '0.45s',
+    delay: '1.05s',
+    duration: '0.4s',
+    anim: 'movie-wipe-ltr',
   },
-  // 4. Time with bend/hourglass and Earth with gravity down-arrows
+  // 4. Time with bend/hourglass
   {
-    id: 'time-gravity',
+    id: 'time',
     clip: 'inset(72% 76% 0% 10%)',
-    delay: '1.35s',
+    delay: '1.4s',
+    duration: '0.45s',
+    anim: 'movie-stage-fade',
+  },
+  // 5. Consciousness heading on top
+  {
+    id: 'consciousness-title',
+    clip: 'inset(0% 54% 74% 21%)',
+    delay: '1.85s',
+    duration: '0.4s',
+    anim: 'movie-wipe-ltr',
+  },
+  // 6. Consciousness three-faced icon & curved label
+  {
+    id: 'consciousness-faces',
+    clip: 'inset(5% 37% 36% 46%)',
+    delay: '2.2s',
     duration: '0.5s',
+    anim: 'movie-wipe-ltr',
   },
-  // 5. Consciousness heading & three-faced icon
+  // 7. Computing heading on top
   {
-    id: 'consciousness',
-    clip: 'inset(0% 37% 36% 22%)',
-    delay: '1.8s',
-    duration: '0.55s',
+    id: 'computing-title',
+    clip: 'inset(0% 10% 74% 62%)',
+    delay: '2.65s',
+    duration: '0.4s',
+    anim: 'movie-wipe-ltr',
   },
-  // 6. Computing heading, Thought, AI, Interface, Lightbulb, NFT & Marketplace
+  // 8. Thought, AI, Interface, Lightbulb, NFT & Marketplace
   {
-    id: 'computing',
-    clip: 'inset(0% 0% 29% 60%)',
-    delay: '2.3s',
+    id: 'computing-flow',
+    clip: 'inset(24% 0% 29% 59%)',
+    delay: '3.0s',
     duration: '0.65s',
+    anim: 'movie-wipe-ltr',
   },
 ];
 
@@ -64,8 +86,6 @@ export default function ConsciousnessDiagram() {
             position: 'absolute',
             inset: 0,
             clipPath: stage.clip,
-            opacity: 0,
-            animation: `movie-stage-fade ${stage.duration} cubic-bezier(0.22, 1, 0.36, 1) ${stage.delay} forwards`,
           }}
         >
           <img
@@ -77,6 +97,8 @@ export default function ConsciousnessDiagram() {
               height: '100%',
               objectFit: 'contain',
               display: 'block',
+              opacity: 0,
+              animation: `${stage.anim} ${stage.duration} cubic-bezier(0.22, 1, 0.36, 1) ${stage.delay} forwards`,
             }}
           />
         </div>
@@ -94,20 +116,18 @@ export default function ConsciousnessDiagram() {
           height: 'auto',
           transform: 'translateX(-50%)',
           opacity: 0,
-          animation: 'movie-stage-fade 0.5s cubic-bezier(0.22, 1, 0.36, 1) 1.35s forwards',
+          animation: 'movie-stage-fade 0.45s cubic-bezier(0.22, 1, 0.36, 1) 1.4s forwards',
           filter: 'drop-shadow(0 0 4px rgba(255, 255, 255, 0.35))',
         }}
       >
-        {/* 3 downward gravity arrows */}
         <path d="M12 3v14m0 0l-3.5-3.5M12 17l3.5-3.5" stroke="#ffffff" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" fill="none" />
         <path d="M24 7v14m0 0l-3.5-3.5M24 21l3.5-3.5" stroke="#ffffff" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" fill="none" />
         <path d="M36 3v14m0 0l-3.5-3.5M36 17l3.5-3.5" stroke="#ffffff" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" fill="none" />
-        {/* Earth horizon arc below arrows */}
         <path d="M6 34a22 22 0 0 1 36 0" stroke="#ffffff" strokeWidth="2.2" strokeLinecap="round" fill="none" />
         <path d="M14 35c3-2.5 7-3 10-1.5s6 1.5 10-.5" stroke="#ffffff" strokeWidth="1.5" strokeLinecap="round" fill="none" opacity="0.85" />
       </svg>
 
-      {/* 7. Subtle underline */}
+      {/* 9. Subtle underline */}
       <div
         aria-hidden="true"
         style={{
@@ -120,11 +140,11 @@ export default function ConsciousnessDiagram() {
           background: 'linear-gradient(90deg, rgba(186, 230, 253, 0.15), rgba(186, 230, 253, 0.55), rgba(186, 230, 253, 0.15))',
           transformOrigin: 'left center',
           opacity: 0,
-          animation: 'movie-line-draw 0.55s ease-out 2.85s forwards',
+          animation: 'movie-line-draw 0.45s ease-out 3.6s forwards',
         }}
       />
 
-      {/* 8. Live Kaal Quant icon only (no text) below the underline */}
+      {/* 10. Live Kaal Quant icon only (no text) below the underline */}
       <div
         style={{
           position: 'absolute',
@@ -132,7 +152,7 @@ export default function ConsciousnessDiagram() {
           top: '76%',
           transform: 'translateX(-50%)',
           opacity: 0,
-          animation: 'movie-stage-fade 0.55s ease-out 3.25s forwards',
+          animation: 'movie-stage-fade 0.5s ease-out 4.0s forwards',
         }}
       >
         <BrandMark size={42} continuous />
