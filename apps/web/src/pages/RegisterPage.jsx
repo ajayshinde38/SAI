@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import ConsciousnessDiagram from '../components/ConsciousnessDiagram';
 import { InputField } from '../components/FormControls';
+import InterfaceSplashScreen from '../components/InterfaceSplashScreen';
 import ToastBanner from '../components/ToastBanner';
 import UniverseConstellationBg from '../components/UniverseConstellationBg';
 import { useAppAuth } from '../context/AuthWrapper';
@@ -45,6 +46,7 @@ export default function RegisterPage() {
   const redirectTo = rawFrom && rawFrom !== '/register' ? rawFrom : '/soul-matrix';
 
   const [saving, setSaving] = useState(false);
+  const [showInterfaceSplash, setShowInterfaceSplash] = useState(false);
   const [toastMsg, setToastMsg] = useState(null);
   const [form, setForm] = useState(() => ({
     ageConfirmed18: Boolean(draft?.ageConfirmed18 || profile?.ageConfirmed18),
@@ -155,7 +157,7 @@ export default function RegisterPage() {
       if (typeof window !== 'undefined' && window.localStorage) {
         window.localStorage.removeItem(DRAFT_KEY);
       }
-      navigate(redirectTo, { replace: true });
+      setShowInterfaceSplash(true);
     } catch (err) {
       const msg = err?.message || 'Could not complete onboarding. Please try again.';
       setErrors({ submit: msg });
@@ -167,6 +169,9 @@ export default function RegisterPage() {
 
   return (
     <UniverseConstellationBg>
+      {showInterfaceSplash && (
+        <InterfaceSplashScreen onFinish={() => navigate(redirectTo, { replace: true })} />
+      )}
       <ToastBanner message={toastMsg} />
       <div
         style={{
