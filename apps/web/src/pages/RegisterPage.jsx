@@ -212,7 +212,7 @@ export default function RegisterPage() {
 
   if (
     showInterfaceSplash ||
-    (pendingAutoComplete && isSignedIn) ||
+    pendingAutoComplete ||
     (isSignedIn && (profile?.onboardingCompletedAt || saving))
   ) {
     return (
