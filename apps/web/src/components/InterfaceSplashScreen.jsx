@@ -66,15 +66,14 @@ export default function InterfaceSplashScreen({ onFinish }) {
             textAlign: 'center',
             fontFamily: "'Cormorant Garamond', 'Poppins', Georgia, cursive, serif",
             fontStyle: 'italic',
-            fontSize: 14,
+            fontSize: 17,
             fontWeight: 600,
-            letterSpacing: '0.22em',
-            textTransform: 'uppercase',
+            letterSpacing: '0.12em',
             color: '#ffffff',
             textShadow: '0 0 12px rgba(255, 255, 255, 0.22)',
           }}
         >
-          THOUGHT REALISATION
+          Thought Realisation
         </p>
 
         {/* Original /splash_logo.png proportions with white circulating halo & fading smile */}
