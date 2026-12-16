@@ -13,6 +13,7 @@ describe('Shared profile photo', () => {
 describe('Digital Twin automatic composer mode', () => {
   it('routes plain conversation and task requests without mode buttons', () => {
     expect(shouldUseTwinTaskMode('Write a Python script to summarize this CSV', false)).toBe('task');
+    expect(shouldUseTwinTaskMode('give downloadable html presentation of chat', false)).toBe('task');
     expect(shouldUseTwinTaskMode('How am I feeling about work?', false)).toBe('reflect');
     expect(shouldUseTwinTaskMode('Explain this attachment', true)).toBe('task');
     expect(shouldUseTwinTaskMode('I feel lonely today', false)).toBe('reflect');
