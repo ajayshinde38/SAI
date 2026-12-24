@@ -8,3 +8,4 @@ export * from './logic/formula.js';
 export * from './logic/humanEnergy.js';
 export * from './logic/twin.js';
 export * from './constants/support.js';
+export * from './logic/consciousnessMap.js';

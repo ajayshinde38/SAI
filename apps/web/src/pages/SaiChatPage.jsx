@@ -97,7 +97,7 @@ export default function SaiChatPage({ initialMode }) {
   const [twinState, setTwinState] = useState(null);
   const [twinUnavailable, setTwinUnavailable] = useState(false);
   const attachmentInputRef = useRef(null);
-  const [attachment, setAttachment] = useState(null);
+  const [attachments, setAttachments] = useState([]);
   const taskAlertIdsRef = useRef(new Set());
   const terminalTaskStatesRef = useRef(new Map());
 
@@ -130,7 +130,7 @@ export default function SaiChatPage({ initialMode }) {
   );
   const [neutralStreak, setNeutralStreak] = useState(0);
 
-  const abortRef = useRef(null);
+  const abortRefs = useRef({ sai: null, twin: null });
   const recognitionRef = useRef(null);
   const scrollAreaRef = useRef(null);
   const messagesEndRef = useRef(null);
@@ -293,8 +293,8 @@ export default function SaiChatPage({ initialMode }) {
 
   useEffect(() => {
     if (location.state?.newChat) {
-      if (isStreaming) abortRef.current?.abort();
       const targetMode = location.state?.mode || (isTwinMode ? 'twin' : 'sai');
+      if (streamingByMode[targetMode]) abortRefs.current[targetMode]?.abort();
       setChatMode(targetMode);
       setThreadSessionId(targetMode, null);
       setChatError(null);
@@ -302,7 +302,7 @@ export default function SaiChatPage({ initialMode }) {
         setWeatherState('clear');
         setNeutralStreak(0);
       } else {
-        setAttachment(null);
+        setAttachments([]);
       }
       setThreadMessages(targetMode, [
         {
@@ -347,8 +347,8 @@ export default function SaiChatPage({ initialMode }) {
   };
 
   const handleNewChat = () => {
-    if (isStreaming) abortRef.current?.abort();
     const modeKey = isTwinMode ? 'twin' : 'sai';
+    if (streamingByMode[modeKey]) abortRefs.current[modeKey]?.abort();
     setThreadSessionId(modeKey, null);
     setChatError(null);
     setDrawerOpen(false);
@@ -356,7 +356,7 @@ export default function SaiChatPage({ initialMode }) {
       setWeatherState('clear');
       setNeutralStreak(0);
     } else {
-      setAttachment(null);
+      setAttachments([]);
     }
     setThreadMessages(modeKey, [
       {
@@ -381,7 +381,7 @@ export default function SaiChatPage({ initialMode }) {
 
   const runStream = async (endpoint, payload, restoreTextOnFail, targetMode = isTwinMode ? 'twin' : 'sai') => {
     const controller = new AbortController();
-    abortRef.current = controller;
+    abortRefs.current[targetMode] = controller;
     setStreamingForMode(targetMode, true);
     setAwaitingFirstToken(true);
     setChatError(null);
@@ -413,9 +413,17 @@ export default function SaiChatPage({ initialMode }) {
         payload,
         {
           onEvent: (event, data) => {
-            if (event === 'progress' && isTask) {
-              setThreadMessages(targetMode, (prev) => prev.map((message) => message.execution?.id === streamingMsgId
-                ? { ...message, execution: appendTwinProgress(message.execution, data) } : message));
+            if (event === 'progress' && targetMode === 'twin') {
+              setThreadMessages(targetMode, (prev) => prev.map((message) => {
+                if (message.id !== streamingMsgId) return message;
+                const baseExec = message.execution ?? {
+                  id: streamingMsgId,
+                  startedAt: Date.now(),
+                  state: 'running',
+                  events: [],
+                };
+                return { ...message, execution: appendTwinProgress(baseExec, data) };
+              }));
             }
           },
           onSession: ({ sessionId: sid }) => {
@@ -483,7 +491,9 @@ export default function SaiChatPage({ initialMode }) {
       setStreamingForMode(targetMode, false);
       setAwaitingFirstToken(false);
       finishExecution(controller.signal.aborted ? 'cancelled' : 'failed', controller.signal.aborted ? 'Task stopped.' : 'Connection closed before task completion. Please retry.');
-      abortRef.current = null;
+      if (abortRefs.current[targetMode] === controller) {
+        abortRefs.current[targetMode] = null;
+      }
       if (activeSid) {
         void fetchSessions(null, false);
       }
@@ -506,7 +516,7 @@ export default function SaiChatPage({ initialMode }) {
 
     const modeKey = isTwinMode ? 'twin' : 'sai';
     const effectiveTwinSubMode = isTwinMode
-      ? shouldUseTwinTaskMode(trimmed, Boolean(attachment))
+      ? shouldUseTwinTaskMode(trimmed, attachments.length > 0)
       : 'reflect';
 
     if (!isTwinMode) {
@@ -515,14 +525,14 @@ export default function SaiChatPage({ initialMode }) {
       setNeutralStreak(moodUpdate.neutralStreak);
     }
 
-    const activeAttachment = isTwinMode && effectiveTwinSubMode === 'task' ? attachment : null;
+    const activeAttachments = isTwinMode && effectiveTwinSubMode === 'task' ? attachments : [];
     const clientMsgId = makeUuid();
     setThreadMessages(modeKey, (prev) => [
       ...prev,
       { id: clientMsgId, role: 'user', content: trimmed, status: 'complete' },
     ]);
     setInputText('');
-    if (activeAttachment) setAttachment(null);
+    if (activeAttachments.length > 0) setAttachments([]);
 
     await runStream(
       '/chat/stream',
@@ -532,7 +542,7 @@ export default function SaiChatPage({ initialMode }) {
         message: trimmed,
         clientMsgId,
         ...(isTwinMode ? { mode: effectiveTwinSubMode } : {}),
-        ...(activeAttachment ? { attachment: activeAttachment } : {}),
+        ...(activeAttachments.length > 0 ? { attachments: activeAttachments } : {}),
       },
       trimmed,
       modeKey
@@ -540,10 +550,11 @@ export default function SaiChatPage({ initialMode }) {
   };
 
   const handleStop = () => {
-    abortRef.current?.abort();
-    setIsStreaming(false);
+    const modeKey = isTwinMode ? 'twin' : 'sai';
+    abortRefs.current[modeKey]?.abort();
+    setStreamingForMode(modeKey, false);
     setAwaitingFirstToken(false);
-    setMessages((prev) =>
+    setThreadMessages(modeKey, (prev) =>
       prev.map((m, i) => (i === prev.length - 1 && m.role === 'assistant'
         ? { ...m, status: 'partial', ...(m.execution ? { execution: { ...m.execution, state: 'cancelled', finishedAt: Date.now() } } : {}) } : m))
     );
@@ -1072,8 +1083,22 @@ export default function SaiChatPage({ initialMode }) {
         )}
 
         <footer className="input-footer">
-          {isTwinMode && attachment && <button type="button" disabled={isStreaming} onClick={() => setAttachment(null)}
-            className="mb-2 text-xs text-purple-200 cursor-pointer" aria-label="Remove attachment">{attachment.name} ×</button>}
+          {isTwinMode && attachments.length > 0 && (
+            <div className="mb-2 flex flex-wrap gap-2">
+              {attachments.map((file, idx) => (
+                <button
+                  key={`${file.name}-${idx}`}
+                  type="button"
+                  disabled={isStreaming}
+                  onClick={() => setAttachments((prev) => prev.filter((_, i) => i !== idx))}
+                  className="text-xs text-purple-200 border border-purple-300/25 bg-purple-500/10 rounded-full px-2.5 py-0.5 cursor-pointer hover:bg-purple-500/20 disabled:opacity-40"
+                  aria-label={`Remove attachment ${file.name}`}
+                >
+                  {file.name} ×
+                </button>
+              ))}
+            </div>
+          )}
           <div
             className="composer-row"
             style={{
@@ -1153,31 +1178,47 @@ export default function SaiChatPage({ initialMode }) {
             </button>
 
             {isTwinMode && <>
-              <button type="button" aria-label="Attach file" title="Attach file" disabled={isStreaming}
+              <button type="button" aria-label="Attach files" title="Attach files (up to 5)" disabled={isStreaming}
                 onClick={() => attachmentInputRef.current?.click()}
                 className="shrink-0 w-10 h-10 rounded-full border border-purple-300/25 bg-black/25 text-purple-100 hover:bg-purple-500/20 flex items-center justify-center cursor-pointer disabled:opacity-40">
                 <Paperclip size={20} />
               </button>
-              <input ref={attachmentInputRef} aria-label="Choose attachment"
+              <input ref={attachmentInputRef} aria-label="Choose attachments"
                 type="file"
+                multiple
                 accept=".txt,.md,.csv,.json,.js,.ts,.py,.html,.css,.sql"
                 disabled={isStreaming}
                 style={{ display: 'none' }}
                 onChange={async (event) => {
-                  const file = event.target.files?.[0];
+                  const selected = Array.from(event.target.files ?? []);
                   event.target.value = '';
-                  if (!file) return;
-                  if (file.size > 24_000 || file.name.length > 100) {
-                    setChatError('Use a text file up to 24 KB with a filename under 100 characters.');
-                    return;
+                  if (!selected.length) return;
+                  const next = [...attachments];
+                  const errors = [];
+                  for (const file of selected) {
+                    if (next.length >= 5) {
+                      errors.push('You can attach up to 5 files per message.');
+                      break;
+                    }
+                    if (file.size > 24_000 || file.name.length > 100) {
+                      errors.push(`${file.name}: use a text file up to 24 KB with a filename under 100 characters.`);
+                      continue;
+                    }
+                    try {
+                      const content = await file.text();
+                      if (!content.trim()) {
+                        errors.push(`${file.name}: file is empty.`);
+                        continue;
+                      }
+                      if (!next.some((existing) => existing.name === file.name && existing.content === content)) {
+                        next.push({ name: file.name, content });
+                      }
+                    } catch (err) {
+                      errors.push(`${file.name}: ${err.message || 'Could not read file.'}`);
+                    }
                   }
-                  try {
-                    const content = await file.text();
-                    if (!content.trim()) throw new Error('The file is empty.');
-                    setAttachment({ name: file.name, content });
-                  } catch (err) {
-                    setChatError(err.message || 'Could not read file.');
-                  }
+                  setAttachments(next);
+                  if (errors.length > 0) setChatError(errors[0]);
                 }}
               />
             </>}

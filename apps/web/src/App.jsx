@@ -23,6 +23,7 @@ import SoulMatrixPage from './pages/SoulMatrixPage';
 import SuperchargePage from './pages/SuperchargePage';
 import TravelPage from './pages/TravelPage';
 import TwinChatPage from './pages/TwinChatPage';
+import ConsciousnessMapPage from './pages/ConsciousnessMapPage';
 
 function AppRoutes() {
   const { pathname } = useLocation();
@@ -89,6 +90,7 @@ function AppRoutes() {
         <Route path="/travel" element={<TravelPage />} />
         <Route path="/supercharge" element={<SuperchargePage />} />
         <Route path="/methodology" element={<MethodologyPage />} />
+        <Route path="/consciousness-map" element={<ConsciousnessMapPage />} />
         <Route path="/terms" element={<TermsPage />} />
         <Route path="/privacy" element={<PrivacyPage />} />
         <Route path="/crisis" element={<CrisisPage />} />

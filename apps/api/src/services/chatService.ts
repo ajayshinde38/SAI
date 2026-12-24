@@ -461,6 +461,7 @@ export async function handleChatStream(
     clientMsgId: string;
     mode?: 'reflect' | 'task';
     attachment?: { name: string; content: string };
+    attachments?: Array<{ name: string; content: string }>;
   }
 ): Promise<void> {
   const userId = req.auth!.userId;
@@ -482,11 +483,12 @@ export async function handleChatStream(
   });
 
   try {
-    if ((input.mode === 'task' || input.attachment) && input.kind !== 'twin') {
+    const hasAttachments = Boolean(input.attachment || (input.attachments && input.attachments.length > 0));
+    if ((input.mode === 'task' || hasAttachments) && input.kind !== 'twin') {
       throw new AppError('VALIDATION', 400, 'Task mode and attachments are available only in Digital Twin.');
     }
-    if (input.attachment && input.mode !== 'task') {
-      throw new AppError('VALIDATION', 400, 'Use task mode to analyze an attached file.');
+    if (hasAttachments && input.mode !== 'task') {
+      throw new AppError('VALIDATION', 400, 'Use task mode to analyze attached files.');
     }
     if (input.kind === 'twin') {
       if (!env.FEATURE_TWIN) {
@@ -647,6 +649,7 @@ export async function handleChatStream(
           env,
           latestUserMessage: input.message,
           attachment: input.attachment,
+          attachments: input.attachments,
           signal: upstreamController.signal,
           progress: (event) => writeSseEvent(res, 'progress', event),
         });

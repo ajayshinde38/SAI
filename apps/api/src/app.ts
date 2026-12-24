@@ -20,6 +20,7 @@ import { createPresentationsRouter } from './routes/presentations.js';
 import { createSessionsRouter } from './routes/sessions.js';
 import { createAnalysisRouter, createTelemetryRouter } from './routes/telemetry.js';
 import { createTwinRouter } from './routes/twin.js';
+import { createConsciousnessMapRouter } from './routes/consciousnessMap.js';
 
 export function createApp(env: AppEnv): Express {
   const app = express();
@@ -96,6 +97,7 @@ export function createApp(env: AppEnv): Express {
   v1.use('/healing', requireAuth, defaultRateLimit, createHealingRouter(env));
   v1.use('/twin', requireAuth, createTwinRouter(env));
   v1.use('/presentations', requireAuth, defaultRateLimit, createPresentationsRouter(env));
+  v1.use('/cm', defaultRateLimit, createConsciousnessMapRouter(env));
 
   app.use('/api/v1', v1);
   app.use(notFoundHandler);

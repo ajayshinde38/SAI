@@ -18,6 +18,7 @@ const NAV_ITEMS = [
   { path: '/healing', label: 'Act · Heal Me', icon: Flower2, tone: 'healing' },
   { path: '/digital-twin', label: 'Edit Digital Twin', icon: UserRound, tone: 'profile', requiresUser: true },
   { path: '/life-on-dashboard', label: 'Life on Dashboard', icon: LayoutDashboard, tone: 'dashboard' },
+  { path: '/consciousness-map', label: 'Consciousness Map', icon: LayoutDashboard, tone: 'dashboard' },
   { path: '/settings', label: 'User Profile', icon: Settings2, tone: 'settings', requiresUser: true },
 ];
 

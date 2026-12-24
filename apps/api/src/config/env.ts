@@ -79,6 +79,12 @@ export const EnvSchema = z
     FEATURE_HEALING: TrueByDefaultFlagSchema,
     FEATURE_TWIN: TrueByDefaultFlagSchema,
 
+    // Consciousness Map policy & auth settings
+    CM_JWT_SECRET: z.string().optional().default(''),
+    CM_ALLOW_STUDENT_E: BooleanFlagSchema,
+    CM_ALLOW_STUDENT_RANKS: BooleanFlagSchema,
+    CM_ALLOW_STUDENT_PRESENTATIONS: BooleanFlagSchema,
+
     // Presentation coordinator (Claude API — optional until key is added to .env)
     ANTHROPIC_API_KEY: z.string().optional().default(''),
     CLAUDE_SONNET_MODEL: z.string().min(1).default('claude-sonnet-5-6'),

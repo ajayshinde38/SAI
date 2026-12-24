@@ -41,6 +41,11 @@ export const ConsentCreateSchema = z
   })
   .strict();
 
+export const ChatAttachmentSchema = z.object({
+  name: z.string().min(1).max(100),
+  content: z.string().min(1).max(24_000),
+}).strict();
+
 export const ChatStreamRequestSchema = z
   .object({
     sessionId: z.string().uuid().nullable(),
@@ -48,10 +53,8 @@ export const ChatStreamRequestSchema = z
     message: z.string().trim().min(1).max(4000),
     clientMsgId: z.string().uuid(),
     mode: z.enum(['reflect', 'task']).optional(),
-    attachment: z.object({
-      name: z.string().min(1).max(100),
-      content: z.string().min(1).max(24_000),
-    }).strict().optional(),
+    attachment: ChatAttachmentSchema.optional(),
+    attachments: z.array(ChatAttachmentSchema).max(5).optional(),
   })
   .strict();
 
