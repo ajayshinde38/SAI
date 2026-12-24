@@ -1,6 +1,27 @@
+import fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
 import { TwinTaskOutputSchema, TWIN_TASK_PREFIX, type TwinTaskResult, type TwinTaskProgress } from '@sai/shared';
 import type { ChatMessageInput, DeepSeekClient } from '../ai/deepseek.js';
+import type { AppEnv } from '../config/env.js';
 import { AppError } from '../middleware/error.js';
+import { AnthropicLlmClient } from '../presentation/claudeClient.js';
+import { getPresentationConfig } from '../presentation/configAdapter.js';
+import { runPresentationCoordinator } from '../presentation/coordinator.js';
+
+const PPT_INTENT_RE =
+  /\b(ppt|pptx|powerpoint|presentation|slide\s*deck|slides)\b/i;
+
+export function isPresentationRequest(text: string): boolean {
+  return PPT_INTENT_RE.test(text);
+}
+
+function extractSlideCount(text: string): number {
+  const match = text.match(/\b(\d{1,2})\s*[- ]?slides?\b/i);
+  if (!match) return 10;
+  const n = Number(match[1]);
+  return Number.isFinite(n) && n >= 3 && n <= 30 ? n : 10;
+}
 
 export function summarizeCsv(content: string) {
   const rows: string[][] = [];
@@ -43,6 +64,8 @@ export function summarizeCsv(content: string) {
 
 export async function runTwinTask(input: {
   messages: ChatMessageInput[]; client: DeepSeekClient;
+  env?: AppEnv;
+  latestUserMessage?: string;
   attachment?: { name: string; content: string };
   signal?: AbortSignal; progress: (event: TwinTaskProgress) => void;
 }): Promise<{ content: string; usage: { in: number; out: number } }> {
@@ -54,8 +77,125 @@ export async function runTwinTask(input: {
     steps.push({ label, elapsedMs: Date.now() - started });
     report(stage, label, 'completed');
   };
+  const userPrompt =
+    input.latestUserMessage ??
+    [...input.messages].reverse().find((m) => m.role === 'user')?.content ??
+    '';
+
   report('context', 'Preparing your request and available SAI context');
   complete('context', 'Prepared your request and available SAI context');
+
+  // When Twin Chat asks for a PPT / PowerPoint deck and Claude is configured,
+  // route strictly to the Claude Presentation Coordinator to build a real .pptx.
+  if (input.env && isPresentationRequest(userPrompt)) {
+    const pptConfig = getPresentationConfig(input.env);
+    const claudeClient = new AnthropicLlmClient(pptConfig);
+
+    if (!claudeClient.isAvailable) {
+      report('ready', 'Claude API key missing; returning handoff instructions', 'completed');
+      return {
+        content:
+          TWIN_TASK_PREFIX +
+          JSON.stringify({
+            message:
+              'To generate a real editable PowerPoint (`.pptx`), set `ANTHROPIC_API_KEY` in `SAI/.env` and restart the API server.',
+            files: [],
+            steps,
+          }),
+        usage: { in: 0, out: 0 },
+      };
+    }
+
+    report('generation', 'Generating editable PowerPoint (.pptx) with Claude');
+    const contextText = input.messages
+      .filter((m) => m.role !== 'system')
+      .slice(-6)
+      .map((m) => `${m.role}: ${m.content}`)
+      .join('\n');
+
+    const sources = [
+      {
+        title: 'Digital Twin Chat Context',
+        content: contextText || userPrompt,
+      },
+      ...(input.attachment
+        ? [{ title: input.attachment.name, content: input.attachment.content }]
+        : []),
+    ];
+
+    const tempDir = await fs.mkdtemp(path.join(os.tmpdir(), 'sai-twin-pptx-'));
+    try {
+      const topicRaw = userPrompt.trim().slice(0, 120);
+      const topic = topicRaw.toLowerCase().includes('digital twin') || topicRaw.toLowerCase().includes('soul card')
+        ? topicRaw
+        : `Digital Twin — ${topicRaw}`;
+
+      const coordResult = await runPresentationCoordinator({
+        request: {
+          topic,
+          audience: 'User and intended presentation audience',
+          purpose: 'inform',
+          slideCount: extractSlideCount(userPrompt),
+          language: 'English',
+          sources,
+          colorsToAvoid: [],
+          additionalRequirements: userPrompt,
+        },
+        config: pptConfig,
+        llmClient: claudeClient,
+        outputDir: tempDir,
+      });
+
+      if (coordResult.status !== 'completed' || !coordResult.outputPath) {
+        report('ready', 'Presentation needs approval or configuration', 'completed');
+        return {
+          content:
+            TWIN_TASK_PREFIX +
+            JSON.stringify({
+              message: coordResult.message,
+              files: [],
+              steps,
+            }),
+          usage: { in: 0, out: 0 },
+        };
+      }
+
+      complete('generation', `Generated ${coordResult.slideCount}-slide editable .pptx with Claude`);
+      report('validation', 'Packaging downloadable PowerPoint file');
+      const pptxBytes = await fs.readFile(coordResult.outputPath);
+      const fileName = path.basename(coordResult.outputPath);
+      const files: TwinTaskResult['files'] = [
+        {
+          name: fileName,
+          content: pptxBytes.toString('base64'),
+          encoding: 'base64',
+          mimeType: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+        },
+      ];
+      complete('validation', `Validated downloadable file ${fileName}`);
+      report('ready', 'PowerPoint deck ready to download', 'completed');
+
+      const summary = [
+        `Your editable PowerPoint deck **${coordResult.deckTitle || fileName}** (${coordResult.slideCount} slides, 16:9 widescreen) is ready to download below.`,
+        coordResult.visualDirectionSummary ? `\n**Visual direction:** ${coordResult.visualDirectionSummary}` : '',
+        `\n**Model routing:** ${coordResult.opusUsed ? `Claude Opus escalated (${coordResult.opusReason})` : 'Claude Sonnet only'} · Estimated cost: $${coordResult.totalEstimatedCostUsd.toFixed(4)}`,
+        coordResult.assumptions.length
+          ? `\n**Assumptions:**\n${coordResult.assumptions.map((a) => `- ${a}`).join('\n')}`
+          : '',
+      ]
+        .filter(Boolean)
+        .join('\n');
+
+      const totalIn = coordResult.usageLog.reduce((s, u) => s + u.inputTokens, 0);
+      const totalOut = coordResult.usageLog.reduce((s, u) => s + u.outputTokens, 0);
+      return {
+        content: TWIN_TASK_PREFIX + JSON.stringify({ message: summary, files, steps }),
+        usage: { in: totalIn, out: totalOut },
+      };
+    } finally {
+      await fs.rm(tempDir, { recursive: true, force: true });
+    }
+  }
   let csvSummary: ReturnType<typeof summarizeCsv> | undefined;
   if (input.attachment?.name.toLowerCase().endsWith('.csv')) {
     report('attachment', 'Calculating CSV statistics');

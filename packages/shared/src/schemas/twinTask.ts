@@ -8,8 +8,10 @@ export const TwinTaskProgressSchema = z.object({
 export type TwinTaskProgress = z.infer<typeof TwinTaskProgressSchema>;
 
 export const TwinTaskFileSchema = z.object({
-  name: z.string().regex(/^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,79}\.(?:txt|md|csv|json|html|css|js|ts|py|sql|svg)$/),
-  content: z.string().min(1).max(100_000),
+  name: z.string().regex(/^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,79}\.(?:txt|md|csv|json|html|css|js|ts|py|sql|svg|pptx)$/),
+  content: z.string().min(1).max(2_000_000),
+  encoding: z.enum(['utf8', 'base64']).optional(),
+  mimeType: z.string().min(1).max(120).optional(),
 }).strict();
 export const TwinTaskOutputSchema = z.object({
   message: z.string().min(1).max(12_000),

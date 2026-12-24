@@ -4,7 +4,16 @@ import { renderMarkdown } from '../utils/markdown';
 import TwinExecutionCard from './TwinExecutionCard';
 
 function download(file) {
-  const url = URL.createObjectURL(new Blob([file.content], { type: 'application/octet-stream' }));
+  let blob;
+  if (file.encoding === 'base64') {
+    const binary = atob(file.content);
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+    blob = new Blob([bytes], { type: file.mimeType || 'application/octet-stream' });
+  } else {
+    blob = new Blob([file.content], { type: file.mimeType || 'application/octet-stream' });
+  }
+  const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
   link.download = file.name;
@@ -75,22 +84,28 @@ export default function TwinTaskResult({ content, pending, execution, onEnableAl
           >
             ↓ Download {file.name}
           </button>
-          <details style={{ marginTop: 8, fontSize: 11, color: '#9ca3af' }}>
-            <summary style={{ cursor: 'pointer' }}>
-              View file source · {new TextEncoder().encode(file.content).length.toLocaleString()} bytes
-            </summary>
-            <pre
-              style={{
-                whiteSpace: 'pre-wrap',
-                overflowWrap: 'anywhere',
-                maxHeight: 250,
-                overflow: 'auto',
-                marginTop: 8,
-              }}
-            >
-              {file.content}
-            </pre>
-          </details>
+          {file.encoding === 'base64' ? (
+            <p style={{ marginTop: 6, fontSize: 11, color: '#9ca3af' }}>
+              Editable binary file · {Math.round((file.content.length * 3) / 4 / 1024).toLocaleString()} KB
+            </p>
+          ) : (
+            <details style={{ marginTop: 8, fontSize: 11, color: '#9ca3af' }}>
+              <summary style={{ cursor: 'pointer' }}>
+                View file source · {new TextEncoder().encode(file.content).length.toLocaleString()} bytes
+              </summary>
+              <pre
+                style={{
+                  whiteSpace: 'pre-wrap',
+                  overflowWrap: 'anywhere',
+                  maxHeight: 250,
+                  overflow: 'auto',
+                  marginTop: 8,
+                }}
+              >
+                {file.content}
+              </pre>
+            </details>
+          )}
         </div>
       ))}
     </>

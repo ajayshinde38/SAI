@@ -22,7 +22,7 @@ import { enqueueJob } from '../jobs/queue.js';
 import { AppError } from '../middleware/error.js';
 import { hasConsent } from './consentService.js';
 import { triggerInstantAnalysis } from './telemetryService.js';
-import { runTwinTask } from './twinTaskService.js';
+import { isPresentationRequest, runTwinTask } from './twinTaskService.js';
 import { listActions, listInsights } from './insightService.js';
 import { getMe } from './meService.js';
 import { listMemory } from './memoryService.js';
@@ -640,8 +640,13 @@ export async function handleChatStream(
     let usage = { in: 0, out: 0 };
 
     try {
-      if (input.kind === 'twin' && input.mode === 'task') {
-        const result = await runTwinTask({ messages, client: deepseek, attachment: input.attachment,
+      if (input.kind === 'twin' && (input.mode === 'task' || isPresentationRequest(input.message))) {
+        const result = await runTwinTask({
+          messages,
+          client: deepseek,
+          env,
+          latestUserMessage: input.message,
+          attachment: input.attachment,
           signal: upstreamController.signal,
           progress: (event) => writeSseEvent(res, 'progress', event),
         });
