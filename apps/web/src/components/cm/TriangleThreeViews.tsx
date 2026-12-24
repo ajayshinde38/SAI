@@ -28,14 +28,14 @@ export interface ChakraAuraItem {
 export interface PsychologicalNeedProfile {
   needCategory: 'Growth Need' | 'Deficiency Need';
   dominantMaslowKey?:
-    | 'physiological'
-    | 'safety'
-    | 'belonging_love'
-    | 'esteem'
-    | 'cognitive'
-    | 'aesthetic'
-    | 'self_actualization'
-    | 'transcendence';
+  | 'physiological'
+  | 'safety'
+  | 'belonging_love'
+  | 'esteem'
+  | 'cognitive'
+  | 'aesthetic'
+  | 'self_actualization'
+  | 'transcendence';
   dominantNeedName: string;
   explanation: string;
 }
@@ -110,7 +110,7 @@ export const TriangleThreeViews: React.FC<TriangleThreeViewsProps> = ({
     <section className="cm-card no-print" aria-labelledby="cm-tri-title">
       <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 10, marginBottom: 12 }}>
         <div>
-          <h2 id="cm-tri-title" style={{ fontSize: 20 }}>Consciousness Map — 3-Screen View</h2>
+          <h2 id="cm-tri-title" style={{ fontSize: 20 }}>Consciousness Map</h2>
           <div style={{ fontSize: 12.5, color: 'var(--cm-muted)' }}>
             Scope: <strong>{scopeLabel}</strong> ({isIndividual ? 'Individual Marksheet' : 'Group Median'})
           </div>

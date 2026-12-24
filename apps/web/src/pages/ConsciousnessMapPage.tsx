@@ -430,11 +430,6 @@ export default function ConsciousnessMapPage() {
             </div>
           </div>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-            {(user.role === 'admin' || user.role === 'department_head') && (
-              <button type="button" className="cm-btn" onClick={() => setShowImport(true)}>
-                <Upload size={15} /> Import CSV / PDF
-              </button>
-            )}
             {user.policies.canGeneratePresentation && (
               <button type="button" className="cm-btn cm-btn-primary" onClick={() => { setShowPptx(true); void loadPptxData(); }}>
                 <FileSpreadsheet size={15} /> Generate presentation
