@@ -1,10 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import { Download, FileSpreadsheet, LogOut, Moon, Printer, Sun, Upload, X } from 'lucide-react';
 import BrandMark from '../components/BrandMark';
+import { API_BASE_URL } from '../lib/api';
 import { TriangleThreeViews, type BrainProfileView } from '../components/cm/TriangleThreeViews';
 import '../styles/consciousnessMap.css';
 
-const API_BASE = `${import.meta.env.VITE_API_URL || 'http://localhost:8080'}/api/v1/cm`;
+const API_BASE = `${API_BASE_URL}/api/v1/cm`;
 
 type CourseType = 'TH' | 'PR' | 'TUT';
 type CmRole = 'admin' | 'department_head' | 'faculty' | 'student';
