@@ -16,6 +16,7 @@ import { createHealthRouter } from './routes/health.js';
 import { createActionsRouter, createInsightsRouter } from './routes/insights.js';
 import { createMeRouter } from './routes/me.js';
 import { createMemoryRouter } from './routes/memory.js';
+import { createPresentationsRouter } from './routes/presentations.js';
 import { createSessionsRouter } from './routes/sessions.js';
 import { createAnalysisRouter, createTelemetryRouter } from './routes/telemetry.js';
 import { createTwinRouter } from './routes/twin.js';
@@ -94,6 +95,7 @@ export function createApp(env: AppEnv): Express {
   v1.use('/telemetry', requireAuth, defaultRateLimit, createTelemetryRouter(env));
   v1.use('/healing', requireAuth, defaultRateLimit, createHealingRouter(env));
   v1.use('/twin', requireAuth, createTwinRouter(env));
+  v1.use('/presentations', requireAuth, defaultRateLimit, createPresentationsRouter(env));
 
   app.use('/api/v1', v1);
   app.use(notFoundHandler);
