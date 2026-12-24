@@ -18,7 +18,6 @@ const NAV_ITEMS = [
   { path: '/healing', label: 'Act · Heal Me', icon: Flower2, tone: 'healing' },
   { path: '/digital-twin', label: 'Edit Digital Twin', icon: UserRound, tone: 'profile', requiresUser: true },
   { path: '/life-on-dashboard', label: 'Life on Dashboard', icon: LayoutDashboard, tone: 'dashboard' },
-  { path: '/consciousness-map', label: 'Consciousness Map', icon: LayoutDashboard, tone: 'dashboard' },
   { path: '/settings', label: 'User Profile', icon: Settings2, tone: 'settings', requiresUser: true },
 ];
 
@@ -822,6 +821,31 @@ export default function Navbar() {
               <LogOut size={16} strokeWidth={1.7} /><span>Sign out</span>
             </button>
           )}
+
+          <button
+            onClick={() => {
+              setDrawerOpen(false);
+              navigate('/consciousness-map');
+            }}
+            style={{
+              marginTop: '8px',
+              padding: '12px 16px',
+              background: 'rgba(168, 85, 247, 0.08)',
+              border: '1px solid rgba(168, 85, 247, 0.22)',
+              borderRadius: '14px',
+              color: '#c084fc',
+              fontSize: '13px',
+              fontWeight: '700',
+              cursor: 'pointer',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: '8px',
+              transition: 'all 0.2s ease',
+            }}
+          >
+            <LockKeyhole size={16} strokeWidth={1.7} /><span>Admin Login</span>
+          </button>
         </div>
 
         <div

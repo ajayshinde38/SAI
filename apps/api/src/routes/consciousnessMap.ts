@@ -31,6 +31,7 @@ import {
   CM_DEFAULT_SEMESTER,
   ConsciousnessMapStore,
   verifyPasswordSync,
+  type CmPresentationJob,
   type CmUser,
 } from '../consciousnessMap/store.js';
 
@@ -568,7 +569,7 @@ export function createConsciousnessMapRouter(
     res.json([...jobs].reverse().slice(0, 50));
   });
 
-  router.post('/presentations/jobs', requireCmAuth, (req: CmAuthRequest, res) => {
+  router.post('/presentations/jobs', requireCmAuth, async (req: CmAuthRequest, res) => {
     const user = req.cmUser!;
     const policies = getCmPolicies(user, env);
     if (!policies.canGeneratePresentation) {
@@ -599,7 +600,7 @@ export function createConsciousnessMapRouter(
       return;
     }
 
-    const job = {
+    const job: CmPresentationJob = {
       id: store.allocateJobId(),
       requestedByUserId: user.id,
       scopeType: body.scopeType,
@@ -634,8 +635,8 @@ export function createConsciousnessMapRouter(
       scopeSummary: `${job.scopeType}:${job.scopeId} (${job.semester})`,
     });
 
-    void runCmPresentationJob(store, env, job, user);
-    res.status(202).json(job);
+    await runCmPresentationJob(store, env, job, user);
+    res.status(job.status === 'completed' ? 201 : 202).json(job);
   });
 
   router.get('/presentations/jobs/:jobId/download', requireCmAuth, async (req: CmAuthRequest, res) => {

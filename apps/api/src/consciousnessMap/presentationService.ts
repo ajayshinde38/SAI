@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
+import os from 'node:os';
 import path from 'node:path';
 import PptxGenJSModule from 'pptxgenjs';
 import { z } from 'zod';
@@ -671,7 +672,7 @@ export async function runCmPresentationJob(
   actor: CmUser,
 ): Promise<void> {
   job.status = 'generating';
-  const outDir = path.resolve(process.cwd(), '.sai-local', 'cm-presentations');
+  const outDir = path.join(os.tmpdir(), 'sai-cm-presentations');
   const outPath = path.join(outDir, `cm_report_${job.id}.pptx`);
   const tmpPath = path.join(outDir, `cm_report_${job.id}.tmp.pptx`);
 

@@ -205,6 +205,7 @@ export default function ConsciousnessMapPage() {
   const [aiStatus, setAiStatus] = useState<{ aiAvailable: boolean } | null>(null);
   const [pptxJobs, setPptxJobs] = useState<PresentationJobItem[]>([]);
   const [pptxError, setPptxError] = useState<string | null>(null);
+  const [pptxBusy, setPptxBusy] = useState(false);
 
   useEffect(() => {
     if (!token) return;
@@ -333,6 +334,7 @@ export default function ConsciousnessMapPage() {
     e.preventDefault();
     if (!token) return;
     setPptxError(null);
+    setPptxBusy(true);
     try {
       await cmFetch('/presentations/jobs', {
         method: 'POST',
@@ -350,8 +352,20 @@ export default function ConsciousnessMapPage() {
       await loadPptxData();
     } catch (err) {
       setPptxError(err instanceof Error ? err.message : 'Failed to queue job.');
+    } finally {
+      setPptxBusy(false);
     }
   };
+
+  useEffect(() => {
+    if (!showPptx || !token) return;
+    const hasActive = pptxJobs.some((j) => j.status === 'queued' || j.status === 'generating');
+    if (!hasActive) return;
+    const id = window.setInterval(() => {
+      void loadPptxData();
+    }, 2000);
+    return () => window.clearInterval(id);
+  }, [showPptx, token, pptxJobs]);
 
   if (!token || !user) {
     return (
@@ -363,7 +377,7 @@ export default function ConsciousnessMapPage() {
                 <BrandMark size={34} />
                 <div>
                   <div style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--cm-theory)', letterSpacing: '0.1em' }}>KAAL QUANT</div>
-                  <h1 className="cm-kq-title" style={{ fontSize: 26 }}>Consciousness Map</h1>
+                  <h1 className="cm-kq-title" style={{ fontSize: 26 }}>Admin Login</h1>
                 </div>
               </div>
               <button type="button" className="cm-btn" onClick={() => setTheme(theme === 'light' ? 'dark' : 'light')} aria-label="Toggle color theme">
@@ -634,13 +648,18 @@ export default function ConsciousnessMapPage() {
                   <select className="cm-select" value={pptxTheme} onChange={(e) => setPptxTheme(e.target.value as any)}><option value="light">Light Theme</option><option value="dark">Dark Theme</option></select>
                 </div>
                 {user.policies.canViewE && <label style={{ fontSize: 13 }}><input type="checkbox" checked={pptxIncludeE} onChange={(e) => setPptxIncludeE(e.target.checked)} /> Include experimental E section</label>}
-                <button type="submit" className="cm-btn cm-btn-primary" disabled={!aiStatus?.aiAvailable}>Generate Presentation</button>
+                <button type="submit" className="cm-btn cm-btn-primary" disabled={pptxBusy || !aiStatus?.aiAvailable}>
+                  {pptxBusy ? 'Generating…' : 'Generate Presentation'}
+                </button>
               </form>
               {pptxError && <div role="alert" style={{ color: 'var(--cm-danger)', marginTop: 10 }}>{pptxError}</div>}
               <div style={{ marginTop: 14 }}>
                 {pptxJobs.map((j) => (
-                  <div key={j.id} style={{ display: 'flex', justifyContent: 'space-between', padding: '8px 0', borderBottom: '1px solid var(--cm-border)', fontSize: 13 }}>
-                    <span>#{j.id} • {j.scopeType} • <strong>{j.status}</strong> {j.modelUsed ? `(${j.modelUsed})` : ''}</span>
+                  <div key={j.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, padding: '8px 0', borderBottom: '1px solid var(--cm-border)', fontSize: 13 }}>
+                    <div>
+                      <span>#{j.id} • {j.scopeType} • <strong>{j.status}</strong> {j.modelUsed ? `(${j.modelUsed})` : ''}</span>
+                      {j.errorMessage && <div style={{ fontSize: 11.5, color: 'var(--cm-danger)' }}>{j.errorMessage}</div>}
+                    </div>
                     {j.status === 'completed' && <button type="button" className="cm-btn" onClick={() => cmDownload(`/presentations/jobs/${j.id}/download`, token, `consciousness_map_job${j.id}.pptx`)}><Download size={14} /> .pptx</button>}
                   </div>
                 ))}
