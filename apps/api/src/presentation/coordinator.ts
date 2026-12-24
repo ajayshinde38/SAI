@@ -49,6 +49,20 @@ function collectDefaultAssumptions(req: PresentationRequest): string[] {
   return assumptions;
 }
 
+function isDigitalTwinRequest(req: PresentationRequest): boolean {
+  const haystack = [
+    req.topic,
+    req.audience,
+    req.desiredOutcome ?? '',
+    req.additionalRequirements ?? '',
+    req.hardSynthesisTask ?? '',
+    ...req.sources.map((s) => `${s.title} ${s.content}`),
+  ]
+    .join(' ')
+    .toLowerCase();
+  return haystack.includes('digital twin') || haystack.includes('digital-twin') || haystack.includes('soul card');
+}
+
 export async function runPresentationCoordinator(params: {
   request: PresentationRequest;
   config: PresentationConfig;
@@ -60,6 +74,12 @@ export async function runPresentationCoordinator(params: {
   const outputDir = params.outputDir ?? path.resolve('output/presentations');
   const guard = new CostAndRoutingGuard(config, request.spendingLimitUsd);
   const baseAssumptions = collectDefaultAssumptions(request);
+
+  if (!isDigitalTwinRequest(request)) {
+    throw new Error(
+      'Claude presentation generation is restricted strictly to Digital Twin presentations.',
+    );
+  }
 
   if (!llmClient.isAvailable) {
     const targetModelLabel = request.requiresHardSynthesis

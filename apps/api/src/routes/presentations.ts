@@ -64,6 +64,15 @@ export function createPresentationsRouter(env: AppEnv): Router {
         await fs.rm(tempDir, { recursive: true, force: true });
       }
     } catch (err) {
+      if (err instanceof Error && err.message.includes('restricted strictly to Digital Twin')) {
+        res.status(403).json({
+          error: {
+            code: 'FORBIDDEN',
+            message: err.message,
+          },
+        });
+        return;
+      }
       next(err);
     }
   });

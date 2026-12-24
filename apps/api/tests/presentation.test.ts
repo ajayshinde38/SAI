@@ -147,12 +147,12 @@ class MockLlmClient implements LlmClient {
 }
 
 const baseRequest: PresentationRequest = {
-  topic: 'Operational Resilience Review',
+  topic: 'Digital Twin Operational Resilience Review',
   audience: 'Engineering leadership',
   purpose: 'report',
   slideCount: 4,
   language: 'English',
-  sources: [{ title: 'Internal Architecture Note', content: 'Compares active-passive and active-active failover.' }],
+  sources: [{ title: 'Digital Twin Architecture Note', content: 'Compares active-passive and active-active failover.' }],
   colorsToAvoid: [],
 };
 
@@ -176,6 +176,24 @@ describe('Presentation coordinator inside @sai/api', () => {
     expect(genRes.body.status).toBe('handoff_required');
     expect(genRes.body.handoffPrompt).toContain('Claude Sonnet');
     expect(genRes.body.handoffPrompt).toContain('ANTHROPIC_API_KEY');
+  });
+
+  it('rejects non-Digital-Twin presentation requests without calling Claude', async () => {
+    const app = createApp(makeEnv({ ANTHROPIC_API_KEY: '' }));
+    const token = await signJwt();
+
+    const res = await request(app)
+      .post('/api/v1/presentations/generate')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        ...baseRequest,
+        topic: 'Quarterly Marketing Campaign',
+        sources: [{ title: 'Ad Notes', content: 'Social media spend summary.' }],
+      });
+
+    expect(res.status).toBe(403);
+    expect(res.body.error.code).toBe('FORBIDDEN');
+    expect(res.body.error.message).toContain('Digital Twin');
   });
 
   it('uses Sonnet only by default and generates an editable .pptx file', async () => {
