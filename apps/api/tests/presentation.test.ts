@@ -166,7 +166,7 @@ describe('Presentation coordinator inside @sai/api', () => {
       .set('Authorization', `Bearer ${token}`);
     expect(statusRes.status).toBe(200);
     expect(statusRes.body.configured).toBe(false);
-    expect(statusRes.body.sonnetModel).toBe('claude-sonnet-4-5');
+    expect(statusRes.body.sonnetModel).toBe('claude-sonnet-5-6');
 
     const genRes = await request(app)
       .post('/api/v1/presentations/generate')

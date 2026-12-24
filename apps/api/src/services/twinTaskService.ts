@@ -144,6 +144,13 @@ export async function runTwinTask(input: {
         config: pptConfig,
         llmClient: claudeClient,
         outputDir: tempDir,
+      }).catch((err: unknown) => {
+        const detail = err instanceof Error ? err.message : 'Unknown error';
+        throw new AppError(
+          'UPSTREAM_FAILED',
+          502,
+          `Presentation generation failed: ${detail.slice(0, 240)}`,
+        );
       });
 
       if (coordResult.status !== 'completed' || !coordResult.outputPath) {

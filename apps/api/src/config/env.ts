@@ -81,17 +81,17 @@ export const EnvSchema = z
 
     // Presentation coordinator (Claude API — optional until key is added to .env)
     ANTHROPIC_API_KEY: z.string().optional().default(''),
-    CLAUDE_SONNET_MODEL: z.string().min(1).default('claude-sonnet-4-5'),
-    CLAUDE_OPUS_MODEL: z.string().min(1).default('claude-opus-4-6'),
+    CLAUDE_SONNET_MODEL: z.string().min(1).default('claude-sonnet-5-6'),
+    CLAUDE_OPUS_MODEL: z.string().min(1).default('claude-opus-5-6'),
     PRESENTATION_MAX_SPEND_USD: z.string().optional().default('').transform((raw) => {
       if (!raw || raw.trim() === '') return undefined;
       const n = Number(raw);
       return Number.isFinite(n) && n > 0 ? n : undefined;
     }),
-    SONNET_INPUT_COST_PER_MTOK: z.coerce.number().nonnegative().default(3),
-    SONNET_OUTPUT_COST_PER_MTOK: z.coerce.number().nonnegative().default(15),
-    OPUS_INPUT_COST_PER_MTOK: z.coerce.number().nonnegative().default(15),
-    OPUS_OUTPUT_COST_PER_MTOK: z.coerce.number().nonnegative().default(75),
+    SONNET_INPUT_COST_PER_MTOK: z.coerce.number().nonnegative().default(2),
+    SONNET_OUTPUT_COST_PER_MTOK: z.coerce.number().nonnegative().default(10),
+    OPUS_INPUT_COST_PER_MTOK: z.coerce.number().nonnegative().default(4),
+    OPUS_OUTPUT_COST_PER_MTOK: z.coerce.number().nonnegative().default(20),
 
     SENTRY_DSN_API: z.string().optional().default(''),
     TURNSTILE_SECRET: z.string().optional().default(''),
